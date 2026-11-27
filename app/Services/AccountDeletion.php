@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Application;
+use App\Models\AuditLog;
+use App\Models\PortfolioItem;
+use App\Models\StripeCheckout;
+use App\Models\User;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+
+class AccountDeletion
+{
+    public function delete(User $account): array
+    {
+        try {
+            return DB::transaction(function () use ($account) {
+                $user = User::lockForUpdate()->findOrFail($account->id);
+                if ($user->role === 'admin' || Application::where('applicant_email', $user->email)->exists()) {
+                    throw ValidationException::withMessages(['deletion' => 'This account has retained records and needs a retention review.']);
+                }
+                if (StripeCheckout::where('user_id', $user->id)->whereNotNull('active_scope')->exists()) {
+                    throw ValidationException::withMessages(['deletion' => 'This account has an open Stripe checkout. Close the checkout before deleting the account.']);
+                }
+
+                $files = ['account-avatars/'.$user->id, 'account-covers/'.$user->id, $user->freelancerProfile?->cv_url];
+                $files = [...$files, ...PortfolioItem::withTrashed()->where('freelancer_id', $user->id)
+                    ->whereNull('project_id')->pluck('storage_path')->all()];
+
+                AuditLog::where('actor_id', $user->id)->where('action', 'privacy.deletion_requested')->update(['actor_id' => null]);
+                $user->tokens()->delete();
+                $user->delete();
+                DB::table('password_reset_tokens')->where('email', $user->email)->delete();
+                DB::table('analytics_events')->where('user_id', $user->id)->update(['user_id' => null]);
+                if (config('session.driver') === 'database') {
+                    DB::table(config('session.table'))->where('user_id', $user->id)->delete();
+                }
+
+                return array_values(array_filter($files));
+            });
+        } catch (QueryException $error) {
+            if ((int) ($error->errorInfo[1] ?? 0) !== 1451) {
+                throw $error;
+            }
+
+            throw ValidationException::withMessages(['deletion' => 'This account is linked to marketplace history and needs a retention review.']);
+        }
+    }
+
+    public function removeFiles(array $files): void
+    {
+        Storage::disk('local')->delete($files);
+    }
+}

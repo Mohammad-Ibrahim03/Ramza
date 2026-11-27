@@ -1,0 +1,10 @@
+.marketplace-records-page { display: grid; gap: 1rem; }
+.marketplace-records-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: .8rem; }
+.marketplace-records-count { background: radial-gradient(ellipse at top right, #b084ce26, transparent 70%), #24192e; }
+.marketplace-records-page h2 { margin: 0 0 .45rem; font-size: 1.05rem; }
+.marketplace-records-count h2 { color: var(--muted); font-size: .88rem; }
+.marketplace-records-count strong { font-size: clamp(1.5rem, 3vw, 2rem); font-variant-numeric: tabular-nums; }
+.marketplace-records-commission { display: flex; align-items: baseline; flex-wrap: wrap; gap: .75rem 1.25rem; }
+.marketplace-records-commission :is(p, h2) { margin: 0; }
+.marketplace-records-commission span { color: var(--muted); }
+.marketplace-records-projects .table { margin-bottom: 0; }

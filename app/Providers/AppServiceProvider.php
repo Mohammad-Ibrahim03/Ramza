@@ -1,0 +1,63 @@
+<?php
+
+namespace App\Providers;
+
+use App\Models\MarketplaceNotification;
+use App\Services\Ai\AiProvider;
+use App\Services\Ai\LocalAiProvider;
+use App\Services\Payments\MockPaymentProvider;
+use App\Services\Payments\PaymentProvider;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\View;
+use Illuminate\Support\ServiceProvider;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public array $bindings = [
+        AiProvider::class => LocalAiProvider::class,
+        PaymentProvider::class => MockPaymentProvider::class,
+    ];
+
+    public function boot(): void
+    {
+        Paginator::useBootstrapFive();
+        Paginator::defaultView('layouts.partials.pagination');
+        RateLimiter::for('site-ip', fn (Request $request) => [
+            Limit::perSecond(75, 5)->by('burst:'.$request->ip()),
+            Limit::perMinute(240)->by('minute:'.$request->ip()),
+        ]);
+        RateLimiter::for('member-traffic', fn (Request $request) => $request->user()
+            ? Limit::perMinute(120)->by($request->user()->getAuthIdentifier())
+            : Limit::none());
+        RateLimiter::for('auth-write', function (Request $request) {
+            if ($request->isMethodSafe() || $request->routeIs('logout')) {
+                return Limit::none();
+            }
+
+            $path = $request->route()->uri();
+            $max = match ($path) {
+                'register' => 4,
+                'password/email' => 4,
+                'password/reset' => 6,
+                default => 12,
+            };
+
+            return Limit::perMinute($max)->by($path.'|'.$request->ip());
+        });
+        RateLimiter::for('api-token', fn (Request $request) => Limit::perMinutes(2, 5)->by($request->ip()));
+        RateLimiter::for('api-read', fn (Request $request) => Limit::perMinute(45)->by($request->user()->getAuthIdentifier()));
+        View::composer('layouts.partials.messages-button', function ($view) {
+            $view->with('unreadChats', MarketplaceNotification::unreadChats(auth()->id())->count());
+        });
+        View::composer('layouts.partials.notifications', function ($view) {
+            $inbox = MarketplaceNotification::where('user_id', auth()->id());
+            $view->with([
+                'notifications' => (clone $inbox)->latest('id')->limit(5)->get(),
+                'unread' => $inbox->whereNull('read_at')->count(),
+            ]);
+        });
+    }
+}

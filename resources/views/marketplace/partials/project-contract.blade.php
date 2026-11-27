@@ -1,0 +1,29 @@
+<section class="panel section project-contract" id="project-contract">
+    <div class="section-head"><h2>Project agreement</h2><span class="pill">{{ $invoice->number }}</span></div>
+    <div class="project-parties">
+        @foreach(['Client' => $project->client_id, 'Freelancer' => $project->freelancer_id] as $role => $id)
+            <div>@include('marketplace.partials.user-avatar', ['person' => $participants[$id]])<div><small>{{ $role }}</small><strong>{{ $participants[$id]->full_name }}</strong></div></div>
+        @endforeach
+    </div>
+    <h3>Agreed scope</h3>
+    <ul>@foreach(data_get($invoice->terms_snapshot, 'requirements', $proposal->requirements) as $requirement)
+        <li class="message">{{ $requirement['task'] ?? '' }}</li>
+    @endforeach</ul>
+    <h3>Accepted terms</h3>
+    <p class="message">{{ data_get($invoice->terms_snapshot, 'agreement') }}</p>
+    <dl class="contract-details">
+        <div><dt>Accepted by client</dt><dd>@include('layouts.partials.local-time', ['value' => $proposal->no_use_agreement_at, 'fallback' => 'Recorded on invoice'])</dd></div>
+        <div><dt>Delivery deadline</dt><dd>@include('layouts.partials.local-time', ['value' => $project->deadline_at])</dd></div>
+        <div><dt>Subtotal</dt><dd>${{ number_format($invoice->subtotal_cents / 100, 2) }} USD</dd></div>
+        <div><dt>Total incl. client fee</dt><dd>${{ number_format($invoice->client_total_cents / 100, 2) }} USD</dd></div>
+    </dl>
+</section>
+<section class="panel section">
+    <h2>Payment activity</h2>
+    <div class="table-responsive"><table class="table"><thead><tr><th>Payment</th><th>Amount</th><th>State</th><th>Date</th></tr></thead><tbody>
+        @forelse($payments as $payment)
+            <tr><td>{{ Str::headline($payment->kind) }}</td><td>${{ number_format($payment->amount_cents / 100, 2) }} USD</td><td>{{ Str::headline($payment->status) }}</td><td>@include('layouts.partials.local-time', ['value' => $payment->created_at])</td></tr>
+        @empty <tr><td colspan="4">No payments recorded yet.</td></tr>@endforelse
+    </tbody></table></div>
+    {{ $payments->links() }}
+</section>

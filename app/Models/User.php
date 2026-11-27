@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\HasApiTokens;
+
+class User extends Authenticatable
+{
+    use HasApiTokens, HasFactory, HasUuids, Notifiable;
+
+    const UPDATED_AT = null;
+
+    public static function demoPortraitFor(string $email): ?string
+    {
+        if (!preg_match('/^([a-z]+)@sanaa\.test$/D', $email, $matches)) {
+            return null;
+        }
+        $path = 'demo-media/portraits/'.$matches[1].'.webp';
+
+        return is_file(public_path($path)) ? asset($path) : null;
+    }
+
+    public function portraitUrl(): ?string
+    {
+        return Storage::disk('local')->exists('account-avatars/'.$this->id)
+            ? route('account.avatar', $this)
+            : self::demoPortraitFor($this->email);
+    }
+
+    public function companyCoverUrl(): ?string
+    {
+        return $this->role === 'client' && Storage::disk('local')->exists('account-covers/'.$this->id)
+            ? route('account.cover', $this)
+            : null;
+    }
+
+    protected $fillable = ['full_name', 'email', 'password', 'country'];
+    protected $hidden = ['password_hash', 'remember_token'];
+
+    protected function casts(): array
+    {
+        return ['password_hash' => 'hashed', 'is_active' => 'boolean', 'email_verified_at' => 'datetime'];
+    }
+
+    public function getAuthPasswordName(): string
+    {
+        return 'password_hash';
+    }
+
+    public function setPasswordAttribute(string $password): void
+    {
+        $this->setAttribute('password_hash', $password);
+    }
+
+    public function getNameAttribute(): string
+    {
+        return $this->full_name;
+    }
+
+    public function freelancerProfile()
+    {
+        return $this->hasOne(FreelancerProfile::class);
+    }
+
+}

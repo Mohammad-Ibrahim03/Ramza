@@ -1,0 +1,110 @@
+@extends('layouts.app')
+
+@section('title', 'Project workspace')
+
+@section('content')
+<header class="panel workspace-banner">
+    <a class="text-link page-back" href="{{ route(auth()->user()->role === 'freelancer' ? 'workspace.projects' : 'home') }}">&larr; All projects</a>
+    <div class="actions">@include('marketplace.partials.project-status')<span>{{ $invoice->number }}</span></div>
+    <p class="eyebrow">Project workspace</p><h1>{{ $proposal->displayTitle() }}</h1>
+    @include('marketplace.partials.project-stages')
+    <p class="project-next">{{ match($project->status) {
+        'awaiting_deposit' => 'Next: the client pays the deposit to start the project.',
+        'in_progress' => 'Next: the freelancer submits the deliverables.',
+        'delivered', 'awaiting_final_payment' => 'Next: the client settles the remaining balance.',
+        'released' => 'The original files have been released and the review window is open.',
+        'disputed' => 'The payout is on hold while support reviews the dispute.',
+        'completed' => 'The project has reached its final settlement.',
+        'cancelled' => 'This project was cancelled.',
+        default => 'Check the project files and invoice for updates.',
+    } }}</p>
+</header>
+<div class="workspace-grid">
+    <section class="panel"><h2>Delivery</h2><p>Deadline @include('layouts.partials.local-time', ['value' => $project->deadline_at])</p>
+        @forelse($files as $file)
+            <p><strong>Version {{ $file->version }}</strong>
+            @if($canDownload)<a class="btn btn-primary" href="{{ URL::temporarySignedRoute('projects.download', now()->addMinutes(10), [$project, $file]) }}">Download original</a>
+            @else<span class="pill">Original unavailable</span>@endif</p>
+            @if($file->preview_url)
+                <img class="file-preview" loading="lazy" src="{{ URL::temporarySignedRoute('projects.preview', now()->addMinutes(10), [$project, $file]) }}" alt="Low-resolution delivery preview">
+            @endif
+        @empty <p>Waiting for delivery.</p> @endforelse
+        @if($project->status === 'in_progress' && auth()->id() === $project->freelancer_id)
+            <form class="form-grid" method="POST" enctype="multipart/form-data" action="{{ route('projects.deliver', $project) }}">@csrf
+                <label>Final file<input type="file" name="deliverable" accept=".pdf,.jpeg,.jpg,.png,.zip" required></label>
+                <small class="text-muted">For multiple variants or mockups, upload a ZIP of the originals (up to 20 MB) and choose one preview image.</small>
+                <label>Low-resolution preview (optional, up to 640 × 480)<input type="file" name="preview" accept=".jpg,.jpeg,.png"></label>
+                <section data-delivery-checklist="{{ json_encode(array_values(array_filter(array_column($invoice->terms_snapshot['requirements'] ?? $proposal->requirements, 'task'))), JSON_INVALID_UTF8_SUBSTITUTE) }}">
+                    <h3>Review agreed deliverables</h3>
+                    <p class="text-muted" data-delivery-note>Select a file to check its format against the agreed scope.</p>
+                    <ul class="workspace-list" data-delivery-results></ul>
+                </section>
+                <button class="btn btn-primary">Submit delivery</button>
+            </form>
+        @endif
+    </section>
+    <section class="panel"><h2>Invoice</h2>
+        @php($deposit = intdiv($invoice->client_total_cents + 1, 2))
+        <p>Deposit ${{ number_format($deposit / 100, 2) }} · Balance ${{ number_format(($invoice->client_total_cents - $deposit) / 100, 2) }} USD</p>
+        <div class="actions"><a class="text-link" href="{{ route('proposals.show', $proposal) }}">Review agreed scope and terms</a>
+        <a class="text-link" href="{{ route('invoices.pdf', $proposal) }}">Download invoice PDF</a>
+        <a class="text-link" href="{{ route('conversations.show', $proposal->conversation_id) }}">Open messages</a>
+        <a class="text-link" href="{{ route('support.index', ['project' => $project->id]) }}">Support</a></div>
+        @if(auth()->id() === $project->client_id && in_array($project->status, ['awaiting_deposit', 'awaiting_final_payment']))
+            <form class="form-grid" method="POST" action="{{ route('projects.pay', $project) }}" data-analytics="payment_started">@csrf
+                <input type="hidden" name="kind" value="{{ $project->status === 'awaiting_deposit' ? 'deposit' : 'final' }}">
+                <button class="btn btn-primary">{{ $project->status === 'awaiting_deposit' ? 'Pay deposit' : 'Pay remaining balance' }} with Stripe</button>
+                <small>Stripe Sandbox · Use a test card.</small>
+            </form>
+        @endif
+        @if(in_array($project->status, ['awaiting_deposit', 'in_progress']) && !$payments->contains('provider', 'stripe'))
+            <form class="mt-3" method="POST" action="{{ route('projects.cancel', $project) }}" data-confirm-action="Cancel this project?">@csrf
+                <button class="btn btn-outline-danger">Cancel project{{ $project->deposit_paid_at ? ' and refund deposit' : '' }}</button>
+            </form>
+        @elseif($project->status === 'in_progress')
+            <p class="text-muted">Contact support to cancel a project paid through Stripe.</p>
+        @endif
+    </section>
+</div>
+@if($project->status === 'in_progress' && auth()->id() === $project->freelancer_id)
+    <script src="{{ asset('js/delivery-checklist.js') }}" defer></script>
+@endif
+@include('marketplace.partials.project-contract')
+@if($ticket)
+    <section class="panel section"><h2>Dispute</h2><span class="pill">{{ Str::headline($ticket->status) }}</span> <a class="text-link" href="{{ route('tickets.show', $ticket) }}">Open support ticket &nearr;</a></section>
+@elseif($project->status === 'released')
+    <section class="panel section"><h2>Review window</h2><p>Ends @include('layouts.partials.local-time', ['value' => $project->objection_ends_at]) · {{ $project->objection_ends_at->diffForHumans() }}</p>
+        @if(auth()->id() === $project->client_id && $project->objection_ends_at->isFuture())
+        <form class="form-grid" method="POST" action="{{ route('tickets.store', $project) }}">@csrf
+            <label>Describe the issue<textarea class="form-control" name="reason" required maxlength="5000"></textarea></label><button class="btn btn-outline-danger">Report issue</button>
+        </form>
+        @endif
+    </section>
+@endif
+@if($project->canReview())
+    @if($project->client_completed_at)
+        <p class="pill">Marked complete by client</p>
+    @elseif(auth()->id() === $project->client_id && $project->status === 'released')
+        <section class="panel section">
+            <h2>Finish your project</h2>
+            <p>Mark your work complete. You can still open a support case before the original deadline.</p>
+            <form method="POST" action="{{ route('projects.complete', $project) }}">@csrf
+                <button class="btn btn-primary">Mark project complete</button>
+            </form>
+        </section>
+    @endif
+    @if(auth()->id() === $project->freelancer_id && !$ticket && $files->contains(fn ($file) => $file->preview_url))
+        <form class="section" method="POST" action="{{ route('portfolio.completed', $project) }}">@csrf
+            <button class="btn btn-outline-primary">Add preview to My Work</button>
+        </form>
+    @endif
+    @include('marketplace.partials.review-editor')
+    @if($receivedReview)
+        <section class="panel section"><h2>Review from {{ $participants[$revieweeId]->full_name }}</h2>
+            <span class="review-rating" aria-label="{{ $receivedReview->rating }} out of 5 stars">{{ str_repeat('★', $receivedReview->rating) }}</span>
+            @if($receivedReview->comment_hidden_at)<p>Comment hidden by a moderator.</p>
+            @elseif($receivedReview->comment)<p class="message">{{ $receivedReview->comment }}</p>@include('marketplace.partials.report-review', ['review' => $receivedReview])@endif
+        </section>
+    @endif
+@endif
+@endsection

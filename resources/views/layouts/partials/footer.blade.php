@@ -1,0 +1,13 @@
+<footer class="site-footer">
+    <div class="container sanaa-footer">
+        <div class="footer-brand-block">
+            <a href="{{ route('landing') }}" class="brand" aria-label="RAMZA home">@include('layouts.partials.brand-logo')</a>
+            <p>Find and work with independent creatives from Jordan.</p>
+        </div>
+        <div><h2>Explore</h2><a href="{{ route('talent.index') }}">Find talent</a><a href="{{ route('landing') }}#craft">Disciplines</a><a href="{{ route('landing') }}#plans">Membership</a><a href="{{ route('about') }}">About us</a></div>
+        <div><h2>Resources</h2><a href="{{ route('landing') }}#faq">Frequently asked questions</a><a href="{{ route('terms') }}" data-terms-open>Project terms</a>
+            @guest <a href="{{ route('register') }}">Create an account</a>@else <a href="{{ route(auth()->user()->role === 'admin' ? 'admin.support.index' : 'support.index') }}">Support</a><a href="{{ route('account-data.show') }}">Account data</a>@endguest
+        </div>
+    </div>
+    <div class="container footer-bottom"><span>&copy; {{ now()->year }} RAMZA</span></div>
+</footer>

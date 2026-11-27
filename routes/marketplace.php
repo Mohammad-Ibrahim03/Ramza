@@ -1,0 +1,107 @@
+<?php
+
+use App\Http\Controllers\AccountDataController;
+use App\Http\Controllers\AccountController;
+use App\Http\Controllers\ReviewReportController;
+use App\Http\Controllers\ConversationController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\JobBoardController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PortfolioController;
+use App\Http\Controllers\PortfolioMediaController;
+use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\ProjectCalendarController;
+use App\Http\Controllers\ProposalController;
+use App\Http\Controllers\SubscriptionController;
+use App\Http\Controllers\SupportController;
+use App\Http\Controllers\TicketController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/portfolio/media/{item}', [PortfolioMediaController::class, 'show'])->middleware('throttle:60,1,portfolio.media')->name('portfolio.media');
+Route::get('/accounts/{user}/avatar', [AccountController::class, 'avatar'])->middleware('throttle:120,1,account.avatar')->name('account.avatar');
+Route::get('/accounts/{user}/portfolio-cover', [AccountController::class, 'cover'])->middleware('throttle:120,1,account.portfolio-cover')->name('account.portfolio-cover');
+Route::get('/portfolio/{profile}/cv', [PortfolioController::class, 'cv'])->middleware('throttle:20,1,portfolio.cv')->name('portfolio.cv');
+Route::get('/home', [DashboardController::class, 'index'])->middleware(['auth', 'role'])->name('home');
+
+Route::middleware(['auth', 'role:client,freelancer'])->group(function () {
+    Route::get('/conversations', [ConversationController::class, 'index'])->name('conversations.index');
+    Route::get('/conversations/{conversation}', [ConversationController::class, 'show'])->name('conversations.show');
+    Route::post('/conversations/{conversation}/messages', [ConversationController::class, 'message'])->middleware('throttle:30,1,conversations.message')->name('conversations.message');
+    Route::get('/conversations/{conversation}/messages/{message}/image', [ConversationController::class, 'image'])->middleware('throttle:90,1,conversations.image')->name('conversations.image');
+    Route::get('/conversations/{conversation}/brief', [ConversationController::class, 'brief'])->middleware('throttle:12,1,conversations.brief')->name('conversations.brief');
+    Route::get('/proposals/{proposal}', [ProposalController::class, 'show'])->name('proposals.show');
+    Route::get('/proposals/{proposal}/proposal.pdf', [ProposalController::class, 'download'])
+        ->middleware('throttle:8,1,proposals.pdf')->name('proposals.pdf');
+    Route::get('/proposals/{proposal}/invoice.pdf', [ProposalController::class, 'download'])->defaults('document', 'invoice')
+        ->middleware('throttle:8,1,invoices.pdf')->name('invoices.pdf');
+    Route::get('/projects/{project}', [ProjectController::class, 'show'])->name('projects.show');
+    Route::get('/projects/{project}/files/{deliverable}', [ProjectController::class, 'download'])->middleware(['signed', 'throttle:20,1,projects.download'])->name('projects.download');
+    Route::get('/projects/{project}/preview/{deliverable}', [ProjectController::class, 'preview'])->middleware(['signed', 'throttle:40,1,projects.preview'])->name('projects.preview');
+    Route::post('/projects/{project}/cancel', [ProjectController::class, 'cancel'])->name('projects.cancel');
+    Route::post('/projects/{project}/review', [ProjectController::class, 'review'])->name('projects.review');
+    Route::get('/subscriptions', [SubscriptionController::class, 'index'])->name('subscriptions.index');
+    Route::post('/subscriptions/{plan}', [SubscriptionController::class, 'store'])->middleware('throttle:10,1,subscriptions.store')->name('subscriptions.store');
+    Route::post('/subscriptions/{plan}/upgrade', [SubscriptionController::class, 'quote'])->middleware('throttle:10,1,subscriptions.quote')->name('subscriptions.quote');
+    Route::get('/subscriptions/{plan}/upgrade', [SubscriptionController::class, 'review'])->name('subscriptions.review');
+    Route::delete('/subscriptions/current', [SubscriptionController::class, 'cancel'])->middleware('throttle:5,1,subscriptions.cancel')->name('subscriptions.cancel');
+    Route::get('/checkout/stripe/return', [\App\Http\Controllers\StripeCheckoutController::class, 'returned'])
+        ->middleware('throttle:20,1,stripe.return')->name('stripe.return');
+    Route::get('/checkout/stripe', [\App\Http\Controllers\StripeCheckoutController::class, 'show'])
+        ->middleware('throttle:20,1,stripe.checkout')->name('stripe.checkout');
+    Route::get('/jobs', [JobBoardController::class, 'index'])->name('jobs.index');
+    Route::get('/jobs/{job}', [JobBoardController::class, 'show'])->name('jobs.show');
+});
+
+Route::middleware(['auth', 'role:client'])->group(function () {
+    Route::post('/conversations/with/{freelancer}', [ConversationController::class, 'store'])->middleware('throttle:20,1,conversations.store')->name('conversations.store');
+    Route::post('/proposals/{proposal}/approve', [ProposalController::class, 'approve'])->name('proposals.approve');
+    Route::post('/projects/{project}/pay', [ProjectController::class, 'pay'])->middleware('throttle:10,1,projects.pay')->name('projects.pay');
+    Route::post('/projects/{project}/complete', [ProjectController::class, 'complete'])->name('projects.complete');
+    Route::post('/projects/{project}/dispute', [TicketController::class, 'store'])->name('tickets.store');
+    Route::post('/jobs', [JobBoardController::class, 'store'])->name('jobs.store');
+    Route::patch('/jobs/{job}', [JobBoardController::class, 'update'])->name('jobs.update');
+    Route::delete('/jobs/{job}', [JobBoardController::class, 'destroy'])->name('jobs.destroy');
+    Route::get('/jobs/{job}/applications/{application}/cv', [JobBoardController::class, 'download'])->middleware('signed')->name('jobs.download');
+});
+
+Route::middleware(['auth', 'role:freelancer'])->group(function () {
+    Route::get('/workspace/pulse', \App\Http\Controllers\ProjectPulseController::class)
+        ->middleware('throttle:30,1,workspace.pulse')->name('workspace.pulse');
+    Route::get('/workspace/calendar', [ProjectCalendarController::class, 'index'])->name('calendar.index');
+    Route::get('/workspace/projects', [DashboardController::class, 'projects'])->name('workspace.projects');
+    Route::patch('/workspace/calendar/{project}/checklist/{item}', [ProjectCalendarController::class, 'update'])
+        ->whereUuid('project')->whereNumber('item')->middleware('throttle:30,1,calendar.checklist')->name('calendar.checklist');
+    Route::post('/conversations/{conversation}/proposals', [ProposalController::class, 'store'])->name('proposals.store');
+    Route::post('/projects/{project}/deliver', [ProjectController::class, 'deliver'])->middleware('throttle:10,1,projects.deliver')->name('projects.deliver');
+    Route::get('/my-work', [PortfolioController::class, 'edit'])->name('portfolio.edit');
+    Route::get('/my-work/add', [PortfolioController::class, 'create'])->name('portfolio.create');
+    Route::patch('/my-work', [PortfolioController::class, 'update'])->middleware('throttle:10,1,portfolio.update')->name('portfolio.update');
+    Route::post('/my-work/projects/{project}', [PortfolioController::class, 'addCompleted'])->name('portfolio.completed');
+    Route::post('/my-work/items', [PortfolioController::class, 'store'])->middleware('throttle:20,1,portfolio.store')->name('portfolio.store');
+    Route::patch('/my-work/items/{item}', [PortfolioController::class, 'visibility'])->name('portfolio.visibility');
+    Route::patch('/my-work/items/{item}/details', [PortfolioController::class, 'updateItem'])->name('portfolio.items.update');
+    Route::delete('/my-work/items/{item}', [PortfolioController::class, 'destroyItem'])->name('portfolio.items.destroy');
+    Route::post('/my-work/prices', [PortfolioController::class, 'price'])->middleware('throttle:10,1,portfolio.price')->name('portfolio.price');
+    Route::post('/jobs/{job}/apply', [JobBoardController::class, 'apply'])->middleware('throttle:10,1,jobs.apply')->name('jobs.apply');
+});
+
+Route::middleware(['auth', 'role'])->group(function () {
+    Route::get('/account', [AccountController::class, 'show'])->name('account.show');
+    Route::get('/members/{user}', [AccountController::class, 'member'])->name('account.member');
+    Route::get('/members/{user}/cover', [AccountController::class, 'cover'])->name('account.cover');
+    Route::patch('/account', [AccountController::class, 'update'])->middleware('throttle:10,1,account.update')->name('account.update');
+    Route::patch('/account/password', [AccountController::class, 'password'])->middleware('throttle:6,1,account.password')->name('account.password');
+    Route::patch('/account/timezone', [AccountController::class, 'timezone'])->middleware('throttle:10,1,account.timezone')->name('account.timezone');
+    Route::delete('/account', [AccountController::class, 'destroy'])->middleware('throttle:6,1,account.destroy')->name('account.destroy');
+    Route::post('/reviews/{review}/report', [ReviewReportController::class, 'store'])->middleware('throttle:8,1,reviews.report')->name('reviews.report');
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('/notifications/summary', [NotificationController::class, 'summary'])
+        ->middleware('throttle:12,1,notifications.summary')->name('notifications.summary');
+    Route::get('/support', [SupportController::class, 'index'])->middleware('role:client,freelancer')->name('support.index');
+    Route::post('/notifications/read', [NotificationController::class, 'read'])->name('notifications.read');
+    Route::get('/account-data', [AccountDataController::class, 'show'])->name('account-data.show');
+    Route::get('/account-data/export', [AccountDataController::class, 'download'])->middleware('throttle:4,1,account-data.download')->name('account-data.download');
+    Route::post('/account-data/delete-request', [AccountDataController::class, 'requestDeletion'])->middleware('throttle:3,1,account-data.delete')->name('account-data.delete');
+    Route::get('/tickets/{ticket}', [TicketController::class, 'show'])->middleware('role:client,freelancer')->name('tickets.show');
+    Route::post('/tickets/{ticket}/messages', [TicketController::class, 'message'])->middleware(['role:client,freelancer', 'throttle:30,1,tickets.message'])->name('tickets.message');
+});

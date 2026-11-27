@@ -1,0 +1,9 @@
+.ramza-error { display: grid; place-items: center; min-height: 100vh; padding: 1rem; background: radial-gradient(ellipse at 25% 10%, #332347, transparent 58%), var(--bg); }
+.error-card { width: min(100%, 35rem); padding: clamp(1.25rem, 5vw, 3rem); box-shadow: 0 20px 70px #09061280; }
+.error-card h1 { margin: 0; }
+.error-card > p:not(.error-code) { color: var(--muted); }
+.error-code { margin: 1.3rem 0 .45rem; color: var(--accent); font-size: 1.1rem; font-weight: 700; letter-spacing: .12em; }
+.error-links { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.25rem; }
+.error-links a { display: inline-block; padding: .45rem .8rem; border: 1px solid var(--line); border-radius: 99px; text-decoration: none; }
+.error-links a:first-child { background: var(--accent); color: #241630; }
+.error-links a:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }

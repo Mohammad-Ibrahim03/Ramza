@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class PortfolioItem extends Model
+{
+    use HasUuids, SoftDeletes;
+    use HasFactory;
+
+    protected $table = 'portfolio_items';
+    protected $guarded = ['id', 'status', 'created_at'];
+    const UPDATED_AT = null;
+
+    protected function casts(): array
+    {
+        return ['is_public' => 'boolean'];
+    }
+
+    public function isDemoReel(): bool
+    {
+        return $this->media_kind === 'video_embed'
+            && preg_match('~^/demo-media/[a-z-]+\.webm$~D', $this->media_url ?? '') === 1;
+    }
+}

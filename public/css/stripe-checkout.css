@@ -1,0 +1,16 @@
+.stripe-checkout-back { display: inline-block; margin-bottom: 1rem; }
+.stripe-checkout { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 1rem; align-items: start; }
+.stripe-checkout > .panel { padding: clamp(1.25rem, 3vw, 2.5rem); }
+.stripe-checkout-summary { background: radial-gradient(ellipse at top right, #54356d70, transparent 70%), #20182c; }
+.stripe-checkout-summary strong { font-size: clamp(1.45rem, 3vw, 2.3rem); }
+.stripe-order { margin-block: 1.25rem .75rem; }
+.stripe-order > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .4rem .9rem; padding-block: .65rem; }
+.stripe-order dt { color: #d5bfdc; font-weight: 500; }
+.stripe-order dd { margin: 0; overflow-wrap: anywhere; }
+.stripe-order-total { border-top: 1px solid #e4c7ff35; }
+.stripe-checkout-card { background: #21182b; }
+.stripe-checkout-card h2 { margin-bottom: 1rem; }
+.stripe-checkout-card [data-stripe-status]:empty { display: none; }
+@media (max-width: 760px) {
+    .stripe-checkout { grid-template-columns: minmax(0, 1fr); }
+}

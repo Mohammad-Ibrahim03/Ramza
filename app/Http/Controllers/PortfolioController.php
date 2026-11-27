@@ -1,0 +1,245 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Deliverable;
+use App\Models\FreelancerProfile;
+use App\Models\Proposal;
+use App\Models\Ticket;
+use App\Models\PortfolioItem;
+use App\Models\Project;
+use App\Models\Service;
+use App\Services\Ai\AiProvider;
+use App\Services\UploadScanner;
+use App\Services\ProfileImages;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class PortfolioController extends Controller
+{
+    public function edit(Request $request)
+    {
+        if ($request->query('panel') === 'upload') {
+            return redirect()->route('portfolio.create');
+        }
+        $profile = FreelancerProfile::findOrFail($request->user()->id);
+        $items = PortfolioItem::where('freelancer_id', $profile->user_id)->orderBy('position')->orderBy('id')->paginate(10)->fragment('portfolio');
+        $offerRecords = DB::table('freelancer_services')->where('freelancer_services.freelancer_id', $profile->user_id);
+        $services = Service::where('is_active', true)->whereNotIn('id', (clone $offerRecords)->select('service_id'))->orderBy('name')->get();
+        $offers = $offerRecords->join('services', 'services.id', '=', 'freelancer_services.service_id')
+            ->orderBy('services.name')->orderBy('services.id')->paginate(10,
+                ['services.id', 'services.name', 'services.is_active', 'freelancer_services.price_from_cents'], 'offers')
+            ->withQueryString()->fragment('my-services');
+
+        return view('marketplace.portfolio-edit', compact('profile', 'items', 'services', 'offers'));
+    }
+
+    public function create(Request $request)
+    {
+        $profile = FreelancerProfile::findOrFail($request->user()->id);
+        $projects = Project::with('proposal')->where('freelancer_id', $profile->user_id)->where('status', 'completed')->get();
+
+        return view('marketplace.work.create', compact('projects'));
+    }
+
+    public function update(Request $request, AiProvider $ai, UploadScanner $scanner, ProfileImages $images)
+    {
+        $data = $request->validate(['headline' => 'nullable|string|max:150', 'bio' => 'nullable|string|max:4000', 'city' => 'nullable|string|max:100',
+            'university' => 'nullable|string|max:191', 'full_name' => 'sometimes|required|string|max:150',
+            ...ProfileImages::RULES,
+            'skills' => 'nullable|string|max:1000', 'portfolio_layout' => 'sometimes|required|in:mosaic,grid,story,reel',
+            'cv' => 'nullable|file|mimes:pdf|max:10240', 'public_cv' => 'nullable|boolean']);
+        $user = $request->user();
+        $profile = FreelancerProfile::findOrFail($user->id);
+        $oldCv = $profile->cv_url;
+        if (isset($data['cv'])) {
+            $scanner->check($data['cv']);
+        }
+        $images->save($user, $data);
+        $name = $data['full_name'] ?? null;
+        unset($data['full_name'], $data['avatar'], $data['cover']);
+        if (isset($data['cv'])) {
+            $data['cv_url'] = $data['cv']->store('profile-cvs', 'local');
+            abort_unless($data['cv_url'], 500);
+            unset($data['cv']);
+        }
+        if (array_key_exists('skills', $data)) {
+            $data['skills'] = array_values(array_filter(array_map('trim', explode(',', $data['skills'] ?? ''))));
+        }
+        DB::transaction(function () use ($profile, $user, $name, $data) {
+            if ($name !== null) {
+                $user->update(['full_name' => $name]);
+            }
+            $profile->update($data);
+        });
+        if (isset($data['cv_url']) && str_starts_with($oldCv ?? '', 'profile-cvs/')) {
+            Storage::disk('local')->delete($oldCv);
+        }
+        $this->embed($profile, $ai);
+
+        return back()->with('status', 'Profile settings saved.');
+    }
+
+    public function cv(FreelancerProfile $profile)
+    {
+        abort_unless($profile->public_cv && $profile->cv_url &&
+            \App\Models\User::whereKey($profile->user_id)->where('is_active', true)->exists(), 404);
+
+        return Storage::disk('local')->download($profile->cv_url);
+    }
+
+    public function store(Request $request, AiProvider $ai, UploadScanner $scanner)
+    {
+        $data = $request->validate(['title' => 'required|string|max:150', 'description' => 'nullable|string|max:2500',
+            'media_kind' => 'required|in:image,video_embed,link', 'media_url' => 'nullable|required_without:image|url:https|max:2048',
+            'image' => 'nullable|image|mimes:jpeg,jpg,png,webp|max:5120|dimensions:max_width=4000,max_height=4000',
+            'project_id' => 'nullable|uuid', 'is_public' => 'nullable|boolean']);
+        $profile = FreelancerProfile::findOrFail($request->user()->id);
+        if (isset($data['project_id'])) {
+            Project::where('freelancer_id', $profile->user_id)->where('status', 'completed')->findOrFail($data['project_id']);
+        }
+        $image = $data['image'] ?? null;
+        if ($image && $data['media_kind'] !== 'image') {
+            throw ValidationException::withMessages(['image' => 'Select the image media type for image uploads.']);
+        }
+        if ($data['media_kind'] === 'video_embed') {
+            $parts = parse_url($data['media_url']);
+            $path = $parts['path'] ?? '';
+            $allowed = ($parts['host'] === 'www.youtube-nocookie.com' && preg_match('~^/embed/[a-zA-Z0-9_-]{11}$~', $path))
+                || ($parts['host'] === 'player.vimeo.com' && preg_match('~^/video/[0-9]+$~', $path));
+            if (!$allowed || isset($parts['user']) || isset($parts['port'])) {
+                throw ValidationException::withMessages(['media_url' => 'Use a YouTube no-cookie or Vimeo player embed URL.']);
+            }
+        }
+        unset($data['image']);
+        if ($image) {
+            $scanner->check($image);
+            $path = $image->store('portfolio', 'local');
+            abort_unless($path, 500);
+            $data['storage_path'] = $path;
+            $data['media_url'] = '';
+        }
+        PortfolioItem::create([...$data, 'freelancer_id' => $profile->user_id, 'is_public' => $request->boolean('is_public')]);
+        $this->embed($profile, $ai);
+
+        return redirect()->to(route('portfolio.edit').'#portfolio')->with('status', 'Work added.');
+    }
+
+    public function addCompleted(Request $request, Project $project, AiProvider $ai)
+    {
+        abort_unless($project->freelancer_id === $request->user()->id, 403);
+        $profile = FreelancerProfile::findOrFail($request->user()->id);
+        $proposal = Proposal::findOrFail($project->proposal_id);
+        DB::transaction(function () use ($profile, $project, $proposal) {
+            $project = Project::lockForUpdate()->findOrFail($project->id);
+            if (!$project->canReview() || Ticket::where('project_id', $project->id)->exists()) {
+                throw ValidationException::withMessages(['project' => 'Only paid projects without a dispute can be added to My Work.']);
+            }
+            $preview = Deliverable::where('project_id', $project->id)->whereNotNull('preview_url')->latest('version')->value('preview_url');
+            if (!$preview || !Storage::disk('local')->exists($preview)) {
+                throw ValidationException::withMessages(['project' => 'This project needs a preview image before it can be added.']);
+            }
+            PortfolioItem::firstOrCreate(['freelancer_id' => $profile->user_id, 'project_id' => $project->id], [
+                'service_id' => $proposal->service_id, 'title' => $proposal->displayTitle(),
+                'media_kind' => 'image', 'media_url' => '', 'storage_path' => $preview, 'is_public' => false,
+            ]);
+        });
+        $this->embed($profile, $ai);
+
+        return redirect()->to(route('portfolio.edit').'#portfolio')->with('status', 'Project preview saved to My Work.');
+    }
+
+    public function visibility(Request $request, PortfolioItem $item, AiProvider $ai)
+    {
+        abort_unless($item->freelancer_id === $request->user()->id, 403);
+        $this->ensurePublishable($item, !$item->is_public);
+        $item->update(['is_public' => !$item->is_public]);
+        $this->embed(FreelancerProfile::findOrFail($item->freelancer_id), $ai);
+
+        return back()->with('status', 'Visibility updated.');
+    }
+
+    public function updateItem(Request $request, PortfolioItem $item, AiProvider $ai)
+    {
+        abort_unless($item->freelancer_id === $request->user()->id, 403);
+        $data = $request->validate(['title' => 'required|string|max:150', 'description' => 'nullable|string|max:2500',
+            'is_public' => 'sometimes|boolean']);
+        $this->ensurePublishable($item, (bool) ($data['is_public'] ?? false));
+        $item->update($data);
+        $this->embed(FreelancerProfile::findOrFail($item->freelancer_id), $ai);
+
+        return back()->with('status', 'Work updated.');
+    }
+
+    private function ensurePublishable(PortfolioItem $item, bool $publish): void
+    {
+        if ($publish && !$item->is_public && $item->project_id
+            && !Project::whereKey($item->project_id)->where('status', 'completed')->exists()) {
+            throw ValidationException::withMessages(['is_public' => 'You can publish this preview once the project is complete.']);
+        }
+    }
+
+    public function destroyItem(Request $request, PortfolioItem $item, AiProvider $ai)
+    {
+        abort_unless($item->freelancer_id === $request->user()->id, 403);
+        $request->validate(['confirmation' => 'accepted']);
+        $item->delete();
+        $this->embed(FreelancerProfile::findOrFail($item->freelancer_id), $ai);
+
+        if ($request->boolean('profile_view')) {
+            return redirect()->route('talent.show', [$item->freelancer_id, 'section' => 'portfolio',
+                'layout' => $request->input('layout') === 'mosaic' ? 'mosaic' : 'grid'])
+                ->with('status', 'Work deleted.');
+        }
+
+        return back()->with('status', 'Work deleted.');
+    }
+
+    public function price(Request $request)
+    {
+        $batch = $request->input('profile_section') === 'edit-profile-services';
+        $priceRule = 'integer|min:1|max:100000000';
+        $data = $request->validate([
+            'service_id' => [$batch ? 'nullable' : 'required', 'integer', 'exists:services,id'],
+            'price_from_cents' => ($batch ? 'nullable|required_with:service_id' : 'required').'|'.$priceRule,
+            'prices' => 'sometimes|array',
+            'prices.*' => 'required|'.$priceRule,
+        ]);
+        $prices = $batch ? ($data['prices'] ?? []) : [];
+        if (isset($data['service_id'])) {
+            $prices[$data['service_id']] = $data['price_from_cents'];
+        }
+        ksort($prices);
+        DB::transaction(function () use ($request, $prices, $data) {
+            $userId = $request->user()->id;
+            $existing = DB::table('freelancer_services')->where('freelancer_id', $userId)
+                ->whereIn('service_id', array_keys($prices))->pluck('service_id')->flip();
+            foreach ($prices as $id => $price) {
+                $field = (string) $id === (string) ($data['service_id'] ?? '') ? 'price_from_cents' : 'prices.'.$id;
+                if (!ctype_digit((string) $id) || ($field !== 'price_from_cents' && !$existing->has($id))) {
+                    throw ValidationException::withMessages([$field => 'This service is unavailable.']);
+                }
+                $service = Service::where('is_active', true)->lockForUpdate()->find($id);
+                if (!$service) {
+                    throw ValidationException::withMessages([$field => 'This service is unavailable.']);
+                }
+                if ($price < $service->min_price_cents) {
+                    throw ValidationException::withMessages([$field => 'Price for '.$service->name.' must be at least '.$service->min_price_cents.' cents.']);
+                }
+                DB::table('freelancer_services')->upsert([
+                    'freelancer_id' => $userId, 'service_id' => $service->id, 'price_from_cents' => $price,
+                ], ['freelancer_id', 'service_id'], ['price_from_cents']);
+            }
+        });
+
+        return back()->with('status', $batch ? 'Services saved.' : 'Service price saved.');
+    }
+
+    private function embed(FreelancerProfile $profile, AiProvider $ai): void
+    {
+        $titles = PortfolioItem::where('freelancer_id', $profile->user_id)->where('is_public', true)->pluck('title')->all();
+        $profile->update(['search_embedding' => $ai->embedding(implode(' ', [$profile->headline, $profile->bio, ...$profile->skills, ...$titles]))]);
+    }
+}

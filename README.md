@@ -1,1 +1,155 @@
-# Ramza
+# RAMZA
+
+Laravel 12 marketplace for creative professionals in Jordan. It uses Blade, Bootstrap and MySQL-compatible MariaDB. The layout follows the Sanaa prototype. The rules in the project specification govern payment, deadlines and disputes.
+
+The [membership catalogue](MEMBERSHIPS.md) documents the plan prices, eligibility and publishing limits.
+
+The [RAMZA assessment and Postman guide](POSTMAN-COMMERCE-GUIDE.md) explains how the assignment maps to our existing accounts, freelancers, services, projects, invoices and deliverables. The web dashboard is at `/admin` and the Sanctum API is under `/api/admin`.
+
+## Run locally on Windows
+
+1. Start MySQL in XAMPP. In phpMyAdmin, create `graduated_project` with collation `utf8mb4_unicode_ci` if it does not exist.
+2. On a new checkout, install dependencies and copy the environment example.
+
+   ```powershell
+   composer install
+   Copy-Item .env.example .env
+   php artisan key:generate
+   ```
+
+3. Set `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` in `.env`. The workspace already has an environment file. Preserve its configured credentials and existing app key.
+4. From the project root, apply the migrations, seed the demo and start Laravel.
+
+   ```powershell
+   php artisan migrate --seed
+   php artisan serve
+   ```
+
+   Open the URL printed by Artisan. Set `APP_URL` to the same address so password setup and reset links point to the running app. If the default port is in use, choose another with `php artisan serve --port=49232`.
+
+   On Windows, if Artisan serves another checkout, start PHP with an explicit document root.
+
+   ```powershell
+   Set-Location public
+   php -S 127.0.0.1:49232 -t . ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php
+   ```
+
+5. From the project root in a second terminal, start the scheduler for deadline reminders, subscription expiry and payout after the objection window.
+
+   ```powershell
+   php artisan schedule:work
+   ```
+
+   Run `php artisan marketplace:maintain` to process currently due work on demand. Email uses Laravel's log mailer locally. Password setup messages are written to `storage/logs/laravel.log`. Set an SMTP mailer in the target environment to deliver them.
+
+The Blade layout can use Bootstrap from the CDN when Vite assets are absent. To serve Bootstrap through the regular Vite build, run `npm install` then `npm run build`.
+
+## Demo accounts
+
+The local database seeder includes a fictional marketplace history. To add it to an existing demo database, use:
+
+```powershell
+php artisan db:seed --class=DemoHistorySeeder
+```
+
+The same command can be run again without duplicating the seeded records. Open Find talent for portfolios and vertical reels, sign in as Martin for projects and messages, or sign in as the administrator and select **90 days** for the seeded activity. The images and playable reels are original demo assets. Payments, credentials, reviews, and user accounts are synthetic. Private delivery and application sample files are copied into Laravel private storage.
+
+| Role | Email |
+| --- | --- |
+| Administrator | `admin@sanaa.test` |
+| Client company, Martin Reyes | `martin@sanaa.test` |
+| Freelancer, Mohammed Al-Khatib | `mohammed@sanaa.test` |
+
+All demo accounts use `SanaaDemo2026!`. Demo accounts are seeded only in the local and testing environments.
+
+Log in as Martin and open **Messages** to find Mohammed's seeded **PR-1042** proposal. Approve it with the written agreement and pay the $220 deposit in demo mode. Sign in as Mohammed to upload the deliverable. Sign in again as Martin to pay the $220 balance and download the original. A dispute can be opened within 24 hours. After that window, the scheduler processes the $380 payout and $60 commission if there is no dispute.
+
+## Schema and implementation
+
+- Each of the 23 tables in `schema.sql` has its own migration. Laravel infrastructure tables and the two job-board tables also have individual migrations. MySQL constraints enforce minimum prices, proposal approval terms and pending application uniqueness. Triggers maintain points and ranks and protect settled payments and issued invoices.
+- Application logic is organized by resource in controllers and models. Services own the escrow state machine, ledger, pricing, ranking, audit notifications, document screening and file processing. Role middleware is registered in `bootstrap/app.php`. The existing Laravel UI auth routes handle sign-in, registration and password recovery.
+- MySQL adaptations use JSON embeddings and application-side cosine similarity with `v_find_talent`. Analytics use indexed event rows and live dashboard queries. PostgreSQL pgvector/HNSW, monthly partitions and the materialized view are not used by this version.
+- Uploads are private by default. Project downloads have signed, expiring links plus ownership and payment checks. Enable the PHP GD extension for automatic watermarked previews. The delivery form also accepts a separate low-resolution preview.
+- Optional `SANAA_PDFTOTEXT_PATH` and `SANAA_TESSERACT_PATH` enable local text extraction and credential checks. `SANAA_OCR_LANGUAGES` configures the installed languages. The administrator makes the final verification decision. Without those tools, the document queue uses manual review. The local brief provider uses keywords and hashed vectors.
+- `SANAA_CLAMSCAN_PATH` enables malware scanning when a compatible ClamAV executable is installed.
+- Stripe, real payout rails, automatic subscription billing and OCR binaries are deployment integrations. The local demo uses simulated payments and subscriptions and local private storage.
+
+### Product defaults
+
+- The badge requires verification and an active badge-eligible plan.
+- A completed on-time project earns 100 points. Late delivery, freelancer cancellation and a dispute with a client refund subtract 25. Rank thresholds are 500, 1,500 and 3,000.
+- Cancellation before delivery refunds the held deposit. Overdue delivery sends a reminder and leaves the project open for the parties to act.
+- Sanaa is the working name. The approval agreement is configured in `config/marketplace.php` and copied into the frozen invoice.
+- The current interface is in English. Full Arabic localization and production load targets remain open. Users can export their data and place deletion requests in the administrator queue. Deletion requests require manual processing.
+
+## Tests
+
+Create a separate database named `sanaa_test` in phpMyAdmin, then run from the project root.
+
+```powershell
+$env:DB_DATABASE = 'sanaa_test'
+php artisan migrate --env=testing
+php artisan test
+Remove-Item Env:DB_DATABASE
+```
+
+The feature suite uses transactions and fake file storage. It covers Bootstrap Auth, role boundaries, the student reapplication window, database and API price floors, written proposal approval, the complete demo payout, locked downloads and dispute holds and settlement.
+
+## JSON API
+
+Laravel Sanctum issues read-only Bearer tokens that expire after seven days. Run `php artisan migrate` to create the UUID-compatible token table. Use your own account credentials and keep the returned token private.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/api/tokens` | Exchange `email`, `password`, and `device_name` for a token |
+| GET | `/api/me` | Read the authenticated account |
+| GET | `/api/projects` | List the authenticated client's or freelancer's projects, 12 per page |
+| DELETE | `/api/tokens/current` | Revoke the token used for the request |
+
+PowerShell example. Replace the base URL with the address of your running server.
+
+```powershell
+$base = 'http://127.0.0.1:49232/api'
+$credential = Get-Credential -Message 'Enter your RAMZA email and password'
+$body = @{
+  email = $credential.UserName
+  password = $credential.GetNetworkCredential().Password
+  device_name = 'Local PowerShell'
+} | ConvertTo-Json
+$result = Invoke-RestMethod "$base/tokens" -Method Post -ContentType 'application/json' -Body $body
+$headers = @{ Authorization = "Bearer $($result.token)" }
+Invoke-RestMethod "$base/me" -Headers $headers
+Invoke-RestMethod "$base/projects?page=1" -Headers $headers | ConvertTo-Json -Depth 6
+Invoke-RestMethod "$base/tokens/current" -Method Delete -Headers $headers
+Remove-Variable result, headers, body, credential
+```
+
+API errors use JSON. A `429` response includes the number of seconds to wait in `Retry-After`.
+`php artisan test --filter='test_sanctum_tokens|RequestProtectionTest'` runs the API and rate-limit checks.
+
+## Stripe Sandbox
+
+Run `php artisan migrate`. Set `STRIPE_SECRET` and `STRIPE_PUBLISHABLE_KEY` in `.env` using keys from the same Stripe Sandbox. The publishable key starts with `pk_test_` and enables the RAMZA checkout with Stripe Payment Element for deposits, balances and monthly memberships. Previously opened Stripe-hosted sessions can finish in their original UI. Without a publishable key, new sessions use Stripe-hosted Checkout. The return handler retrieves the session directly from Stripe. Signed webhooks also reconcile payments and subscription renewals.
+
+Start the [Stripe CLI listener](https://docs.stripe.com/cli/listen) while testing locally.
+
+```powershell
+stripe listen --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.expired,invoice.paid,invoice.payment_failed,customer.subscription.updated,customer.subscription.deleted --forward-to http://127.0.0.1:49232/api/stripe/webhook
+```
+
+Put the listener signing secret in `STRIPE_WEBHOOK_SECRET` and run `php artisan config:clear`. Use the Stripe test card `4242 4242 4242 4242`, a future expiry, and any three-digit CVC. A subscription's cancellation button stops the next renewal and retains the paid period. Project disbursements remain internal ledger entries. Stripe refunds require support and connected-account payouts require a separate Connect integration.
+
+An active paid membership can upgrade on the same Stripe subscription. RAMZA previews the prorated difference before confirmation and enables the new plan after Stripe confirms payment. If payment needs attention, the buyer is sent to Stripe's invoice. Cancellation stops the next charge and retains access through the paid period. Lower plans become available after the previous paid period ends.
+
+RAMZA sends a branded invoice email to the account address after a verified Stripe membership payment. The webhook uses the existing audit log to deduplicate deliveries and associate upgrade invoices with the previous and new plans. Configure the Laravel mail transport and keep the Stripe webhook listener running when testing locally.
+
+`php artisan test --filter=test_stripe` checks verified checkout fulfillment, duplicate delivery, subscription renewal, and cancellation.
+
+## Deferred database decisions
+
+- Jobs, portfolio items, services, and plans already use a nullable `deleted_at` timestamp. Projects already store client confirmation separately in `client_completed_at`. Existing messages and conversations remain intact.
+- Permanent account deletion is available when the existing foreign keys permit it. Account deletion requests with linked records need a retention and anonymization policy for conversations, contracts, payments, reviews, and audit history.
+- Review reports and account deletion requests originate in audit logs. Admin decisions are recorded in `moderation_decisions` and in the audit trail. Hidden review comments retain their star ratings. Account request decisions notify the requester and do not delete the account.
+- Existing support tickets are for eligible project disputes. A general helpdesk ticket flow would need a separate decision about ticket categories and ownership.
+- Chat currently shows a sent check. Decide how to persist per-participant read progress before adding a read check. Notification read state is tracked independently.
+- Chat image sending uses the existing `messages.attachments` JSON field. Images are stored privately and served only to conversation participants.

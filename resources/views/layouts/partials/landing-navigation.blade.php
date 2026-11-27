@@ -1,0 +1,45 @@
+<header class="site-header landing-header">
+    <nav class="container landing-nav" aria-label="Main navigation" data-navigation>
+        <a href="{{ route('landing') }}" class="brand glass-surface landing-brand" aria-label="RAMZA home">
+            @include('layouts.partials.brand-logo')
+        </a>
+        <button type="button" class="nav-toggle glass-surface" aria-expanded="false" aria-controls="landing-nav-links" hidden data-nav-toggle>Menu <span aria-hidden="true">&#9776;</span></button>
+        <div class="nav-links glass-surface landing-nav-links" id="landing-nav-links">
+            @include('layouts.partials.nav-link', ['destination' => 'landing', 'activeOn' => ['landing'], 'label' => 'Home', 'icon' => ''])
+            @include('layouts.partials.nav-link', ['destination' => 'talent.index', 'activeOn' => ['talent.*'], 'label' => 'Find talent', 'icon' => ''])
+            @guest
+                <a class="nav-link-item" href="{{ route('landing') }}#craft">Disciplines</a>
+                <a class="nav-link-item" href="{{ route('landing') }}#plans">Plans</a>
+                @include('layouts.partials.nav-link', ['destination' => 'applications.create', 'activeOn' => ['applications.*'], 'label' => 'Join as talent', 'icon' => ''])
+            @else
+                @if($viewer->role === 'admin')
+                    @include('layouts.partials.nav-link', ['destination' => 'admin.index', 'activeOn' => ['admin.*'], 'label' => 'Workspace', 'icon' => ''])
+                @else
+                    @include('layouts.partials.nav-link', ['destination' => 'home', 'activeOn' => ['home', 'projects.*', 'proposals.*', 'support.*', 'tickets.*', 'calendar.*'], 'label' => 'Workspace', 'icon' => ''])
+                    @include('layouts.partials.nav-link', ['destination' => 'jobs.index', 'activeOn' => ['jobs.*'], 'label' => 'Jobs', 'icon' => ''])
+                    @include('layouts.partials.nav-link', ['destination' => 'subscriptions.index', 'activeOn' => ['subscriptions.*'], 'label' => 'Plans', 'icon' => ''])
+                @endif
+            @endguest
+        </div>
+        <div class="landing-nav-actions">
+        @guest
+            <a class="guest-login" href="{{ route('login') }}">Log in</a>
+            <a class="glass-surface landing-nav-cta" href="{{ route('register') }}">Get started <span aria-hidden="true">&nearr;</span></a>
+        @else
+            @unless($viewer->role === 'client' && request()->routeIs('home')) @include('layouts.partials.notifications') @endunless
+            <details class="nav-account" data-account-menu>
+                <summary aria-label="Account menu" class="glass-surface">@include('marketplace.partials.user-avatar', ['person' => $viewer])<span>{{ $viewer->full_name }}</span><span aria-hidden="true">&#8964;</span></summary>
+                <div class="nav-account-menu">
+                    @if(in_array($viewer->role, ['freelancer', 'client'], true))
+                        <a href="{{ $viewer->role === 'freelancer' ? route('talent.show', $viewer->id) : route('account.member', $viewer) }}">@include('layouts.partials.icon', ['icon' => 'profile']) Profile</a>
+                    @endif
+                    @if($viewer->role === 'freelancer')
+                        <a href="{{ route('portfolio.edit') }}" @if(request()->routeIs('portfolio.edit')) aria-current="page" @endif>@include('layouts.partials.icon', ['icon' => 'workspace']) My work</a>
+                    @endif
+                    <form method="POST" action="{{ route('logout') }}">@csrf <button type="submit">@include('layouts.partials.icon', ['icon' => 'logout']) Log out</button></form>
+                </div>
+            </details>
+        @endguest
+        </div>
+    </nav>
+</header>

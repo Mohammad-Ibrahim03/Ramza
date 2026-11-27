@@ -1,0 +1,15 @@
+@media (prefers-reduced-motion: no-preference) {
+    [data-scroll-reveal="pending"]:not(:focus-within) {
+        opacity: 0;
+        translate: 0 15px;
+    }
+
+    [data-scroll-reveal="entered"]:not(:focus-within) {
+        animation: ramza-scroll-reveal .6s ease-out;
+    }
+
+    @keyframes ramza-scroll-reveal {
+        from { opacity: 0; translate: 0 15px; }
+        to { opacity: 1; translate: 0 0; }
+    }
+}

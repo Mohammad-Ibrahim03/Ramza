@@ -1,0 +1,9 @@
+.workspace-skeleton-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .85rem; }
+.workspace-skeleton-card { padding: 1.15rem; border: 1px solid #ab84c63b; border-radius: .95rem; background: #b58bcb14; min-height: 6rem; }
+.workspace-skeleton-wide { margin-top: .85rem; min-height: 11rem; }
+.workspace-skeleton-card span { display: block; height: .7rem; margin: .45rem 0; width: 46%; border-radius: 1rem; background: #c8a5de35; animation: workspace-skeleton 1.2s ease-in-out infinite alternate; }
+.workspace-skeleton-card span:nth-child(2) { width: 65%; }
+.workspace-skeleton-card span:nth-child(3) { width: 29%; }
+[data-count-up] { font-variant-numeric: tabular-nums; }
+@keyframes workspace-skeleton { to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .workspace-skeleton-card span { animation: none; } }

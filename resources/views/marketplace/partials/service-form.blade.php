@@ -1,0 +1,11 @@
+<article class="panel"><h3>{{ $service?->name ?? 'New service' }}</h3>
+<form class="form-grid" method="POST" action="{{ route('admin.services.save', $service) }}">@csrf
+    <label>Name<input class="form-control" name="name" value="{{ $service?->name }}" required></label>
+    <label>Category<input class="form-control" name="category" value="{{ $service?->category }}" required></label>
+    <label>Minimum (USD cents)<input class="form-control" type="number" name="min_price_cents" min="1" value="{{ $service?->min_price_cents }}" required></label>
+    @foreach(['concepts', 'revisions', 'deliverables', 'days'] as $factor)
+        <label>Extra charge for {{ $factor }} (cents)<input class="form-control" type="number" min="0" name="{{ $factor }}" value="{{ $service?->pricing_rules[$factor] ?? 0 }}" data-money-cents></label>
+    @endforeach
+    <label class="choice"><input type="checkbox" name="is_active" value="1" @checked($service?->is_active ?? true)> Active</label>
+    <button class="btn btn-primary">Save service</button>
+</form></article>

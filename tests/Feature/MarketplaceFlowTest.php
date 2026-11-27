@@ -1,0 +1,493 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Application;
+use App\Models\Conversation;
+use App\Models\Deliverable;
+use App\Models\Invoice;
+use App\Models\Payment;
+use App\Models\Project;
+use App\Models\Proposal;
+use App\Models\Service;
+use App\Models\Ticket;
+use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
+use Tests\TestCase;
+
+class MarketplaceFlowTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(DatabaseSeeder::class);
+        Storage::fake('local');
+    }
+
+    public function test_login_and_signup_return_to_the_public_page_that_opened_them(): void
+    {
+        $origin = route('talent.show', $this->user('mohammed')).'?section=portfolio';
+        $this->get(route('login'), ['Referer' => $origin])->assertOk()->assertSee($origin);
+        $this->post(route('login'), ['email' => 'martin@sanaa.test', 'password' => 'SanaaDemo2026!'])->assertRedirect($origin);
+        $this->post(route('logout'))->assertRedirect('/');
+        $this->get(route('register'), ['Referer' => $origin])->assertOk()->assertSee($origin);
+        $this->post(route('register'), ['name' => 'Workspace Client', 'email' => 'origin-client@example.org', 'country' => 'CA',
+            'password' => 'A-strong-password', 'password_confirmation' => 'A-strong-password'])->assertRedirect($origin);
+    }
+
+    public function test_client_and_admin_workspace_shells_load_authorized_fragments(): void
+    {
+        $navigation = ['Sec-Fetch-Dest' => 'document'];
+        $fragment = ['X-Ramza-Workspace' => 'fragment'];
+        $this->actingAs($this->user('martin'))->get(route('home'), $navigation)->assertOk()->assertSee('data-workspace-loading', false);
+        $this->get(route('home'), $fragment)->assertOk()->assertHeader('X-Ramza-Workspace', 'fragment')->assertSee('Total projects');
+        $this->get(route('admin.index'), $fragment)->assertForbidden();
+        $this->actingAs($this->user('admin'))->get(route('admin.index'), $navigation)->assertOk()->assertSee('data-workspace-loading', false);
+        $this->get(route('admin.index'), $fragment)->assertOk()->assertHeader('X-Ramza-Workspace', 'fragment')->assertSee('Operational metrics');
+    }
+
+    public function test_existing_bootstrap_auth_signs_in_demo_accounts_and_applies_roles(): void
+    {
+        $this->get(route('login'))->assertOk();
+        $this->get(route('register'))->assertOk();
+        $this->post(route('login'), ['email' => 'martin@sanaa.test', 'password' => 'SanaaDemo2026!'])->assertRedirect(route('home'));
+        $this->get(route('home'))->assertOk();
+        $this->get(route('admin.index'))->assertForbidden()->assertSee('Access restricted');
+        $this->post(route('logout'))->assertRedirect('/');
+        $this->post(route('register'), ['name' => 'New Client', 'email' => 'new-client@example.org', 'country' => 'CA',
+            'password' => 'A-strong-password', 'password_confirmation' => 'A-strong-password', 'role' => 'admin'])->assertRedirect(route('home'));
+        $this->assertDatabaseHas('users', ['email' => 'new-client@example.org', 'role' => 'client']);
+    }
+
+    public function test_applicant_rejection_enforces_sixty_days_and_exposes_the_date_on_the_signed_tracker(): void
+    {
+        $email = 'student@example.org';
+        $form = ['applicant_email' => $email, 'applicant_name' => 'Jordan Student', 'kind' => 'student',
+            'portfolio_url' => 'https://example.org/portfolio', 'cv' => UploadedFile::fake()->create('cv.pdf', 50, 'application/pdf')];
+        $response = $this->post(route('applications.store'), $form)->assertRedirect();
+        $statusUrl = $response->headers->get('Location');
+        $application = Application::where('applicant_email', $email)->firstOrFail();
+        $this->assertSame('pending', $application->status);
+        $this->assertDatabaseMissing('users', ['email' => $email]);
+        $this->assertSame(172800.0, $application->submitted_at->diffInSeconds($application->due_at));
+        $this->get(route('applications.show', $application))->assertForbidden();
+        $this->actingAs($this->user('admin'))->post(route('admin.applications.decide', $application), [
+            'decision' => 'rejected', 'reason' => 'Portfolio requires more original work.',
+        ])->assertRedirect();
+        $application->refresh();
+        $this->assertSame('rejected', $application->status);
+        $this->assertDatabaseMissing('users', ['email' => $email]);
+        $this->get($statusUrl)->assertOk()->assertSee($application->barred_until->toIso8601String());
+        $this->post(route('applications.store'), $form)->assertSessionHasErrors('applicant_email');
+        $this->travel(61)->days();
+        // Set the expired fixture against the database clock as well.
+        $application->update(['barred_until' => now()->subDays(62)]);
+        $this->post(route('applications.store'), $form)->assertSessionDoesntHaveErrors()->assertRedirect();
+    }
+
+    public function test_api_rejects_service_prices_and_proposals_below_their_floor(): void
+    {
+        $service = Service::where('name', 'Logo Design')->firstOrFail();
+        $this->actingAs($this->user('mohammed'))->post(route('portfolio.price'), [
+            'service_id' => $service->id, 'price_from_cents' => $service->min_price_cents - 1,
+        ])->assertSessionHasErrors('price_from_cents');
+        $this->post(route('proposals.store', Conversation::firstOrFail()), [
+            'service_id' => $service->id, 'requirements' => 'Logo with 2 concepts', 'price_cents' => $service->min_price_cents,
+            'deadline_at' => now()->addDays(4)->toDateTimeString(),
+        ])->assertSessionHasErrors('price_cents');
+        try {
+            DB::table('freelancer_services')->where('freelancer_id', $this->user('mohammed')->id)->where('service_id', $service->id)
+                ->update(['price_from_cents' => 1]);
+            $this->fail('The database accepted a price below the minimum.');
+        } catch (QueryException $exception) {
+            $this->assertStringContainsString('Price below service minimum', $exception->getMessage());
+        }
+        $this->expectException(QueryException::class);
+        DB::table('proposals')->where('id', $this->proposal()->id)->update(['price_cents' => 1]);
+    }
+
+    public function test_demo_runs_from_brief_to_payout_and_dashboard_counts_the_ledger(): void
+    {
+        $client = $this->user('martin');
+        $freelancer = $this->user('mohammed');
+        $proposal = $this->proposal();
+        $this->actingAs($client)->get(route('talent.index', ['description' => 'Minimalist logo design', 'deadline_days' => 7]))
+            ->assertOk()->assertSee('Mohammed Al-Khatib')->assertSee('Logo Design')->assertSee('Why these freelancers match');
+        $this->get(route('conversations.show', $proposal->conversation_id))->assertOk()->assertSee('minimalist logo');
+        $this->get(route('proposals.show', $proposal))->assertOk()->assertSee('PR-1042');
+        $this->post(route('proposals.approve', $proposal), [])->assertSessionHasErrors(['agreement', 'agreement_text']);
+        $project = $this->approve();
+        $this->get(route('projects.show', $project))->assertOk()->assertSee('Pay deposit');
+        $this->post(route('projects.pay', $project), ['kind' => 'deposit'])->assertRedirect();
+        $this->post(route('projects.pay', $project), ['kind' => 'deposit'])->assertRedirect();
+        $this->assertSame(1, Payment::where('project_id', $project->id)->where('kind', 'deposit')->count());
+        $this->actingAs($freelancer)->post(route('projects.deliver', $project), [
+            'deliverable' => UploadedFile::fake()->create('logo.pdf', 20, 'application/pdf'),
+        ])->assertRedirect();
+        $file = Deliverable::where('project_id', $project->id)->firstOrFail();
+        $download = URL::temporarySignedRoute('projects.download', now()->addMinutes(10), [$project, $file]);
+        $this->actingAs($client)->get($download)->assertForbidden();
+        $this->get(route('projects.download', [$project, $file]))->assertForbidden();
+        $this->post(route('projects.pay', $project), ['kind' => 'final'])->assertRedirect();
+        $this->get($download)->assertDownload();
+        $previewPath = 'deliverable-previews/feature.png';
+        Storage::disk('local')->put($previewPath, 'preview');
+        $file->update(['preview_url' => $previewPath]);
+        $addPreview = route('portfolio.completed', $project);
+        $this->actingAs($freelancer)->post($addPreview)->assertRedirect(route('portfolio.edit').'#portfolio');
+        $item = \App\Models\PortfolioItem::where('project_id', $project->id)->firstOrFail();
+        $this->assertFalse($item->is_public);
+        $this->assertSame($previewPath, $item->storage_path);
+        $this->patch(route('portfolio.visibility', $item))->assertSessionHasErrors('is_public');
+        $this->actingAs($client);
+        $this->get(route('projects.show', $project))->assertOk()->assertSee('Mark project complete')->assertSee('Leave a review');
+        $this->post(route('projects.review', $project), ['rating' => 4, 'comment' => 'Initial review'])->assertSessionHas('status');
+        $this->actingAs($this->user('lina'))->get($download)->assertForbidden();
+        $this->artisan('marketplace:maintain')->assertSuccessful();
+        $this->assertDatabaseMissing('payments', ['project_id' => $project->id, 'kind' => 'payout']);
+        $this->travel(25)->hours();
+        $this->artisan('marketplace:maintain')->assertSuccessful();
+        $this->assertDatabaseHas('projects', ['id' => $project->id, 'status' => 'completed']);
+        $this->assertDatabaseHas('payments', ['project_id' => $project->id, 'kind' => 'payout', 'amount_cents' => 38000]);
+        $this->assertDatabaseHas('payments', ['project_id' => $project->id, 'kind' => 'commission', 'amount_cents' => 6000]);
+        $this->assertDatabaseHas('freelancer_profiles', ['user_id' => $freelancer->id, 'points' => 100]);
+        $this->actingAs($freelancer)->get(route('home'))->assertOk()->assertSee('Recorded payouts')->assertSee('$380.00')
+            ->assertSee('Project pipeline')->assertSee('Delivery activity')->assertDontSee('Your projects');
+        $this->get(route('home', ['range' => 30]))->assertOk()->assertViewHas('days', 30);
+        $this->get(route('workspace.projects', ['status' => 'completed']))->assertOk()->assertSee('Your projects')
+            ->assertSee(route('projects.show', $project));
+        $this->actingAs($client)->get(route('workspace.projects'))->assertForbidden();
+        $this->actingAs($client)->get(route('projects.show', $project))->assertOk()->assertSee('Project agreement')
+            ->assertSee($freelancer->full_name)->assertSee('Payment activity');
+        $this->get(route('support.index', ['project' => $project->id]))->assertOk()->assertSee('My project support');
+        $this->post(route('projects.review', $project), ['rating' => 5, 'comment' => 'Updated review'])->assertRedirect();
+        $reviews = \App\Models\Review::where('reviewer_id', $client->id)->where('reviewee_id', $freelancer->id);
+        $this->assertSame(1, $reviews->count());
+        $review = $reviews->firstOrFail();
+        $this->assertSame(5, $review->rating);
+        $this->assertSame('Updated review', $review->comment);
+        $this->actingAs($freelancer)->post(route('reviews.report', $review), ['reason' => 'Please review this comment.'])->assertRedirect();
+        $report = \App\Models\AuditLog::where('action', 'review.reported')->where('entity_id', $review->id)->firstOrFail();
+        $decision = route('admin.moderation.decide', $report);
+        $this->post($decision, ['decision' => 'hide_comment'])->assertForbidden();
+        $this->actingAs($this->user('admin'))->get(route('admin.index'))->assertOk()->assertSee('Reported reviews')->assertViewHas('metrics',
+            fn ($metrics) => $metrics['Commission (USD)'] === 60);
+        $this->post($decision, ['decision' => 'hide_comment'])->assertSessionHas('status', 'Moderation decision saved.');
+        $this->assertEquals(5, $review->fresh()->rating);
+        $this->getJson(route('talent.reviews', $freelancer->id))->assertOk()->assertDontSee('Updated review');
+        $this->post($decision, ['decision' => 'restore_comment'])->assertSessionHas('status', 'Moderation decision saved.');
+        $this->getJson(route('talent.reviews', $freelancer->id))->assertOk()->assertSee('Updated review');
+        $this->get(route('admin.section', ['section' => 'projects', 'project_search' => $client->full_name]))
+            ->assertOk()->assertSee(route('admin.projects.show', $project));
+        $this->get(route('admin.projects.show', $project))->assertOk()->assertSee('Scope and agreement')->assertSee('Payment history');
+        $this->actingAs($client)->get(route('admin.projects.show', $project))->assertForbidden();
+    }
+
+    public function test_disputes_hold_payout_and_only_accept_a_split_equal_to_the_ledger(): void
+    {
+        $project = $this->approve();
+        $flow = app(\App\Services\ProjectWorkflow::class);
+        $flow->pay($project->id, $project->client_id, 'deposit');
+        $flow->deliver($project->id, $project->freelancer_id, ['file_url' => 'deliverables/demo.pdf', 'sha256' => str_repeat('a', 64)]);
+        $flow->pay($project->id, $project->client_id, 'final');
+        $objectionDeadline = $project->fresh()->objection_ends_at;
+        $this->post(route('projects.complete', $project))->assertSessionHas('status');
+        $this->assertNotNull($project->fresh()->client_completed_at);
+        $this->assertTrue($objectionDeadline->equalTo($project->fresh()->objection_ends_at));
+        $this->assertDatabaseMissing('payments', ['project_id' => $project->id, 'kind' => 'payout']);
+        $this->post(route('tickets.store', $project), ['reason' => 'The delivered work is incomplete.'])->assertRedirect();
+        $ticket = Ticket::where('project_id', $project->id)->firstOrFail();
+        $thread = route('tickets.show', $ticket);
+        $this->get(route('support.index'))->assertOk()->assertSee($thread);
+        $this->get(route('support.index', ['project' => $project->id]))->assertOk()->assertSee($thread);
+        $this->get($thread)->assertOk()->assertSee('Frozen invoice')->assertSee('Project agreement')
+            ->assertSee($project->client->full_name)->assertSee($project->freelancer->full_name)
+            ->assertSee(route('proposals.show', $project->proposal_id));
+        $this->post(route('tickets.message', $ticket), ['body' => 'The original file is missing.'])
+            ->assertRedirect($thread.'#support-conversation');
+        $this->get(route('admin.support.index'))->assertForbidden();
+        $this->get(route('admin.support.show', $ticket))->assertForbidden();
+        $this->get(route('admin.support.show', \Illuminate\Support\Str::uuid()->toString()))->assertForbidden();
+        $this->post(route('admin.support.message', $ticket), ['body' => 'Unauthorized reply'])->assertForbidden();
+        $client = $this->user('martin');
+        $this->actingAs($this->user('lina'))->get(route('tickets.show', $ticket))->assertForbidden();
+        $this->get(route('support.index'))->assertOk()->assertDontSee($thread);
+        $this->get(route('support.index', ['project' => $project->id]))->assertNotFound();
+        $this->post(route('tickets.message', $ticket), ['body' => 'Unauthorized reply'])->assertForbidden();
+        $this->actingAs($this->user('admin'))->get(route('admin.support.show', $ticket))->assertOk()
+            ->assertSee('Admin sections')->assertSee('Frozen invoice')->assertSee('The original file is missing.')->assertSee('Support brief');
+        $this->post(route('admin.support.message', $ticket), ['body' => 'Support will review the files.'])
+            ->assertRedirect(route('admin.support.show', $ticket).'#support-conversation');
+        $this->actingAs($project->freelancer)->get($thread)->assertOk()
+            ->assertSee('Support team')->assertSee('Support will review the files.');
+        $this->actingAs($client);
+        $this->get($thread)->assertOk()->assertSee('Support will review the files.');
+        $this->get(route('notifications.index'))->assertOk()->assertSee($thread)->assertSee('Support Reply');
+        $this->travel(25)->hours();
+        $this->artisan('marketplace:maintain')->assertSuccessful();
+        $this->assertDatabaseMissing('payments', ['project_id' => $project->id, 'kind' => 'payout']);
+        $this->post(route('admin.tickets.resolve', $ticket), ['payout' => 1, 'refund' => 1, 'commission' => 1])->assertForbidden();
+        $this->actingAs($this->user('admin'))->post(route('admin.tickets.resolve', $ticket), [
+            'payout' => 24000, 'refund' => 14000, 'commission' => 5000,
+        ])->assertSessionHasErrors('project');
+        $this->post(route('admin.tickets.resolve', $ticket), [
+            'payout' => 24000, 'refund' => 15000, 'commission' => 5000,
+        ])->assertSessionDoesntHaveErrors()->assertRedirect();
+        $this->assertDatabaseHas('tickets', ['id' => $ticket->id, 'status' => 'resolved']);
+        $this->actingAs($client)->post(route('tickets.message', $ticket), ['body' => 'Reply after resolution'])->assertForbidden();
+        $this->assertSame(0, app(\App\Services\PaymentLedger::class)->held($project));
+        $this->assertSame(44000, Invoice::where('proposal_id', $project->proposal_id)->value('client_total_cents'));
+    }
+
+    public function test_sanctum_tokens_read_only_the_owners_projects_and_can_be_revoked(): void
+    {
+        $project = $this->approve();
+        $this->post(route('logout'))->assertRedirect();
+        $this->get('/api/projects')->assertUnauthorized()->assertJsonStructure(['message']);
+
+        $client = $this->user('martin');
+        $token = $this->postJson('/api/tokens', [
+            'email' => $client->email, 'password' => 'SanaaDemo2026!', 'device_name' => 'Feature test',
+        ])->assertCreated()->assertHeader('Cache-Control', 'no-store, private')->json('token');
+        auth()->forgetGuards();
+
+        $this->withToken($token)->getJson('/api/me')->assertOk()->assertJsonPath('data.id', $client->id)
+            ->assertJsonMissingPath('data.password_hash');
+        $this->getJson('/api/projects?status=awaiting_deposit')->assertOk()
+            ->assertJsonPath('data.0.id', $project->id)->assertJsonPath('meta.per_page', 12);
+        $this->getJson('/api/projects?page=1001')->assertUnprocessable();
+        $this->deleteJson('/api/tokens/current')->assertNoContent();
+        auth()->forgetGuards();
+        $this->getJson('/api/me')->assertUnauthorized();
+
+        $other = $this->user('lina')->createToken('Other client', ['ramza:read'], now()->addDay());
+        auth()->forgetGuards();
+        $this->withToken($other->plainTextToken)->getJson('/api/projects')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_stripe_project_checkout_only_settles_verified_amount_once(): void
+    {
+        config(['services.stripe.secret' => 'sk_test_feature', 'services.stripe.webhook_secret' => 'whsec_feature']);
+        $project = $this->approve();
+        $gateway = $this->mock(\App\Services\Payments\StripeGateway::class);
+        $session = ['id' => 'cs_test_project', 'object' => 'checkout.session', 'mode' => 'payment', 'livemode' => false,
+            'status' => 'complete', 'payment_status' => 'paid', 'amount_total' => 22000, 'currency' => 'usd',
+            'payment_intent' => 'pi_feature_deposit'];
+        config(['services.stripe.publishable_key' => 'pk_test_feature']);
+        $gateway->shouldReceive('createSession')->twice()->andReturnUsing(function ($params, $id) use (&$session) {
+            $this->assertSame(22000, $params['line_items'][0]['price_data']['unit_amount']);
+            $this->assertSame($id, $params['metadata']['ramza_checkout']);
+            $this->assertSame('elements', $params['ui_mode']);
+            $this->assertStringContainsString('{CHECKOUT_SESSION_ID}', $params['return_url']);
+            $session['metadata'] = $params['metadata'];
+
+            return \Stripe\Checkout\Session::constructFrom([...$session, 'status' => 'open', 'ui_mode' => 'elements']);
+        });
+
+        $checkoutUrl = route('stripe.checkout', ['session_id' => $session['id']]);
+        $this->post(route('projects.pay', $project), ['kind' => 'deposit'])->assertRedirect($checkoutUrl);
+        $this->actingAs($this->user('mohammed'))->get($checkoutUrl)->assertNotFound();
+        $gateway->shouldReceive('session')->once()->with('cs_test_project')->andReturn(
+            \Stripe\Checkout\Session::constructFrom([...$session, 'status' => 'open', 'ui_mode' => 'elements',
+                'client_secret' => 'cs_test_project_secret_feature'])
+        );
+        $this->actingAs($this->user('martin'))->get($checkoutUrl)->assertOk()->assertSee('cs_test_project_secret_feature');
+        $this->assertDatabaseMissing('payments', ['project_id' => $project->id, 'kind' => 'deposit']);
+        $this->assertSame('awaiting_deposit', $project->fresh()->status);
+        $this->postJson('/api/stripe/webhook', $session)->assertStatus(400);
+        $this->sendStripeEvent('checkout.session.completed', [...$session, 'amount_total' => 1])->assertConflict();
+        $this->sendStripeEvent('checkout.session.completed', $session)->assertNoContent();
+        $this->sendStripeEvent('checkout.session.completed', $session)->assertNoContent();
+        $this->assertSame('in_progress', $project->fresh()->status);
+        $this->assertDatabaseHas('payments', ['project_id' => $project->id, 'provider' => 'stripe',
+            'provider_ref' => 'pi_feature_deposit', 'amount_cents' => 22000]);
+        $this->assertSame(1, Payment::where('project_id', $project->id)->count());
+
+        app(\App\Services\ProjectWorkflow::class)->deliver($project->id, $project->freelancer_id,
+            ['file_url' => 'deliverables/demo.pdf', 'sha256' => str_repeat('a', 64)]);
+        $session['id'] = 'cs_test_final';
+        $session['payment_intent'] = 'pi_feature_final';
+        $this->post(route('projects.pay', $project), ['kind' => 'final'])
+            ->assertRedirect(route('stripe.checkout', ['session_id' => $session['id']]));
+        $this->assertDatabaseMissing('payments', ['project_id' => $project->id, 'kind' => 'final']);
+        $this->sendStripeEvent('checkout.session.completed', $session)->assertNoContent();
+        $this->assertSame('released', $project->fresh()->status);
+        $this->assertDatabaseHas('payments', ['project_id' => $project->id, 'provider' => 'stripe',
+            'provider_ref' => 'pi_feature_final', 'amount_cents' => 22000]);
+        $this->assertNotNull(Deliverable::where('project_id', $project->id)->firstOrFail()->released_at);
+    }
+
+    public function test_stripe_membership_payment_and_renewal_follow_the_paid_invoice(): void
+    {
+        config(['services.stripe.secret' => 'sk_test_feature', 'services.stripe.webhook_secret' => 'whsec_feature']);
+        $user = $this->user('mohammed');
+        $plan = \App\Models\Plan::available()->where('audience', 'freelancer')->where('price_cents', '>', 0)->firstOrFail();
+        $gateway = $this->mock(\App\Services\Payments\StripeGateway::class);
+        $session = ['id' => 'cs_test_membership', 'object' => 'checkout.session', 'mode' => 'subscription', 'livemode' => false,
+            'status' => 'complete', 'payment_status' => 'paid', 'amount_total' => $plan->price_cents,
+            'currency' => strtolower($plan->currency), 'subscription' => 'sub_feature'];
+        $gateway->shouldReceive('createSession')->once()->andReturnUsing(function ($params) use (&$session) {
+            $this->assertSame('month', $params['line_items'][0]['price_data']['recurring']['interval']);
+            $session['metadata'] = $params['metadata'];
+
+            return \Stripe\Checkout\Session::constructFrom([...$session, 'status' => 'open', 'url' => 'https://checkout.stripe.com/test']);
+        });
+        $this->actingAs($user)->post(route('subscriptions.store', $plan))->assertRedirect('https://checkout.stripe.com/test');
+        $this->assertDatabaseMissing('subscriptions', ['provider_ref' => 'sub_feature']);
+        $period = now()->addMonth()->startOfSecond();
+        $remote = function ($end, $status = 'active', $invoiceStatus = 'paid', $cancel = false) use (&$session) {
+            return \Stripe\Subscription::constructFrom(['id' => 'sub_feature', 'livemode' => false,
+                'metadata' => $session['metadata'], 'status' => $status, 'cancel_at_period_end' => $cancel, 'latest_invoice' => [
+                    'status' => $invoiceStatus, 'lines' => ['data' => [['period' => ['end' => $end->timestamp]]]],
+                ]]);
+        };
+        $gateway->shouldReceive('subscription')->with('sub_feature')->times(3)->andReturn(
+            $remote($period), $remote($period->copy()->addMonth(), 'past_due', 'open'), $remote($period->copy()->addMonth()),
+        );
+        $this->sendStripeEvent('checkout.session.completed', $session)->assertNoContent();
+        $record = \App\Models\Subscription::where('provider_ref', 'sub_feature')->firstOrFail();
+        $this->assertTrue($period->equalTo($record->current_period_end));
+        $invoice = ['id' => 'in_feature', 'object' => 'invoice', 'parent' => ['subscription_details' => ['subscription' => 'sub_feature']]];
+        $this->sendStripeEvent('invoice.payment_failed', $invoice)->assertNoContent();
+        $this->assertTrue($period->equalTo($record->fresh()->current_period_end));
+        $this->sendStripeEvent('invoice.paid', $invoice)->assertNoContent();
+        $this->assertTrue($period->copy()->addMonth()->equalTo($record->fresh()->current_period_end));
+        $pro = \App\Models\Plan::where('code', 'freelancer-pro')->firstOrFail();
+        $current = $remote($period);
+        $current->items = ['data' => [['price' => ['id' => 'price_old', 'unit_amount' => $plan->price_cents, 'currency' => 'usd']]]];
+        $pending = $remote($period, invoiceStatus: 'open');
+        $pending->pending_update = ['expires_at' => now()->addHour()->timestamp];
+        $pending->latest_invoice = ['id' => 'in_upgrade_feature', 'status' => 'open',
+            'hosted_invoice_url' => 'https://invoice.stripe.com/test'];
+        $paid = $remote($period);
+        $paid->items = ['data' => [['price' => ['unit_amount' => $pro->price_cents, 'currency' => 'usd',
+            'metadata' => ['ramza_plan_id' => (string) $pro->id]]]]];
+        $gateway->shouldReceive('subscription')->with('sub_feature')->times(4)->andReturn($current, $current, $paid, $paid);
+        $target = \Mockery::on(fn ($target) => $target->is($pro));
+        $gateway->shouldReceive('previewUpgrade')->once()->with($current, $target, \Mockery::type('int'))
+            ->andReturn(\Stripe\Invoice::constructFrom(['amount_due' => 725, 'currency' => 'usd']));
+        $gateway->shouldReceive('upgrade')->once()->with($current, $target, \Mockery::type('int'))->andReturn($pending);
+
+        $upgradeUrl = route('subscriptions.store', $pro);
+        $this->post($upgradeUrl)->assertSessionHasErrors('confirmation');
+        $this->post(route('subscriptions.quote', $pro))->assertRedirect(route('subscriptions.review', $pro));
+        $this->get(route('subscriptions.review', $pro))->assertOk()->assertSee('USD 7.25')->assertSee('Confirm and pay');
+        $this->post($upgradeUrl, ['confirmation' => '1'])->assertRedirect('https://invoice.stripe.com/test');
+        $this->assertEquals($plan->id, $record->fresh()->plan_id);
+        \Illuminate\Support\Facades\Mail::fake();
+        $paidInvoice = [...$invoice, 'id' => 'in_upgrade_feature', 'number' => 'RAMZA-TEST-1', 'status' => 'paid',
+            'livemode' => false, 'amount_paid' => 725, 'currency' => 'usd', 'created' => now()->timestamp,
+            'hosted_invoice_url' => 'https://invoice.stripe.com/test', 'invoice_pdf' => 'https://invoice.stripe.com/test/pdf'];
+        $this->sendStripeEvent('invoice.paid', $paidInvoice)->assertNoContent();
+        $this->assertEquals($pro->id, $record->fresh()->plan_id);
+        $this->sendStripeEvent('invoice.paid', $paidInvoice)->assertNoContent();
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\MembershipInvoice::class, fn ($mail) =>
+            $mail->hasTo($user->email) && $mail->receipt['previous_plan'] === $plan->name
+            && $mail->receipt['plan'] === $pro->name && $mail->receipt['paid'] === 'USD 7.25');
+        \Illuminate\Support\Facades\Mail::assertSentCount(1);
+        $gateway->shouldReceive('cancelAtPeriodEnd')->once()->with('sub_feature')->andReturn($remote($period, cancel: true));
+        $this->delete(route('subscriptions.cancel'), ['confirmation' => '1'])->assertSessionHas('status');
+        $this->assertTrue($record->fresh()->cancel_at_period_end);
+    }
+
+    private function sendStripeEvent(string $type, array $object)
+    {
+        $body = json_encode(['id' => 'evt_feature', 'object' => 'event', 'type' => $type, 'livemode' => false,
+            'data' => ['object' => $object]], JSON_THROW_ON_ERROR);
+        $timestamp = time();
+        $signature = hash_hmac('sha256', $timestamp.'.'.$body, config('services.stripe.webhook_secret'));
+
+        return $this->call('POST', '/api/stripe/webhook', [], [], [], [
+            'CONTENT_TYPE' => 'application/json', 'HTTP_STRIPE_SIGNATURE' => "t={$timestamp},v1={$signature}",
+        ], $body);
+    }
+
+    public function test_proposal_and_invoice_pdfs_are_private_and_invoice_freezes_names(): void
+    {
+        $proposal = $this->proposal();
+        $client = $this->user('martin');
+        $this->actingAs($client)->get(route('invoices.pdf', $proposal))->assertNotFound();
+        $response = $this->get(route('proposals.pdf', $proposal))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
+        $this->approve();
+        $invoice = Invoice::where('proposal_id', $proposal->id)->firstOrFail();
+        $this->assertSame($client->full_name, $invoice->terms_snapshot['parties']['client']);
+        $this->get(route('invoices.pdf', $proposal))->assertDownload('RAMZA-'.\Illuminate\Support\Str::slug($invoice->number).'.pdf');
+        $this->actingAs($this->user('lina'))->get(route('invoices.pdf', $proposal))->assertForbidden();
+        $this->get(route('proposals.pdf', $proposal))->assertForbidden();
+    }
+
+    public function test_freelancer_calendar_reads_frozen_requirements_and_persists_only_owned_progress(): void
+    {
+        $proposal = $this->proposal();
+        $proposal->update(['requirements' => [['title' => 'Studio identity', 'task' => "Design the logo\nExport the final PDF"]]]);
+        $project = $this->approve();
+        $month = $project->deadline_at->format('Y-m');
+        $calendar = route('calendar.index', ['month' => $month, 'day' => $project->deadline_at->toDateString(), 'project' => $project->id]);
+        $toggle = route('calendar.checklist', [$project, 1]);
+        $this->get(route('home'))->assertOk()->assertDontSee('data-freelancer-shell', false);
+        $this->get($calendar)->assertForbidden();
+        $this->actingAs(User::factory()->freelancer()->create())->get($calendar)->assertNotFound();
+        $this->patch($toggle, ['completed' => '1'])->assertNotFound();
+
+        $this->actingAs($project->freelancer)->get($calendar)->assertOk()
+            ->assertSee('data-freelancer-shell', false)->assertSee('Weekly deadlines')->assertSee('Studio identity')
+            ->assertSee('Design the logo')->assertSee('Export the final PDF')->assertSee('0 of 2 done');
+        $this->from($calendar)->patch($toggle, ['completed' => '1'])->assertRedirect($calendar.'#project-checklist');
+        $this->assertSame([1], $project->fresh()->completed_requirements);
+        $this->get($calendar)->assertOk()->assertSee('1 of 2 done');
+        $this->patch($toggle, ['completed' => '0'])->assertRedirect();
+        $this->assertSame([], $project->fresh()->completed_requirements);
+        $this->patch(route('calendar.checklist', [$project, 99]), ['completed' => '1'])->assertNotFound();
+        $this->assertSame('awaiting_deposit', $project->fresh()->status);
+    }
+
+    public function test_profile_visibility_counts_recorded_events_and_excludes_the_owner(): void
+    {
+        $freelancer = $this->user('mohammed');
+        $path = route('talent.show', $freelancer->id, false);
+        $session = (string) \Illuminate\Support\Str::uuid();
+        $event = ['session_id' => $session, 'consent' => 'yes'];
+        $this->postJson(route('analytics.store'), [...$event, 'event' => 'profile_impression',
+            'profiles' => [$freelancer->id]])->assertNoContent();
+        $this->postJson(route('analytics.store'), [...$event, 'event' => 'profile_impression',
+            'profiles' => [$freelancer->id]])->assertNoContent();
+        $this->postJson(route('analytics.store'), [...$event, 'event' => 'page_view', 'path' => $path])->assertNoContent();
+        $this->actingAs($freelancer)->postJson(route('analytics.store'), [...$event, 'event' => 'page_view', 'path' => $path])->assertNoContent();
+        $this->postJson(route('analytics.store'), [...$event, 'event' => 'profile_impression',
+            'profiles' => [$freelancer->id]])->assertNoContent();
+        $visibility = $this->get(route('home'))->assertOk()->viewData('summary')['visibility'];
+        $this->assertSame(1, $visibility['views']);
+        $this->assertSame(1, $visibility['reach']);
+        $this->assertSame(2, $visibility['impressions']);
+        $this->assertEquals(100, $visibility['share']);
+    }
+
+    private function user(string $account): User
+    {
+        return User::where('email', $account.'@sanaa.test')->firstOrFail();
+    }
+
+    private function proposal(): Proposal
+    {
+        return Proposal::findOrFail('9faedb28-9989-45ed-b5fb-7d3e0faf1042');
+    }
+
+    private function approve(): Project
+    {
+        $proposal = $this->proposal();
+        $this->actingAs($this->user('martin'))->post(route('proposals.approve', $proposal), [
+            'agreement' => '1', 'agreement_text' => 'I agree',
+        ])->assertSessionDoesntHaveErrors()->assertRedirect();
+
+        return Project::where('proposal_id', $proposal->id)->firstOrFail();
+    }
+}

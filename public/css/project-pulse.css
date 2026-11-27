@@ -1,0 +1,24 @@
+.project-pulse { --pulse-offset: calc(var(--floating-control-offset) + var(--scroll-top-size) + .65rem); position: fixed; z-index: 1025; inset: auto 1rem var(--pulse-offset) auto; display: grid; justify-items: end; gap: .65rem; }
+.project-pulse [hidden] { display: none; }
+.project-pulse-panel {
+    width: min(23rem, calc(100vw - 2rem)); max-height: min(38rem, calc(100dvh - var(--pulse-offset) - 4rem)); display: flex; flex-direction: column;
+    border: 1px solid #9372ac; border-radius: 1.1rem; overflow: hidden; color: #f9edff;
+    background: linear-gradient(145deg, #39284b, #201729 70%); box-shadow: 0 14px 42px #10081796;
+}
+.project-pulse-panel header, .project-pulse-panel footer { display: flex; align-items: center; justify-content: space-between; gap: .7rem; padding: .85rem 1rem; }
+.project-pulse-panel header h2 { font-size: 1.15rem; margin: 0; }
+.project-pulse-panel header p, .project-pulse-content p { margin: .2rem 0 0; color: #dbcae9; font-size: .85rem; }
+.project-pulse-panel footer { border-top: 1px solid #9170a94d; font-size: .85rem; }
+.project-pulse-panel a { color: #f2d5ff; }
+.project-pulse-prompts { display: flex; flex-wrap: wrap; gap: .35rem; padding: 0 .85rem .6rem; }
+.project-pulse button { border-radius: 999px; border: 1px solid #9a74b8; background: #2d223b; color: #f9edff; padding: .4rem .7rem; }
+.project-pulse button:hover, .project-pulse button[aria-pressed="true"] { background: #503864; }
+.project-pulse-prompts button { font-size: .8rem; }
+.project-pulse-content { overflow: auto; min-height: 0; padding: 0 1rem .85rem; }
+.project-pulse-content ul { list-style: none; margin: .5rem 0; padding: 0; }
+.project-pulse-content li { padding: .55rem .65rem; margin-bottom: .35rem; border-radius: .65rem; background: #1810218c; overflow-wrap: anywhere; }
+.project-pulse-content small { display: block; color: #d7c4e6; }
+.project-pulse-question { display: flex; gap: .45rem; padding: .55rem 1rem; border-top: 1px solid #9170a94d; }
+.project-pulse-question input { min-width: 0; flex: 1; border: 1px solid #9a74b8; border-radius: .7rem; background: #201729; color: inherit; padding: .35rem .55rem; }
+.project-pulse .project-pulse-launch { display: grid; place-items: center; width: var(--scroll-top-size); height: var(--scroll-top-size); background: #3a284f; box-shadow: 0 4px 24px #7d4cc861; padding: 0; }
+.project-pulse-launch svg { width: 24px; height: 24px; }

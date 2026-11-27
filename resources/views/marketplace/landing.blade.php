@@ -1,0 +1,83 @@
+@extends('layouts.app')
+
+@section('title', 'Creative marketplace')
+@section('main-class', 'landing-main')
+
+@section('content')
+<section class="landing-hero">
+    <div class="container landing-intro">
+        <h1>Good work starts<br>with <em>good people.</em></h1>
+        <p>Find independent designers, architects, filmmakers and writers. Share a brief and meet the right person for the job.</p>
+        <div class="hero-links">
+            <a class="btn btn-primary" href="{{ route('talent.index') }}">Explore talent <span aria-hidden="true">&nearr;</span></a>
+            <a class="text-link" href="#craft">Browse disciplines <span aria-hidden="true">&darr;</span></a>
+        </div>
+        @include('marketplace.partials.search', ['compact' => true])
+    </div>
+</section>
+
+<section class="landing-section container" id="craft" data-scroll-reveal>
+    <div class="section-head">
+        <div><p class="eyebrow">Explore disciplines</p><h2>Find your kind of creative.</h2></div>
+        <a class="text-link" href="{{ route('talent.index') }}">View all talent <span aria-hidden="true">&nearr;</span></a>
+    </div>
+    @include('marketplace.partials.gallery')
+</section>
+
+<section class="landing-section container" aria-labelledby="talent-heading" data-scroll-reveal>
+    <div class="section-head"><div><p class="eyebrow">RAMZA talent</p><h2 id="talent-heading">Meet the people behind the work.</h2></div></div>
+    <div class="tile-grid landing-talent-grid">
+        @forelse($talent as $person)
+            @include('marketplace.partials.talent-card')
+        @empty
+            <p class="panel empty-state">No public profiles yet.</p>
+        @endforelse
+    </div>
+</section>
+
+@if($reels->isNotEmpty())
+<section class="landing-section container" aria-labelledby="reels-heading" data-reel-collection data-scroll-reveal>
+    <div class="section-head"><div><p class="eyebrow">Portfolio reel collection</p><h2 id="reels-heading">See the work in motion.</h2></div>
+        <div class="reel-controls"><button type="button" class="btn btn-outline-primary" data-reel-toggle hidden>Pause reels</button><button type="button" class="btn btn-outline-primary" data-reel-audio hidden aria-pressed="false">Enable hover sound</button></div>
+    </div>
+    <div class="tile-grid">
+        @foreach($reels as $item)
+            <article class="panel reel-card" data-reel-card data-reel-track="{{ asset('demo-media/audio/'.basename($item->media_url, '.webm').'.wav') }}">
+                @include('marketplace.partials.demo-reel', ['ambient' => true])
+                <h3>{{ $item->title }}</h3>
+                <a class="text-link" href="{{ route('talent.show', $item->freelancer_id) }}">Browse portfolio <span aria-hidden="true">&nearr;</span></a>
+            </article>
+        @endforeach
+    </div>
+</section>
+@endif
+
+<section class="landing-section container" id="how-it-works" data-scroll-reveal>
+    <div class="process-panel panel">
+        <div class="section-head"><div><p class="eyebrow">How projects work</p><h2>From first brief to final file.</h2></div></div>
+        <ol class="project-scrollline" data-project-timeline>
+            <li><div><h3>Describe and match</h3><p>Find specialists who fit your brief.</p></div></li>
+            <li><div><h3>Agree on a proposal</h3><p>Confirm deliverables, deadlines and fees.</p></div></li>
+            <li><div><h3>Pay 50% to start</h3><p>Preview the work before settling the balance.</p></div></li>
+            <li><div><h3>Download and review</h3><p>Download after payment and raise issues within 24 hours.</p></div></li>
+        </ol>
+    </div>
+</section>
+
+<section class="landing-section container" id="plans" data-scroll-reveal>
+    <div class="section-head"><div><p class="eyebrow">Membership</p><h2>Plans for talent and teams.</h2></div></div>
+    @foreach(['freelancer' => 'For freelancers', 'company' => 'For companies'] as $audience => $label)
+        @if(($group = $plans->where('audience', $audience))->isNotEmpty())
+            <section class="membership-group" aria-labelledby="membership-{{ $audience }}">
+                <h3 id="membership-{{ $audience }}">{{ $label }}</h3>
+                <div @class(['membership-grid', 'membership-grid-companies' => $audience === 'company'])>
+                    @each('marketplace.partials.membership-card', $group, 'plan')
+                </div>
+            </section>
+        @endif
+    @endforeach
+</section>
+@include('marketplace.partials.sponsored-slider')
+@include('marketplace.partials.faq')
+<script src="{{ asset('js/landing.js') }}" defer></script>
+@endsection
