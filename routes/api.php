@@ -9,6 +9,7 @@ use App\Http\Controllers\StripeCheckoutController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\CheckAbilities;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 
 Route::post('/tokens', [TokenController::class, 'store'])->middleware('throttle:api-token');
 Route::post('/stripe/webhook', [StripeCheckoutController::class, 'webhook'])->name('stripe.webhook');
@@ -19,7 +20,7 @@ Route::middleware(['auth:sanctum', 'role', 'throttle:api-read', CheckAbilities::
     Route::get('/projects', ProjectIndexController::class)->middleware('role:client,freelancer');
 });
 
-Route::prefix('admin')->name('api.admin.')->middleware(['auth:sanctum', 'role:admin', 'throttle:api-read', CheckAbilities::class.':ramza:admin'])
+Route::prefix('admin')->name('api.admin.')->middleware([EnsureFrontendRequestsAreStateful::class, 'auth:sanctum', 'role:admin', 'throttle:api-read', CheckAbilities::class.':ramza:admin'])
     ->group(function () {
         Route::apiResource('users', UserController::class);
         Route::apiResource('services', ServiceController::class);

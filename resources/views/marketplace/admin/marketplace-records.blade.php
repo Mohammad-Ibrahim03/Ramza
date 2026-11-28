@@ -1,5 +1,6 @@
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/admin-marketplace-records.css') }}">
+    <script src="{{ asset('js/admin-marketplace-records.js') }}" defer></script>
 @endpush
 
 <div class="marketplace-records-page">
@@ -7,7 +8,7 @@
         @foreach($marketplaceRecords['counts'] as $module => $total)
             <article class="admin-surface marketplace-records-count">
                 <h2>{{ ucfirst($module) }}</h2>
-                <strong data-count-up="{{ $total }}">{{ number_format($total) }}</strong>
+                <strong data-count-up="{{ $total }}" data-marketplace-count="{{ $module }}">{{ number_format($total) }}</strong>
             </article>
         @endforeach
     </div>
@@ -39,5 +40,38 @@
                 </tbody>
             </table>
         </div>
+    </section>
+
+    <section class="admin-surface" data-rest-records data-api="{{ route('api.admin.dashboard', absolute: false) }}" aria-labelledby="rest-records-title">
+        <div class="section-head">
+            <h2 id="rest-records-title">REST API tables</h2>
+            <button type="button" class="btn btn-primary" data-rest-create hidden></button>
+        </div>
+        <nav class="actions mb-3" aria-label="Record tables">
+            @foreach(['users', 'freelancers', 'services', 'projects', 'invoices', 'deliverables'] as $table)
+                <button type="button" class="btn btn-outline-primary" data-rest-table="{{ $table }}" aria-pressed="{{ $table === 'users' ? 'true' : 'false' }}">{{ ucfirst($table) }}</button>
+            @endforeach
+        </nav>
+        <p data-rest-status role="status" class="text-muted">Loading records…</p>
+        <div class="table-responsive">
+            <table class="table align-middle" data-rest-results hidden>
+                <thead></thead><tbody></tbody>
+            </table>
+        </div>
+        <nav class="actions" aria-label="Table pages" data-rest-pagination hidden>
+            <button type="button" class="btn btn-outline-primary" data-rest-prev>Previous</button>
+            <span data-rest-page></span>
+            <button type="button" class="btn btn-outline-primary" data-rest-next>Next</button>
+        </nav>
+        <dialog class="operation-dialog" data-rest-dialog aria-labelledby="rest-dialog-title">
+            <form method="dialog" class="dialog-close"><button type="submit" class="btn btn-outline-primary" aria-label="Close">&times;</button></form>
+            <h2 id="rest-dialog-title" data-rest-dialog-title></h2>
+            <p data-rest-dialog-status role="status"></p>
+            <pre data-rest-json hidden></pre>
+            <form class="form-grid" data-rest-form hidden>
+                <div class="form-grid" data-rest-fields></div>
+                <button type="submit" class="btn btn-primary" data-rest-submit></button>
+            </form>
+        </dialog>
     </section>
 </div>

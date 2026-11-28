@@ -2,6 +2,8 @@
 
 The academy assignment uses an e-commerce example to test CRUD, database relationships, file handling, dashboard totals and seed data. This implementation demonstrates those ideas using the existing RAMZA marketplace. Open **Admin → Marketplace records** at `/admin/manage/marketplace-records`. For JSON, use `/api/admin/dashboard`.
 
+On that page, **REST API tables** fetches the six paginated collections directly from `/api/admin`. Use **View JSON** to display an individual response. Users and Services have Create, Edit and Delete controls. The browser uses the signed-in admin session and sends a CSRF token for writes. Postman uses a Sanctum Bearer token.
+
 ## Start with the names in our project
 
 | Idea in the assignment | RAMZA model and table | How to explain it |

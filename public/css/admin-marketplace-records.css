@@ -8,3 +8,7 @@
 .marketplace-records-commission :is(p, h2) { margin: 0; }
 .marketplace-records-commission span { color: var(--muted); }
 .marketplace-records-projects .table { margin-bottom: 0; }
+[data-rest-records] [hidden] { display: none !important; }
+[data-rest-records] button[aria-pressed="true"] { background: #5a3b70; border-color: #aa83c2; }
+[data-rest-json] { max-height: 48vh; overflow: auto; color: #ede2f5; background: #17101f; border-radius: .6rem; padding: .9rem; }
+[data-rest-form] button[data-delete-action] { background: #842f50; }
