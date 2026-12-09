@@ -29,7 +29,7 @@ class PortfolioController extends Controller
         $offerRecords = DB::table('freelancer_services')->where('freelancer_services.freelancer_id', $profile->user_id);
         $services = Service::where('is_active', true)->whereNotIn('id', (clone $offerRecords)->select('service_id'))->orderBy('name')->get();
         $offers = $offerRecords->join('services', 'services.id', '=', 'freelancer_services.service_id')
-            ->orderBy('services.name')->orderBy('services.id')->paginate(10,
+            ->orderBy('freelancer_services.display_order')->orderBy('services.name')->orderBy('services.id')->paginate(10,
                 ['services.id', 'services.name', 'services.is_active', 'freelancer_services.price_from_cents'], 'offers')
             ->withQueryString()->fragment('my-services');
 
@@ -197,6 +197,19 @@ class PortfolioController extends Controller
         return back()->with('status', 'Work deleted.');
     }
 
+    public function removeService(Request $request, int $service)
+    {
+        $request->validate(['confirmation' => 'accepted']);
+        $removed = DB::table('freelancer_services')
+            ->where('freelancer_id', $request->user()->id)
+            ->where('service_id', $service)
+            ->delete();
+
+        abort_unless($removed, 404);
+
+        return back()->with('status', 'Service removed from your offers.');
+    }
+
     public function price(Request $request)
     {
         $batch = $request->input('profile_section') === 'edit-profile-services';
@@ -206,13 +219,15 @@ class PortfolioController extends Controller
             'price_from_cents' => ($batch ? 'nullable|required_with:service_id' : 'required').'|'.$priceRule,
             'prices' => 'sometimes|array',
             'prices.*' => 'required|'.$priceRule,
+            'display_orders' => 'sometimes|array',
+            'display_orders.*' => 'nullable|integer|min:1|max:100000',
         ]);
         $prices = $batch ? ($data['prices'] ?? []) : [];
         if (isset($data['service_id'])) {
             $prices[$data['service_id']] = $data['price_from_cents'];
         }
         ksort($prices);
-        DB::transaction(function () use ($request, $prices, $data) {
+        DB::transaction(function () use ($request, $prices, $data, $batch) {
             $userId = $request->user()->id;
             $existing = DB::table('freelancer_services')->where('freelancer_id', $userId)
                 ->whereIn('service_id', array_keys($prices))->pluck('service_id')->flip();
@@ -228,9 +243,15 @@ class PortfolioController extends Controller
                 if ($price < $service->min_price_cents) {
                     throw ValidationException::withMessages([$field => 'Price for '.$service->name.' must be at least '.$service->min_price_cents.' cents.']);
                 }
-                DB::table('freelancer_services')->upsert([
+                $offer = [
                     'freelancer_id' => $userId, 'service_id' => $service->id, 'price_from_cents' => $price,
-                ], ['freelancer_id', 'service_id'], ['price_from_cents']);
+                ];
+                $columns = ['price_from_cents'];
+                if ($batch && array_key_exists($id, $data['display_orders'] ?? [])) {
+                    $offer['display_order'] = $data['display_orders'][$id] ?? 100001;
+                    $columns[] = 'display_order';
+                }
+                DB::table('freelancer_services')->upsert($offer, ['freelancer_id', 'service_id'], $columns);
             }
         });
 

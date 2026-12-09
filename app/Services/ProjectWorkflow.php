@@ -69,16 +69,18 @@ class ProjectWorkflow
         });
     }
 
-    public function acknowledgeCompletion(string $id, string $actor): void
+    public function acknowledgeCompletion(string $id, string $actor): bool
     {
-        DB::transaction(function () use ($id, $actor) {
+        return DB::transaction(function () use ($id, $actor) {
             $project = Project::lockForUpdate()->findOrFail($id);
             abort_unless($project->client_id === $actor, 403);
             $this->requireState($project->canReview(), 'Complete payment and resolve any open dispute first.');
             if (!$project->client_completed_at) {
                 $project->forceFill(['client_completed_at' => now()])->save();
                 $this->events->record($actor, 'project.client_completed', 'project', $id);
+                return true;
             }
+            return false;
         });
     }
 

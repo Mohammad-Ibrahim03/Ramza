@@ -8,6 +8,7 @@
     <header class="job-masthead"><p class="eyebrow">RAMZA classifieds</p><h1>Job board</h1><p>@include('layouts.partials.local-time', ['value' => now(), 'format' => 'day']) &middot; {{ $jobs->total() }} open {{ Str::plural('position', $jobs->total()) }}</p>
         @if(auth()->user()->role === 'client')<button type="button" class="btn paper-action" data-open-dialog="post-job">Post an opening <span aria-hidden="true">+</span></button>@endif
     </header>
+@include('marketplace.partials.freelancer-page-stats')
     <form class="record-filters" method="GET" action="{{ route('jobs.index') }}">
         <label class="record-filter-search">Search openings<input class="form-control" type="search" name="job_search" value="{{ request('job_search') }}" placeholder="Job title or company" maxlength="140"></label>
         <noscript><button class="btn btn-primary">Search</button></noscript>

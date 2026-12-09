@@ -1,8 +1,3 @@
-@extends('layouts.app')
-
-@section('title', 'Review application')
-
-@section('content')
 <header class="panel work-studio-hero"><div><a class="text-link page-back" href="{{ route('admin.section', ['section' => 'applications', 'application_status' => $application->status]) }}">&larr; Application queue</a><h1>{{ $application->applicant_name }}</h1><p>{{ ucfirst($application->kind) }} application</p></div><span class="pill">{{ ucfirst($application->status) }}</span></header>
 <section class="panel section"><h2>Application details</h2>
     <p>{{ $application->applicant_email }} · {{ ucfirst($application->kind) }} · {{ ucfirst($application->status) }}</p>
@@ -36,4 +31,3 @@
         </form>
     @endif
 </section>
-@endsection

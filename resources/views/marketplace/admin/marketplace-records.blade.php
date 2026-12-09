@@ -1,6 +1,6 @@
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/admin-marketplace-records.css') }}">
-    <script src="{{ asset('js/admin-marketplace-records.js') }}" defer></script>
+    <script src="{{ asset('js/admin-marketplace-records.js') }}?v=record-layout" defer></script>
 @endpush
 
 <div class="marketplace-records-page">
@@ -42,7 +42,7 @@
         </div>
     </section>
 
-    <section class="admin-surface" data-rest-records data-api="{{ route('api.admin.dashboard', absolute: false) }}" aria-labelledby="rest-records-title">
+    <section class="admin-surface" data-record-layout="marketplace-records" data-rest-records data-api="{{ route('api.admin.dashboard', absolute: false) }}" aria-labelledby="rest-records-title">
         <div class="section-head">
             <h2 id="rest-records-title">REST API tables</h2>
             <button type="button" class="btn btn-primary" data-rest-create hidden></button>
@@ -53,12 +53,15 @@
             @endforeach
         </nav>
         <p data-rest-status role="status" class="text-muted">Loading records…</p>
-        <div class="table-responsive">
+        @include('marketplace.partials.record-layout')
+        <div class="workspace-skeleton-card workspace-skeleton-wide" data-rest-skeleton aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="table-responsive" data-record-view="table">
             <table class="table align-middle" data-rest-results hidden>
                 <thead></thead><tbody></tbody>
             </table>
         </div>
-        <nav class="actions" aria-label="Table pages" data-rest-pagination hidden>
+        <div data-record-view="cards" hidden><div class="workspace-projects" data-rest-cards></div></div>
+        <nav class="actions justify-content-center" aria-label="Table pages" data-rest-pagination hidden>
             <button type="button" class="btn btn-outline-primary" data-rest-prev>Previous</button>
             <span data-rest-page></span>
             <button type="button" class="btn btn-outline-primary" data-rest-next>Next</button>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2172 724" preserveAspectRatio="none">
+  <defs>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+  </defs>
+  <path id="rim" d="M1488 645C1485 360 1610 97 1876 0" fill="none"/>
+  <use href="#rim" stroke="#a86cff" stroke-width="18" filter="url(#glow)"/>
+  <use href="#rim" stroke="#f1caff" stroke-width="2.5"/>
+</svg>

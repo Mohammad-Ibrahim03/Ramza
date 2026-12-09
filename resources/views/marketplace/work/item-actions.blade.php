@@ -14,10 +14,13 @@
             <label class="choice"><input type="checkbox" name="is_public" value="1" @checked(old('editing_item') === $item->id ? old('is_public') : $item->is_public)> Show in public portfolio</label>
             <div class="actions">
                 <button class="btn btn-primary">Save work</button>
-                <button class="btn btn-outline-danger" type="button" data-open-dialog="delete-work-{{ $item->id }}">Delete item</button>
+                @unless(isset($profileLayout))
+                    <button class="btn btn-outline-danger" type="button" data-open-dialog="delete-work-{{ $item->id }}">Delete item</button>
+                @endunless
             </div>
         </form>
     </dialog>
     @include('marketplace.partials.delete-entry', ['dialogId' => 'delete-work-'.$item->id, 'deleteUrl' => route('portfolio.items.destroy', $item), 'entryLabel' => 'portfolio item',
-        'trigger' => false, 'deleteFields' => isset($profileLayout) ? ['profile_view' => '1', 'layout' => $profileLayout] : []])
+        'trigger' => isset($profileLayout), 'iconOnly' => true,
+        'deleteFields' => isset($profileLayout) ? ['profile_view' => '1', 'layout' => $profileLayout] : []])
 </div>

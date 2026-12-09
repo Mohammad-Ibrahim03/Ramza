@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\MarketplaceNotification;
+use App\Models\Conversation;
+use Illuminate\Support\Str;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -35,7 +37,8 @@ class NotificationController extends Controller
         $data = compact('notifications', 'unread', 'categories', 'category', 'filter');
 
         if ($request->user()->role === 'admin') {
-            return view('marketplace.admin', ['section' => 'notifications', 'days' => 30, ...$data]);
+            return view('marketplace.admin', ['section' => 'notifications', 'days' => 30,
+                'notificationTotal' => MarketplaceNotification::where('user_id', $request->user()->id)->count(), ...$data]);
         }
 
         return view('marketplace.notifications', $data);
@@ -55,11 +58,35 @@ class NotificationController extends Controller
         $inbox = MarketplaceNotification::where('user_id', $viewer->id);
         $notifications = (clone $inbox)->latest('id')->limit(5)->get();
         $threads = $viewer->role === 'admin' ? collect() : MarketplaceNotification::unreadChats($viewer->id);
+        $validated = $request->validate(['preview' => 'sometimes|array|max:21', 'preview.*' => 'uuid']);
+        $previews = collect();
+        if (!empty($validated['preview']) && in_array($viewer->role, ['client', 'freelancer'], true)) {
+            $column = $viewer->role === 'client' ? 'client_id' : 'freelancer_id';
+            $previews = Conversation::where($column, $viewer->id)->whereKey($validated['preview'])
+                ->with('latestMessage')->get()->mapWithKeys(function (Conversation $thread) use ($viewer) {
+                    $message = $thread->latestMessage;
+
+                    return $message ? [$thread->id => [
+                        'id' => (string) $message->id,
+                        'text' => Str::limit(Str::squish($message->body ?: 'Image attachment'), 65),
+                        'timestamp' => $message->created_at->toIso8601String(),
+                        'sent' => $message->sender_id === $viewer->id,
+                    ]] : [];
+                });
+        }
 
         return response()->json([
             'unread' => $inbox->whereNull('read_at')->count(),
             'unread_conversations' => $threads->count(),
             'threads' => (object) $threads->all(),
+            'previews' => (object) $previews->all(),
+            'recent_notifications' => $notifications->map(fn (MarketplaceNotification $notification) => [
+                'id' => (string) $notification->id,
+                'type' => $notification->type,
+                'title' => Str::headline(str_replace('.', ' ', $notification->type)),
+                'message' => is_string($title = data_get($notification->payload, 'title')) ? Str::limit($title, 140) : null,
+                'unread' => $notification->read_at === null,
+            ])->values(),
             'notification_list' => view('marketplace.partials.notification-list', compact('notifications'))->render(),
         ])->header('Cache-Control', 'private, no-store');
     }

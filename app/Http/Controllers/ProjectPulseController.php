@@ -39,13 +39,15 @@ class ProjectPulseController extends Controller
                 ->whereIn('payments.kind', ['deposit', 'final', 'payout'])
                 ->where('payments.settled_at', '<=', $now->utc());
 
+        if ($tab === 'payments') {
+            $payments->when($start, fn ($query) => $query->where('payments.settled_at', '>=', $start->utc()))
+                ->when($end, fn ($query) => $query->where('payments.settled_at', '<=', $end->utc()))
+                ->when($validated['kind'] ?? null, fn ($query, $kind) => $query->where('payments.kind', $kind));
+        }
         $projectRecords = isset($validated['status']) && $tab === 'projects'
             ? (clone $projects)->where('status', $validated['status']) : (clone $open);
         $records = $tab === 'payments'
-            ? (clone $payments)->when($start, fn ($query) => $query->where('payments.settled_at', '>=', $start->utc()))
-                ->when($end, fn ($query) => $query->where('payments.settled_at', '<=', $end->utc()))
-                ->when($validated['kind'] ?? null, fn ($query, $kind) => $query->where('payments.kind', $kind))
-                ->orderByDesc('payments.settled_at')->orderByDesc('payments.id')
+            ? (clone $payments)->orderByDesc('payments.settled_at')->orderByDesc('payments.id')
                 ->toBase()->paginate(8, ['payments.kind', 'payments.amount_cents', 'payments.currency', 'payments.settled_at',
                     'projects.id as project_id', 'projects.proposal_id'])
             : $projectRecords->when($tab === 'week', fn ($query) => $query->where(function ($deadlines) use ($start, $end) {
@@ -81,6 +83,10 @@ class ProjectPulseController extends Controller
 
         $summary = $tab === 'week' && $range === 'week' ? ['open_projects' => $open->count(),
             'weekly_payments' => $payments->where('payments.settled_at', '>=', $now->startOfWeek()->utc())->count()] : [];
+        if ($tab === 'payments' && ($validated['kind'] ?? null) === 'payout' && $records->onFirstPage()) {
+            $summary['payout_totals'] = $payments->groupBy('payments.currency')
+                ->selectRaw('payments.currency, SUM(payments.amount_cents) AS amount_cents')->toBase()->get();
+        }
         return response()->json(['items' => $items, 'page' => $records->currentPage(), 'more' => $records->hasMorePages(),
             'total' => $records->total(), 'week' => $now->startOfWeek()->format('M j').' – '.$now->endOfWeek()->format('M j'), ...$summary])
             ->header('Cache-Control', 'private, no-store');

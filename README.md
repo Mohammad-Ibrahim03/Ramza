@@ -70,6 +70,7 @@ Log in as Martin and open **Messages** to find Mohammed's seeded **PR-1042** pro
 - Application logic is organized by resource in controllers and models. Services own the escrow state machine, ledger, pricing, ranking, audit notifications, document screening and file processing. Role middleware is registered in `bootstrap/app.php`. The existing Laravel UI auth routes handle sign-in, registration and password recovery.
 - MySQL adaptations use JSON embeddings and application-side cosine similarity with `v_find_talent`. Analytics use indexed event rows and live dashboard queries. PostgreSQL pgvector/HNSW, monthly partitions and the materialized view are not used by this version.
 - Uploads are private by default. Project downloads have signed, expiring links plus ownership and payment checks. Enable the PHP GD extension for automatic watermarked previews. The delivery form also accepts a separate low-resolution preview.
+- AI-assisted applicant review uses Gemini for criteria from the job description and reads CV text locally. Install `pdftotext` or configure `SANAA_PDF_PYTHON_PATH` with an absolute path to Python with `pypdf` installed. Image-only CVs are listed for manual review.
 - Optional `SANAA_PDFTOTEXT_PATH` and `SANAA_TESSERACT_PATH` enable local text extraction and credential checks. `SANAA_OCR_LANGUAGES` configures the installed languages. The administrator makes the final verification decision. Without those tools, the document queue uses manual review. The local brief provider uses keywords and hashed vectors.
 - `SANAA_CLAMSCAN_PATH` enables malware scanning when a compatible ClamAV executable is installed.
 - Stripe, real payout rails, automatic subscription billing and OCR binaries are deployment integrations. The local demo uses simulated payments and subscriptions and local private storage.
@@ -153,3 +154,9 @@ RAMZA sends a branded invoice email to the account address after a verified Stri
 - Existing support tickets are for eligible project disputes. A general helpdesk ticket flow would need a separate decision about ticket categories and ownership.
 - Chat currently shows a sent check. Decide how to persist per-participant read progress before adding a read check. Notification read state is tracked independently.
 - Chat image sending uses the existing `messages.attachments` JSON field. Images are stored privately and served only to conversation participants.
+
+### Inbox loading and search
+
+- MariaDB keeps the conversation and message history. Laravel scopes inbox search to the signed-in participant. The browser searches via a small HTML response and replaces only the thread results, keeping the open conversation and draft in place.
+- The inbox initially loads 20 threads. An intersection observer loads the next results page near the bottom, with a link as a fallback. A 350 ms debounce and an aborted request on new input keep obsolete results from replacing the current search.
+- Opening a conversation loads its latest 30 messages. Scrolling up asks for messages with IDs below the oldest displayed ID. The exclusive boundary avoids repeating the same message, and the browser keeps the currently visible message in place when it prepends results. Live polling uses the opposite boundary to retrieve new messages.

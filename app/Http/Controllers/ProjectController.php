@@ -31,15 +31,16 @@ class ProjectController extends Controller
         $ticket = Ticket::where('project_id', $project->id)->first();
         $canDownload = $this->canDownload($request, $project);
         $participants = User::whereIn('id', [$project->client_id, $project->freelancer_id])->get()->keyBy('id');
-        $payments = Payment::where('project_id', $project->id)->whereIn('kind', ['deposit', 'final', 'refund'])
+        $payments = Payment::where('project_id', $project->id)->whereIn('kind', ['deposit', 'final', 'refund', 'tip'])
             ->latest('created_at')->paginate(10)->withQueryString();
+        $tip = Payment::where('project_id', $project->id)->where('kind', 'tip')->where('status', 'settled')->first();
         $actor = $request->user()->id;
         $revieweeId = $actor === $project->client_id ? $project->freelancer_id : $project->client_id;
         $myReview = Review::where('reviewer_id', $actor)->where('reviewee_id', $revieweeId)->oldest('created_at')->first();
         $receivedReview = Review::where('reviewer_id', $revieweeId)->where('reviewee_id', $actor)->oldest('created_at')->first();
 
         return view('marketplace.project', compact('project', 'invoice', 'proposal', 'files', 'ticket', 'canDownload', 'participants',
-            'payments', 'myReview', 'revieweeId', 'receivedReview'));
+            'payments', 'myReview', 'revieweeId', 'receivedReview', 'tip'));
     }
 
     public function pay(Request $request, Project $project, ProjectWorkflow $workflow, \App\Services\Payments\StripeCheckoutService $checkout)
@@ -97,6 +98,21 @@ class ProjectController extends Controller
         return Storage::disk('local')->download($deliverable->file_url);
     }
 
+    public function reviewDelivery(Request $request, Project $project, \App\Services\DeliveryReview $review, \App\Services\Ai\GeminiMarketplace $gemini)
+    {
+        abort_unless($project->client_id === $request->user()->id, 403);
+        $delivery = Deliverable::where('project_id', $project->id)->latest('version')->firstOrFail();
+        $proposal = Proposal::findOrFail($project->proposal_id);
+        $invoice = Invoice::where('proposal_id', $proposal->id)->firstOrFail();
+        $scope = $invoice->terms_snapshot['requirements'] ?? $proposal->requirements;
+
+        return response()->view('marketplace.delivery-review', [
+            'project' => $project, 'proposal' => $proposal, 'delivery' => $delivery,
+            'analysisRequested' => $request->isMethod('POST'),
+            ...$review->review($delivery, $scope, $request->isMethod('POST') ? $gemini : null),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
     public function preview(Request $request, Project $project, Deliverable $deliverable)
     {
         $this->participant($request, $project);
@@ -114,16 +130,39 @@ class ProjectController extends Controller
 
     public function complete(Request $request, Project $project, ProjectWorkflow $workflow)
     {
-        $workflow->acknowledgeCompletion($project->id, $request->user()->id);
+        $firstCompletion = $workflow->acknowledgeCompletion($project->id, $request->user()->id);
 
-        return back()->with('status', 'Project marked complete. Your original support deadline still applies.');
+        return back()->with('status', 'Project marked complete. Your original support deadline still applies.')
+            ->with('offer_project_tip', $firstCompletion ? $project->id : null);
+    }
+
+    public function tip(Request $request, Project $project, \App\Services\Payments\StripeCheckoutService $checkout)
+    {
+        abort_unless($request->user()->id === $project->client_id, 403);
+        $amount = $request->validate([
+            'tip_amount' => ['required', 'numeric', 'between:0.50,999999.99', 'regex:/^\d{1,6}(?:\.\d{1,2})?$/'],
+        ])['tip_amount'];
+        [$whole, $fraction] = array_pad(explode('.', (string) $amount, 2), 2, '');
+        $session = $checkout->tip($project, $request->user(), (int) $whole * 100 + (int) str_pad($fraction, 2, '0'));
+
+        return redirect()->to($checkout->destination($session));
     }
 
     public function review(Request $request, Project $project)
     {
         $this->participant($request, $project);
-        $data = $request->validate(['rating' => 'required|integer|between:1,5', 'comment' => 'nullable|string|max:2000']);
         $actor = $request->user()->id;
+        $rules = ['comment' => 'nullable|string|max:2000'];
+        if ($actor === $project->client_id) {
+            $rules += array_fill_keys(array_keys(Review::CRITERIA), 'required|integer|between:1,5');
+            $rules['feedback_handling_rating'] = 'present|nullable|integer|between:1,5';
+        } else {
+            $rules['rating'] = 'required|integer|between:1,5';
+        }
+        $data = $request->validate($rules);
+        if ($actor === $project->client_id) {
+            $data['rating'] = Review::overall($data);
+        }
         $reviewee = $actor === $project->client_id ? $project->freelancer_id : $project->client_id;
         DB::transaction(function () use ($project, $actor, $reviewee, $data) {
             abort_unless(Project::lockForUpdate()->findOrFail($project->id)->canReview(), 403);

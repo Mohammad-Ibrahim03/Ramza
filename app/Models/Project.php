@@ -71,6 +71,11 @@ class Project extends Model
         return $this->final_paid_at !== null && in_array($this->status, ['released', 'completed'], true);
     }
 
+    public function canReceiveTip(): bool
+    {
+        return $this->canReview() && ($this->status === 'completed' || $this->client_completed_at !== null);
+    }
+
     public function checklistRequirements(): array
     {
         return collect($this->proposal->invoice?->terms_snapshot['requirements'] ?? $this->proposal->requirements ?? [])

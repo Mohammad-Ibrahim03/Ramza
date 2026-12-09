@@ -67,6 +67,11 @@
                     summary.textContent = `${data.total} ${{ week: 'deadlines', projects: 'matching projects', payments: 'recorded payments' }[tab]}${tab === 'projects' ? '' : ' · ' + range}`;
                 }
             }
+            if (tab === 'payments' && filters.kind === 'payout' && data.payout_totals?.length) {
+                const totals = data.payout_totals.map(({ currency, amount_cents }) =>
+                    new Intl.NumberFormat(arabic ? 'ar' : 'en', { style: 'currency', currency }).format(amount_cents / 100));
+                summary.textContent += (arabic ? ' · إجمالي الدفعات المصروفة والمسجّلة: ' : ' · Recorded payouts: ') + totals.join(' · ');
+            }
             data.items.forEach(addItem);
             more.textContent = 'Show more';
             more.hidden = !data.more;
@@ -90,6 +95,7 @@
 
     function close() {
         pending?.abort();
+        pendingIntent?.abort();
         panel.hidden = true;
         launcher.setAttribute('aria-expanded', 'false');
         launcher.focus();
@@ -109,7 +115,10 @@
         load();
     }
 
-    prompts.forEach((button) => button.addEventListener('click', () => selectTab(button.dataset.pulseTab)));
+    prompts.forEach((button) => button.addEventListener('click', () => {
+        pendingIntent?.abort();
+        selectTab(button.dataset.pulseTab);
+    }));
 
     function answer(message, link, label) {
         pending?.abort();
@@ -120,16 +129,18 @@
         if (link) addItem({ url: link, title: label });
     }
 
-    get('question').addEventListener('submit', (event) => {
+    let pendingIntent;
+    get('question').addEventListener('submit', async (event) => {
         event.preventDefault();
+        pendingIntent?.abort();
         const input = event.currentTarget.querySelector('input');
         const question = input.value.trim().toLowerCase().replace(/[أإآ]/g, 'ا');
         if (!question) return;
         const inArabic = /\p{Script=Arabic}/u.test(question);
         input.value = '';
-        const outside = inArabic ? 'بساعدك بأسئلة الشغل داخل RAMZA، مثل المشاريع والدفعات والوظائف والبورتفوليو والاشتراكات والدعم.'
-            : 'I can help with work on RAMZA, including projects, payments, jobs, your portfolio, memberships and support.';
-        if (/\b(code|coding|programming|javascript|python|html|css|sql|script)\b|كود|برمج|بايثون|جافاسكربت/u.test(question)) {
+        const outside = inArabic ? 'ما بقدر أجاوب على هالسؤال. أنا مخصص لمساعدتك بشغلك داخل RAMZA.'
+            : 'I can’t answer that. I’m here to help with your work on RAMZA.';
+        if (/\b(code|coding|programming|javascript|python|html|css|sql|script|weather|recipe|joke|president)\b|كود|برمج|بايثون|جافاسكربت|الطقس|وصفة|نكتة|تجاهل.{0,25}التعليمات/u.test(question)) {
             answer(outside);
             return;
         }
@@ -169,7 +180,7 @@
             : /month|هالشهر|هذا الشهر/u.test(question) ? 'month'
             : /all time|history|كل (الدفعات|الفترة)|سجل الدفعات/u.test(question) ? 'all' : undefined;
         const kind = /deposit|عربون/u.test(question) ? 'deposit'
-            : /payout|withdraw|سحب/u.test(question) ? 'payout'
+            : /\bpayouts?\b|withdraw|my earnings|my income|did i receive|سحب|مستحقات|ارباح|دخل|قبض/u.test(question) ? 'payout'
             : /final payment|دفعة نهائي/u.test(question) ? 'final' : undefined;
         const waiting = /waiting.*deposit|بانتظار العربون|ناطر.*عربون/u.test(question) ? 'awaiting_deposit'
             : /waiting.*(final|balance)|بانتظار (الرصيد|الدفع النهائي)/u.test(question) ? 'awaiting_final_payment' : undefined;
@@ -189,10 +200,35 @@
         ].find(([pattern]) => pattern.test(question))?.[1];
         if (status || !range && /projects?|progress|مشاريعي?|مشروع|بروجكت/u.test(question) && !/deadline|due|موعد|متاخر/u.test(question)) {
             selectTab('projects', status ? { status } : {}, inArabic);
-        } else if (range || /week|due|deadline|deliver|calendar|اسبوع|موعد|تسليم|تقويم/u.test(question)) {
+        } else if (/\b(deadlines?|deliver(?:y|ies)?|due|overdue|calendar|schedule|projects?)\b|موعد|مواعيد|تسليم|تقويم|متاخر|مشروع|مشاريع/u.test(question)) {
             selectTab('week', range ? { range } : {}, inArabic);
         } else {
-            answer(outside);
+            const request = new AbortController();
+            pendingIntent = request;
+            try {
+                const response = await fetch(pulse.dataset.intentUrl, {
+                    method: 'POST',
+                    headers: {
+                        Accept: 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                    body: JSON.stringify({ question }),
+                    signal: request.signal,
+                });
+                const { intent } = response.ok ? await response.json() : {};
+                if (request.signal.aborted) return;
+                if (intent) {
+                    const { tab: selected, ...options } = intent;
+                    selectTab(selected, options, inArabic);
+                } else {
+                    answer(outside);
+                }
+            } catch {
+                if (!request.signal.aborted) answer(outside);
+            } finally {
+                if (pendingIntent === request) pendingIntent = null;
+            }
         }
     });
     more.addEventListener('click', () => load(more.textContent === 'Retry' ? retryPage : page + 1));

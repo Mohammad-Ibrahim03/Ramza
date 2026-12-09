@@ -4,7 +4,9 @@
     const button = card.querySelector('[data-weather-load]');
     const icon = card.querySelector('[data-weather-icon]');
     const reading = card.querySelector('[data-weather-reading]');
-    const source = card.querySelector('[data-weather-source]');
+    const source = document.querySelector('[data-weather-source]');
+    const updated = card.querySelector('[data-weather-updated]');
+    const updatedTime = updated.querySelector('time');
     if (!navigator.geolocation) {
         reading.textContent = 'Location is unavailable in this browser.';
         return;
@@ -42,14 +44,23 @@
                 const [symbol, description] = condition(current.weather_code, current.is_day === 1);
                 icon.textContent = symbol;
                 reading.textContent = Math.round(current.temperature_2m) + ' °C · ' + description;
-                button.textContent = 'Refresh weather';
+                const now = new Date();
+                updatedTime.dateTime = now.toISOString();
+                updatedTime.textContent = now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+                updated.hidden = false;
+                button.querySelector('[data-weather-location]').hidden = true;
+                button.querySelector('[data-weather-refresh]').hidden = false;
+                button.setAttribute('aria-label', 'Refresh weather');
+                button.title = 'Refresh weather';
                 source.hidden = false;
             } catch {
+                source.hidden = true;
                 reading.textContent = 'Weather is temporarily unavailable.';
             } finally {
                 button.disabled = false;
             }
         }, (error) => {
+            source.hidden = true;
             reading.textContent = error.code === 1 ? 'Allow location access to show the weather.' : 'Could not find your location.';
             button.disabled = false;
         }, { enableHighAccuracy: false, timeout: 6500, maximumAge: 300000 });

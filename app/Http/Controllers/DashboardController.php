@@ -34,7 +34,16 @@ class DashboardController extends Controller
 
     public function projects(Request $request)
     {
-        return view('marketplace.freelancer-projects', $this->projectList($request, 'freelancer_id'));
+        if (WorkspaceFragment::defer($request)) {
+            return view('marketplace.freelancer-projects', ['deferWorkspace' => true]);
+        }
+        $data = $this->projectList($request, 'freelancer_id');
+        if (WorkspaceFragment::requested($request)) {
+            return response()->view('marketplace.partials.freelancer-project-data', $data)
+                ->header('Cache-Control', 'private, no-store')->header('X-Ramza-Workspace', 'fragment');
+        }
+
+        return view('marketplace.freelancer-projects', $data);
     }
 
     private function projectList(Request $request, string $participant): array

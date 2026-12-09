@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Review;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -35,10 +36,13 @@ class DemoReviewSeeder extends Seeder
                     ->where('reviewee_id', $project->freelancer_id)->exists()) {
                     continue;
                 }
+                $rating = $index >= 42 && $index % 11 < 3 ? 1 + $index % 11 : ($index % 6 === 0 ? 4 : 5);
+                $scores = Review::factory()->matchingOverall($rating, $index)->raw();
                 DB::table('reviews')->insert([
                     'id' => DemoFixture::id("project:{$index}:review"), 'project_id' => $projectId,
                     'reviewer_id' => $project->client_id, 'reviewee_id' => $project->freelancer_id,
-                    'rating' => $index >= 42 && $index % 11 < 3 ? 1 + $index % 11 : ($index % 6 === 0 ? 4 : 5),
+                    'rating' => $rating,
+                    ...array_intersect_key($scores, Review::CRITERIA),
                     'comment' => $comments[$index % count($comments)],
                     'created_at' => CarbonImmutable::parse($project->completed_at)->addHours(12),
                 ]);

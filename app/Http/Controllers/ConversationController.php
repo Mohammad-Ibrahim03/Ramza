@@ -3,8 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Conversation;
+use App\Models\MarketplaceNotification;
 use App\Models\Message;
 use App\Models\Proposal;
+use App\Models\Project;
+use App\Models\Payment;
 use App\Models\Service;
 use App\Models\Subscription;
 use App\Models\User;
@@ -23,7 +26,9 @@ class ConversationController extends Controller
         $conversations = $this->inbox($request)->paginate(20);
 
         $unreadByThread = \App\Models\MarketplaceNotification::unreadChats($request->user()->id);
-        return view('marketplace.conversations', compact('conversations', 'unreadByThread'));
+        return $request->header('X-Ramza-Chat') === 'threads'
+            ? $this->threadResults($conversations, $unreadByThread)
+            : view('marketplace.conversations', compact('conversations', 'unreadByThread'));
     }
 
     public function store(Request $request, User $freelancer)
@@ -37,11 +42,15 @@ class ConversationController extends Controller
     public function show(Request $request, Conversation $conversation)
     {
         $this->authorizeParticipant($request, $conversation);
-        \App\Models\MarketplaceNotification::where('user_id', $request->user()->id)->where('type', 'message.received')
-            ->where('payload->conversation_id', $conversation->id)->unreadChat()->update([
-                'read_at' => now(), 'payload' => DB::raw("JSON_SET(payload, '$.chat_state', 'read')"),
-            ]);
+        if ($request->header('X-Ramza-Chat') === 'threads') {
+            return $this->threadResults($this->inbox($request)->paginate(20, pageName: 'threads'),
+                MarketplaceNotification::unreadChats($request->user()->id), $conversation);
+        }
+
         $messages = Message::where('conversation_id', $conversation->id)->latest('id')->paginate(30);
+        if ($messages->onFirstPage() && ($latest = $messages->getCollection()->first())) {
+            $this->markChatRead($conversation, $request->user()->id, $latest);
+        }
         $conversations = $this->inbox($request)->paginate(20, pageName: 'threads');
         $viewer = $request->user();
         $visibleThread = $conversations->getCollection()->firstWhere('id', $conversation->id);
@@ -54,10 +63,19 @@ class ConversationController extends Controller
             ? Service::where('is_active', true)->orderBy('name')->get(['id', 'name', 'min_price_cents'])
             : collect();
 
-        $canUseBriefAssistant = Subscription::allowsBriefAssistant($viewer->id);
+        $canUseBriefAssistant = $viewer->id === $conversation->freelancer_id && Subscription::allowsBriefAssistant($viewer->id);
+        $tipProjects = Project::where('client_id', $conversation->client_id)->where('freelancer_id', $conversation->freelancer_id)
+            ->whereHas('proposal', fn ($query) => $query->where('conversation_id', $conversation->id))
+            ->whereNotNull('final_paid_at')
+            ->where(fn ($query) => $query->where('status', 'completed')->orWhereNotNull('client_completed_at'))
+            ->with('proposal.invoice:id,proposal_id,currency')->newestApproved()->limit(15)->get();
+        $tipsByProject = Payment::whereIn('project_id', $tipProjects->modelKeys())->where('kind', 'tip')
+            ->where('status', 'settled')->get()->keyBy('project_id');
+        $tipProjects = $tipProjects->filter(fn (Project $project) => $tipsByProject->has($project->id)
+            || ($viewer->id === $conversation->client_id && $project->canReceiveTip() && $project->proposal->invoice));
 
         $unreadByThread = \App\Models\MarketplaceNotification::unreadChats($viewer->id);
-        return view('marketplace.chat', compact('conversation', 'conversations', 'counterpart', 'messages', 'proposals', 'services', 'canUseBriefAssistant', 'unreadByThread'));
+        return view('marketplace.chat', compact('conversation', 'conversations', 'counterpart', 'messages', 'proposals', 'services', 'canUseBriefAssistant', 'unreadByThread', 'tipProjects', 'tipsByProject'));
     }
 
     public function message(Request $request, Conversation $conversation, MarketplaceEvents $events, UploadScanner $scanner)
@@ -77,13 +95,14 @@ class ConversationController extends Controller
         }
         try {
             $message = DB::transaction(function () use ($request, $conversation, $data, $events, $path) {
+                Conversation::whereKey($conversation->id)->lockForUpdate()->firstOrFail();
                 $sender = $request->user();
                 $message = Message::create(['conversation_id' => $conversation->id, 'sender_id' => $sender->id,
                     'body' => $data['body'] ?? '', 'attachments' => $path ? [['kind' => 'image', 'path' => $path]] : []]);
                 $conversation->update(['last_message_at' => now()]);
                 $recipient = $sender->id === $conversation->client_id ? $conversation->freelancer_id : $conversation->client_id;
                 $events->notify($recipient, 'message.received', ['title' => $sender->full_name,
-                    'conversation_id' => $conversation->id, 'chat_state' => 'unread']);
+                    'conversation_id' => $conversation->id, 'message_id' => $message->id, 'chat_state' => 'unread']);
 
                 return $message;
             });
@@ -93,17 +112,63 @@ class ConversationController extends Controller
         }
 
         if ($request->expectsJson()) {
-            return response()->json([
-                'body' => $message->body,
-                'image_url' => $path ? route('conversations.image', [$conversation, $message]) : null,
-                'timestamp' => $message->created_at->toIso8601String(),
-                'time' => $message->created_at->format('H:i T'),
-                'date' => $message->created_at->toDateString(),
-                'day' => $message->created_at->format('l, M j, Y'),
-            ], 201);
+            return response()->json($this->messageData($conversation, $message, $request->user()->id), 201);
         }
 
         return back();
+    }
+
+    public function updates(Request $request, Conversation $conversation)
+    {
+        $this->authorizeParticipant($request, $conversation);
+        if ($request->has('before')) {
+            $before = $request->validate(['before' => 'required|integer|min:1'])['before'];
+            $older = Message::where('conversation_id', $conversation->id)->where('id', '<', $before)
+                ->latest('id')->limit(31)->get();
+
+            return response()->json([
+                'messages' => $older->take(30)->reverse()->values()
+                    ->map(fn (Message $message) => $this->messageData($conversation, $message, $request->user()->id)),
+                'has_more' => $older->count() > 30,
+            ], headers: ['Cache-Control' => 'private, no-store']);
+        }
+
+        $after = $request->validate(['after' => 'required|integer|min:0'])['after'];
+        $viewer = $request->user()->id;
+        $messages = Message::where('conversation_id', $conversation->id)->where('id', '>', $after)
+            ->orderBy('id')->limit(50)->get();
+        $lastReceived = $messages->last(fn (Message $message) => $message->sender_id !== $viewer);
+        if ($lastReceived) {
+            $this->markChatRead($conversation, $viewer, $lastReceived);
+        }
+
+        return response()->json([
+            'messages' => $messages->map(fn (Message $message) => $this->messageData($conversation, $message, $viewer)),
+        ], headers: ['Cache-Control' => 'private, no-store']);
+    }
+
+    private function markChatRead(Conversation $conversation, string $viewer, Message $through): void
+    {
+        MarketplaceNotification::where('user_id', $viewer)->where('type', 'message.received')
+            ->where('payload->conversation_id', $conversation->id)->unreadChat()
+            ->where(fn ($delivered) => $delivered
+                ->where('payload->message_id', '<=', $through->id)
+                ->orWhere(fn ($legacy) => $legacy->whereNull('payload->message_id')->where('created_at', '<=', $through->created_at)))
+            ->update(['read_at' => now(), 'payload' => DB::raw("JSON_SET(payload, '$.chat_state', 'read')")]);
+    }
+
+    private function messageData(Conversation $conversation, Message $message, string $viewer): array
+    {
+        return [
+            'id' => (string) $message->id,
+            'sent' => $message->sender_id === $viewer,
+            'body' => $message->body,
+            'image_url' => data_get($message->attachments, '0.kind') === 'image' ? route('conversations.image', [$conversation, $message]) : null,
+            'timestamp' => $message->created_at->toIso8601String(),
+            'time' => $message->created_at->format('H:i T'),
+            'date' => $message->created_at->toDateString(),
+            'day' => $message->created_at->format('l, M j, Y'),
+        ];
     }
 
     public function image(Request $request, Conversation $conversation, Message $message)
@@ -121,19 +186,27 @@ class ConversationController extends Controller
         abort_unless(in_array($request->user()->id, [$conversation->client_id, $conversation->freelancer_id], true), 403);
     }
 
-    public function brief(Request $request, Conversation $conversation, ConversationBrief $brief, \App\Services\Ai\ProposalDraft $draft)
+    public function brief(Request $request, Conversation $conversation, ConversationBrief $brief, \App\Services\Ai\ProposalDraft $draft, \App\Services\Ai\GeminiMarketplace $gemini)
     {
         $this->authorizeParticipant($request, $conversation);
+        abort_unless($request->user()->id === $conversation->freelancer_id, 403);
         abort_unless(Subscription::allowsBriefAssistant($request->user()->id), 403, 'Brief assistant requires an active paid plan.');
         $messages = Message::where('conversation_id', $conversation->id)->where('sender_id', $conversation->client_id)->where('body', '!=', '')
             ->latest('id')->limit(60)->pluck('body');
 
-        $summary = $brief->explain($messages);
-        if ($request->user()->id === $conversation->freelancer_id) {
-            $summary['draft'] = $draft->build($conversation, $messages, $summary);
-        }
+        $summary = $gemini->clarify($messages) ?: $brief->explain($messages);
+        $summary['draft'] = $draft->build($conversation, $messages, $summary);
 
         return response()->json($summary, headers: ['Cache-Control' => 'private, no-store']);
+    }
+
+    private function threadResults(
+        \Illuminate\Pagination\LengthAwarePaginator $conversations,
+        \Illuminate\Support\Collection $unreadByThread,
+        ?Conversation $conversation = null
+    ): \Illuminate\Http\Response {
+        return response()->view('marketplace.chat.thread-results', compact('conversations', 'unreadByThread', 'conversation'))
+            ->header('X-Ramza-Chat', 'threads')->header('Cache-Control', 'private, no-store');
     }
 
     private function inbox(Request $request)

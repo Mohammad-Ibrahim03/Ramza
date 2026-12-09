@@ -19,6 +19,7 @@
         default => 'Check the project files and invoice for updates.',
     } }}</p>
 </header>
+@include('marketplace.partials.freelancer-page-stats')
 <div class="workspace-grid">
     <section class="panel"><h2>Delivery</h2><p>Deadline @include('layouts.partials.local-time', ['value' => $project->deadline_at])</p>
         @forelse($files as $file)
@@ -29,6 +30,9 @@
                 <img class="file-preview" loading="lazy" src="{{ URL::temporarySignedRoute('projects.preview', now()->addMinutes(10), [$project, $file]) }}" alt="Low-resolution delivery preview">
             @endif
         @empty <p>Waiting for delivery.</p> @endforelse
+        @if(auth()->id() === $project->client_id && $files->isNotEmpty())
+            <a class="btn btn-outline-primary mt-3" href="{{ route('projects.delivery-review', $project) }}">Review latest delivery</a>
+        @endif
         @if($project->status === 'in_progress' && auth()->id() === $project->freelancer_id)
             <form class="form-grid" method="POST" enctype="multipart/form-data" action="{{ route('projects.deliver', $project) }}">@csrf
                 <label>Final file<input type="file" name="deliverable" accept=".pdf,.jpeg,.jpg,.png,.zip" required></label>
@@ -43,7 +47,7 @@
             </form>
         @endif
     </section>
-    <section class="panel"><h2>Invoice</h2>
+    <section class="panel" id="project-invoice"><h2>Invoice</h2>
         @php($deposit = intdiv($invoice->client_total_cents + 1, 2))
         <p>Deposit ${{ number_format($deposit / 100, 2) }} · Balance ${{ number_format(($invoice->client_total_cents - $deposit) / 100, 2) }} USD</p>
         <div class="actions"><a class="text-link" href="{{ route('proposals.show', $proposal) }}">Review agreed scope and terms</a>
@@ -70,14 +74,32 @@
     <script src="{{ asset('js/delivery-checklist.js') }}" defer></script>
 @endif
 @include('marketplace.partials.project-contract')
+@if(auth()->id() === $project->client_id && $project->canReceiveTip() && !$tip)
+    <section class="panel section" aria-label="Project tip">
+        <button type="button" class="btn btn-outline-primary" data-open-dialog="project-tip">Send a tip</button>
+    </section>
+    <dialog class="operation-dialog" id="project-tip" aria-labelledby="project-tip-heading"
+        @if(session('offer_project_tip') === $project->id || $errors->has('tip_amount')) data-auto-dialog @endif>
+        <form class="dialog-close" method="dialog"><button class="btn btn-outline-primary" aria-label="Close">&times;</button></form>
+        <h2 id="project-tip-heading">Send a tip?</h2>
+        <p>Thank your freelancer with an optional tip. Ramza takes no commission on tips.</p>
+        @include('marketplace.partials.tip-form', ['tipProject' => $project, 'tipTitle' => $proposal->displayTitle(), 'tipCurrency' => $invoice->currency])
+        <form method="dialog"><button class="btn btn-outline-primary">Not now</button></form>
+    </dialog>
+@endif
 @if($ticket)
     <section class="panel section"><h2>Dispute</h2><span class="pill">{{ Str::headline($ticket->status) }}</span> <a class="text-link" href="{{ route('tickets.show', $ticket) }}">Open support ticket &nearr;</a></section>
 @elseif($project->status === 'released')
     <section class="panel section"><h2>Review window</h2><p>Ends @include('layouts.partials.local-time', ['value' => $project->objection_ends_at]) · {{ $project->objection_ends_at->diffForHumans() }}</p>
         @if(auth()->id() === $project->client_id && $project->objection_ends_at->isFuture())
-        <form class="form-grid" method="POST" action="{{ route('tickets.store', $project) }}">@csrf
-            <label>Describe the issue<textarea class="form-control" name="reason" required maxlength="5000"></textarea></label><button class="btn btn-outline-danger">Report issue</button>
-        </form>
+            @include('marketplace.partials.report-dialog', [
+                'reportId' => 'report-project-issue',
+                'reportLabel' => 'Report issue',
+                'reportUrl' => route('tickets.store', $project),
+                'reportPrompt' => 'Describe the issue',
+                'reportMin' => 1,
+                'reportMax' => 5000,
+            ])
         @endif
     </section>
 @endif

@@ -1,13 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-bs-theme="dark">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="{{ asset('js/theme.js') }}"></script>
     <title>@yield('heading') | RAMZA</title>
     <link rel="icon" type="image/png" href="{{ asset('images/ramza-icon.png') }}">
     <link rel="stylesheet" href="{{ asset('css/sanaa.css') }}?v=content-motion">
-    <link rel="stylesheet" href="{{ asset('css/marketplace.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/marketplace.css') }}?v=transparent-wordmark">
     <link rel="stylesheet" href="{{ asset('css/error-pages.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/theme.css') }}?v=hidden-scrollbars">
 </head>
 <body class="ramza-error">
     <main class="panel error-card" id="main" aria-labelledby="error-heading">

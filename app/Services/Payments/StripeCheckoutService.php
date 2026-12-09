@@ -3,6 +3,7 @@
 namespace App\Services\Payments;
 
 use App\Models\Invoice;
+use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\Project;
 use App\Models\StripeCheckout;
@@ -60,6 +61,28 @@ class StripeCheckoutService
 
             return $checkout;
         }), $user);
+    }
+
+    public function tip(Project $project, User $user, int $amount): Session
+    {
+        abort_unless($project->client_id === $user->id, 403);
+        $this->ensureConfigured();
+
+        $checkout = DB::transaction(function () use ($project, $user, $amount) {
+            $project = Project::lockForUpdate()->findOrFail($project->id);
+            $this->require($project->canReceiveTip(), 'You can send a tip after marking the paid project complete.');
+            $this->require(!Payment::where('project_id', $project->id)->where('kind', 'tip')->where('status', 'settled')->exists(),
+                'A tip has already been paid for this project.');
+            $invoice = Invoice::where('proposal_id', $project->proposal_id)->firstOrFail();
+            return StripeCheckout::firstOrCreate(['active_scope' => 'project:'.$project->id.':tip'], [
+                'kind' => 'tip', 'user_id' => $user->id, 'project_id' => $project->id,
+                'amount_cents' => $amount, 'currency' => $invoice->currency, 'label' => 'Tip · '.$project->proposal->displayTitle(),
+            ]);
+        });
+        $this->require($checkout->amount_cents === $amount,
+            'You already have a tip checkout open. Continue with '.number_format($checkout->amount_cents / 100, 2, '.', '').' '.$checkout->currency.'.');
+
+        return $this->open($checkout, $user);
     }
 
     public function resume(string $id, User $user): array
@@ -128,12 +151,33 @@ class StripeCheckoutService
                 ]);
             } else {
                 abort_unless(is_string($session->payment_intent) && str_starts_with($session->payment_intent, 'pi_'), 409);
-                $this->workflow->pay($checkout->project_id, $checkout->user_id, $checkout->kind, [
-                    'reference' => $session->payment_intent, 'amount' => $session->amount_total, 'currency' => $session->currency,
-                ]);
+                if ($checkout->kind === 'tip') {
+                    $this->recordTip($checkout, $session->payment_intent);
+                } else {
+                    $this->workflow->pay($checkout->project_id, $checkout->user_id, $checkout->kind, [
+                        'reference' => $session->payment_intent, 'amount' => $session->amount_total, 'currency' => $session->currency,
+                    ]);
+                }
             }
             $checkout->update(['active_scope' => null]);
         });
+    }
+
+    private function recordTip(StripeCheckout $checkout, string $reference): void
+    {
+        $project = Project::with('proposal:id,conversation_id')->findOrFail($checkout->project_id);
+        $payment = new Payment;
+        $payment->forceFill([
+            'project_id' => $project->id, 'kind' => 'tip', 'amount_cents' => $checkout->amount_cents,
+            'currency' => $checkout->currency, 'fee_cents' => 0, 'provider' => 'stripe',
+            'provider_ref' => $reference, 'status' => 'settled', 'settled_at' => now(),
+        ])->save();
+        $events = app(\App\Services\MarketplaceEvents::class);
+        $events->record($checkout->user_id, 'payment.tip_paid', 'project', $project->id, ['payment_id' => $payment->id]);
+        $events->notify($project->freelancer_id, 'payment.tip_received', [
+            'title' => 'Your client sent a tip', 'project_id' => $project->id,
+            'conversation_id' => $project->proposal?->conversation_id,
+        ]);
     }
 
     public function syncSubscription(string $reference): void

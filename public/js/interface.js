@@ -66,16 +66,18 @@ if (siteBar) {
     updateBar();
 }
 
-document.querySelectorAll('[data-freelancer-rail]').forEach((rail) => {
-    const shell = rail.closest('[data-freelancer-shell]');
-    const button = rail.querySelector('[data-rail-toggle]');
-    const narrow = matchMedia('(max-width: 820px)');
-    const preferenceKey = 'ramza.freelancer.sidebar';
+document.querySelectorAll('[data-sidebar-shell]').forEach((shell) => {
+    const rail = shell.querySelector('[data-sidebar-rail]');
+    const button = shell.querySelector('[data-rail-toggle]');
+    if (!rail || !button || button.getAttribute('aria-controls') !== rail.id) return;
+
+    const narrow = matchMedia(`(max-width: ${shell.dataset.sidebarBreakpoint}px)`);
+    const preferenceKey = `ramza.${shell.dataset.sidebarShell}.sidebar`;
     let preference;
     try {
         preference = localStorage.getItem(preferenceKey);
     } catch {
-        // The sidebar remains usable when browser storage is unavailable.
+        // The current page still supports the toggle.
     }
 
     function updateRail() {
@@ -83,31 +85,37 @@ document.querySelectorAll('[data-freelancer-rail]').forEach((rail) => {
         shell.classList.toggle('is-compact', !expanded);
         shell.classList.toggle('is-mobile-expanded', narrow.matches && expanded);
         button.setAttribute('aria-expanded', String(expanded));
-        button.setAttribute('aria-label', expanded ? 'Collapse workspace navigation' : 'Expand workspace navigation');
-        button.querySelector('.freelancer-rail-label').textContent = expanded ? 'Collapse' : 'Expand';
+        const label = expanded ? 'Collapse sidebar' : 'Expand sidebar';
+        button.setAttribute('aria-label', label);
+        button.title = label;
     }
 
     button.hidden = false;
     button.addEventListener('click', () => {
         preference = button.getAttribute('aria-expanded') === 'true' ? 'collapsed' : 'expanded';
-        rail.classList.toggle('just-collapsed', preference === 'collapsed');
         try {
             localStorage.setItem(preferenceKey, preference);
         } catch {
-            // Keep the choice for the current page.
+            // Keep the current page preference in memory.
         }
         updateRail();
     });
-    rail.addEventListener('pointerleave', () => rail.classList.remove('just-collapsed'));
     narrow.addEventListener('change', updateRail);
     updateRail();
 });
 
-document.querySelectorAll('[data-open-dialog]').forEach((button) => {
+const triggeredDialogs = new WeakSet();
+document.addEventListener('click', (event) => {
+    if (triggeredDialogs.has(event.target)) {
+        event.target.close();
+        return;
+    }
+    const button = event.target.closest?.('[data-open-dialog]');
+    if (!button) return;
     const dialog = document.getElementById(button.dataset.openDialog);
-    if (!dialog || typeof dialog.showModal !== 'function') return;
-    button.addEventListener('click', () => dialog.showModal());
-    dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+    if (!dialog || dialog.open || typeof dialog.showModal !== 'function') return;
+    triggeredDialogs.add(dialog);
+    dialog.showModal();
 });
 const inlineDialog = document.querySelector('[data-auto-dialog]');
 inlineDialog?.showModal?.();
@@ -188,7 +196,7 @@ if (terms && typeof terms.showModal === 'function') {
 
 function bindWorkspaceFilters(root) {
     const key = 'ramza-filter-focus';
-    const forms = root.querySelectorAll('.record-filters, .chat-thread-search, .workspace-filter');
+    const forms = root.querySelectorAll('.record-filters, .workspace-filter');
     if (!forms.length) return;
     let restore;
     try {

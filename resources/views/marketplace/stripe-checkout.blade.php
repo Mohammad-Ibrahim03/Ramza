@@ -5,7 +5,7 @@
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/stripe-checkout.css') }}?v=payment-summary">
     <script src="https://js.stripe.com/clover/stripe.js" defer></script>
-    <script src="{{ asset('js/stripe-checkout.js') }}" defer></script>
+    <script src="{{ asset('js/stripe-checkout.js') }}?v=appearance" defer></script>
 @endpush
 
 @section('content')

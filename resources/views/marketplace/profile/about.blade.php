@@ -4,7 +4,7 @@
             @component('marketplace.profile.edit-section', ['id' => 'edit-profile-about', 'title' => 'Edit about', 'action' => route('portfolio.update')])
                 <label>Bio<textarea class="form-control" name="bio" rows="5" maxlength="4000">{{ old('bio', $profile->bio) }}</textarea></label>
                 <label>Skills<input class="form-control" name="skills" maxlength="1000" value="{{ old('skills', implode(', ', $profile->skills ?? [])) }}" aria-describedby="profile-skills-help"></label>
-                <small id="profile-skills-help">Add, remove, or rename skills. Separate them with commas.</small>
+                <small id="profile-skills-help">Enter skills in the order you want them displayed, separated by commas.</small>
                 <label>Education<input class="form-control" name="university" maxlength="191" value="{{ old('university', $profile->university) }}"></label>
             @endcomponent
         @endif

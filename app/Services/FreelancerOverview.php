@@ -81,6 +81,11 @@ class FreelancerOverview
         return [
             'due' => (int) $due,
             'recorded' => (int) $settlements->sum('payments.amount_cents'),
+            'tips' => Payment::query()->join('projects', 'projects.id', '=', 'payments.project_id')
+                ->where('projects.freelancer_id', $id)->where('payments.kind', 'tip')->where('payments.status', 'settled')
+                ->whereBetween('payments.settled_at', [$start, $today->endOfDay()])
+                ->groupBy('payments.currency')->selectRaw('payments.currency, SUM(payments.amount_cents) AS total')
+                ->pluck('total', 'currency'),
             'counts' => $counts, 'timeline' => $timeline, 'payoutPeriods' => $payoutPeriods,
             'payoutPoints' => $payoutPoints, 'payoutTicks' => [$tick * 4, $tick * 3, $tick * 2, $tick, 0],
             'visibility' => $this->visibility($id, $start, $today->addDay(), $days),

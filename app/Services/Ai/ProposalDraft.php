@@ -22,12 +22,22 @@ class ProposalDraft
         }
 
         $scopeEvidence = collect($brief['sections'])->firstWhere('title', 'What to make')['evidence'] ?? [];
-        $scope = collect([$saved?->description, ...$scopeEvidence])->filter()->unique()->values();
+        $generated = ($brief['source'] ?? null) === 'gemini';
+        $scope = collect($generated ? $scopeEvidence : [$saved?->description, ...$scopeEvidence])->filter()->unique()->values();
         $analysis = $this->ai->understand(Str::limit($scope->implode(' '), 4000, ''));
         $service = Service::where('is_active', true)->find($analysis['service_id']);
         $questions = $brief['questions'];
-        $questions[] = 'Confirm quantities, file formats and revision limits before sending the proposal.';
-        $requirements = $scope->map(fn ($line) => '• '.Str::limit(Str::squish($line), 450))->implode("\n");
+        if (!$generated) {
+            $questions[] = 'Confirm quantities, file formats and revision limits before sending the proposal.';
+        }
+        $style = collect(collect($brief['sections'])->firstWhere('title', 'Style and references')['evidence'] ?? []);
+        $canCopy = fn (string $line) => !GeminiMarketplace::outsideScope($line)
+            && !preg_match('/[^\p{Latin}\p{Common}\p{Inherited}]/u', $line);
+        $copyableScope = $scope->filter($canCopy);
+        $requirements = ($copyableScope->isNotEmpty() ? $copyableScope->concat($style->filter($canCopy)) : collect())
+            ->map(fn ($line) => Str::limit(Str::squish($line), 450))
+            ->unique(fn ($line) => Str::lower($line))
+            ->implode("\n");
         if ($requirements === '') {
             $questions[] = 'Agree on the exact deliverables before drafting a scope.';
         }
@@ -36,7 +46,7 @@ class ProposalDraft
         $minimum = $service ? max((int) $offer, $this->pricing->minimum($service, $analysis)) : null;
 
         return [
-            'title' => $service?->name,
+            'title' => $brief['project_title'] ?? $service?->name,
             'service_id' => $service?->id,
             'requirements' => $requirements,
             'questions' => array_values(array_unique($questions)),

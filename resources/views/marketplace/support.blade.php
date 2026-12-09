@@ -6,6 +6,7 @@
 <header class="panel workspace-banner"><h1>My project support</h1><p>View cases for projects you’re part of, reply to support, or open a dispute during the review window.</p>
     @if($project)<a class="text-link" href="{{ route('support.index') }}">View all my project tickets</a>@endif
 </header>
+@include('marketplace.partials.freelancer-page-stats')
 @if($project)
 <section class="panel section"><h2>{{ $project->proposal->displayTitle() }}</h2>
     @include('marketplace.partials.support-references', ['project' => $project, 'ticket' => $ticket])

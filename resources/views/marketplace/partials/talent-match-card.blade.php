@@ -1,0 +1,20 @@
+@php($person = $match['person'])
+<article class="panel directory-match-card directory-match-{{ $position }}" data-profile-impression="{{ $person->user_id }}">
+    <div class="directory-match-heading">
+        @if($person->avatar ?? null)
+            <img src="{{ $person->avatar }}" width="64" height="64" loading="lazy" alt="">
+        @endif
+        <div>
+            <h3><a href="{{ route('talent.show', $person->user_id) }}">{{ $person->full_name }}</a></h3>
+            <small>{{ $person->city ?? 'Jordan' }} @if($person->rating_avg > 0) · ★ {{ number_format($person->rating_avg, 1) }} @endif</small>
+        </div>
+        <span class="directory-match-position" aria-label="Match position {{ $position }}">{{ $position }}</span>
+    </div>
+    <p>{{ $person->headline ?: 'Independent creative' }}</p>
+    <div class="directory-match-evidence">
+        <strong>{{ $match['service'] }}</strong>
+        @if($match['work'])
+            <a class="text-link" href="{{ route('talent.show', [$person->user_id, 'section' => 'portfolio', 'work' => $match['work']->id]) }}">{{ $match['work']->title }} &nearr;</a>
+        @endif
+    </div>
+</article>

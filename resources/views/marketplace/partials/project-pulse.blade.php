@@ -1,4 +1,4 @@
-<div class="project-pulse" data-project-pulse data-url="{{ route('workspace.pulse') }}" @if(request()->routeIs('home')) data-auto-open @endif>
+<div class="project-pulse" data-project-pulse data-url="{{ route('workspace.pulse') }}" data-intent-url="{{ route('workspace.pulse.intent') }}" @if(request()->routeIs('home')) data-auto-open @endif>
     <section class="project-pulse-panel" id="project-pulse-panel" aria-labelledby="project-pulse-title" hidden
         data-portfolio="{{ route('portfolio.edit') }}" data-jobs="{{ route('jobs.index') }}"
         data-membership="{{ route('subscriptions.index') }}" data-support="{{ route('support.index') }}"

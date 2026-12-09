@@ -69,6 +69,8 @@
         const schema = schemas[selected];
         find('status').textContent = 'Loading records…';
         resultTable.hidden = true;
+        find('cards').replaceChildren();
+        find('skeleton').hidden = false;
         find('pagination').hidden = true;
         const create = find('create');
         create.hidden = !schema.fields;
@@ -95,13 +97,29 @@
             data.data.forEach((row) => {
                 const tr = body.insertRow();
                 Object.keys(schema.columns).forEach((key) => { tr.insertCell().textContent = valueFor(row, key); });
-                const actions = document.createElement('div');
-                actions.className = 'actions';
-                actions.append(button('View JSON', () => open('view', row)));
-                if (schema.fields) {
-                    actions.append(button('Edit', () => open('edit', row)), button('Delete', () => open('delete', row), 'outline-danger'));
+                function actions() {
+                    const controls = document.createElement('div');
+                    controls.className = 'actions';
+                    controls.append(button('View JSON', () => open('view', row)));
+                    if (schema.fields) {
+                        controls.append(button('Edit', () => open('edit', row)), button('Delete', () => open('delete', row), 'outline-danger'));
+                    }
+                    return controls;
                 }
-                tr.insertCell().append(actions);
+                tr.insertCell().append(actions());
+                const card = document.createElement('article');
+                card.className = 'panel workspace-project';
+                const fields = document.createElement('dl');
+                fields.className = 'record-card-fields';
+                for (const [key, label] of Object.entries(schema.columns)) {
+                    const term = document.createElement('dt');
+                    const value = document.createElement('dd');
+                    term.textContent = label;
+                    value.textContent = valueFor(row, key);
+                    fields.append(term, value);
+                }
+                card.append(fields, actions());
+                find('cards').append(card);
             });
             resultTable.hidden = !data.data.length;
             find('pagination').hidden = data.last_page <= 1;
@@ -111,6 +129,8 @@
             find('status').textContent = message || (data.total ? `${data.total} records · GET ${api}/${selected}` : 'No records found.');
         } catch (error) {
             if (!pending.signal.aborted) find('status').textContent = error.message;
+        } finally {
+            if (activeLoad === pending) find('skeleton').hidden = true;
         }
     }
 

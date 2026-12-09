@@ -95,7 +95,7 @@ class ApplicationController extends Controller
 
     public function review(Application $application)
     {
-        return view('marketplace.application-review', compact('application'));
+        return view('marketplace.admin', ['section' => 'application-review', 'days' => 30, 'application' => $application]);
     }
 
     public function document(Application $application, string $index)

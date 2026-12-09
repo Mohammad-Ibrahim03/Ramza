@@ -9,6 +9,7 @@
         @include('marketplace.partials.job-company')
         <h1>{{ $job->title }}</h1>
     </header>
+@include('marketplace.partials.freelancer-page-stats')
     <p class="message">{{ $job->description }}</p>
     @if($job->client_id === auth()->id())
         <button class="btn btn-outline-primary" type="button" data-open-dialog="edit-opening">Edit opening</button>
@@ -27,40 +28,25 @@
         @if($hasApplied)
             <p><span class="paper-badge">Application submitted</span></p>
         @else
-            <form class="form-grid" method="POST" action="{{ route('jobs.apply', $job) }}">@csrf
+            <form class="form-grid" method="POST" action="{{ route('jobs.apply', $job) }}" enctype="multipart/form-data">@csrf
                 <label>Cover letter<textarea class="form-control" name="cover_letter" maxlength="4000" required>{{ old('cover_letter') }}</textarea></label>
-                <button class="btn paper-action">Apply with profile CV</button>
+                <label>CV (PDF, up to 10 MB)<input class="form-control" type="file" name="cv" accept="application/pdf,.pdf" aria-describedby="job-cv-help"></label>
+                <small id="job-cv-help">If you leave this empty, we use the CV saved in My Work.</small>
+                <button class="btn paper-action">Submit application</button>
             </form>
         @endif
     @endif
     @if($applications)
         <section id="job-applicants" class="job-applicants">
             <h2>Applicants <small>{{ $applications->total() }}</small></h2>
-            @if($canCompare && $applications->count() > 1)
-                <details class="panel applicant-comparison mb-3">
-                    <summary>Compare applicants on this page</summary>
-                    <div class="table-responsive mt-3">
-                        <table class="table">
-                            <tbody>
-                                <tr><th scope="row">Applicant</th>
-                                    @foreach($applications as $application)
-                                        <td><a href="{{ route('talent.show', $application->freelancer_id) }}">{{ $application->freelancer->full_name }}</a></td>
-                                    @endforeach
-                                </tr>
-                                <tr><th scope="row">Applied</th>
-                                    @foreach($applications as $application)
-                                        <td>@include('layouts.partials.local-time', ['value' => $application->created_at])</td>
-                                    @endforeach
-                                </tr>
-                                <tr><th scope="row">Cover letter</th>
-                                    @foreach($applications as $application)
-                                        <td>{{ $application->cover_letter }}</td>
-                                    @endforeach
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </details>
+            @if($canCompare && $applications->total() > 1)
+                <div class="panel mb-3">
+                    <h3>@include('layouts.partials.icon', ['icon' => 'checklist']) AI-assisted CV review</h3>
+                    <p>Compare submitted PDFs against this opening. See matched requirements and what still needs manual review.</p>
+                    <form method="POST" action="{{ route('jobs.compare', $job) }}">@csrf
+                        <button class="btn btn-outline-primary">Compare CVs</button>
+                    </form>
+                </div>
             @endif
             @forelse($applications as $application)
                 <article class="job-applicant">

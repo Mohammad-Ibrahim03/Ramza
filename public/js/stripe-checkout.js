@@ -8,12 +8,15 @@
 
     async function initialize() {
         const stripe = window.Stripe(root.dataset.key);
+        const light = document.documentElement.dataset.bsTheme === 'light';
         const checkout = stripe.initCheckoutElementsSdk({
             clientSecret: root.dataset.secret,
             elementsOptions: {
                 appearance: {
-                    theme: 'night',
-                    variables: { colorPrimary: '#c595ed', colorBackground: '#261e33', colorText: '#f8eeff', borderRadius: '12px' },
+                    theme: light ? 'stripe' : 'night',
+                    variables: light
+                        ? { colorPrimary: '#6a38a5', colorBackground: '#fff', colorText: '#251a35', borderRadius: '12px' }
+                        : { colorPrimary: '#c595ed', colorBackground: '#261e33', colorText: '#f8eeff', borderRadius: '12px' },
                 },
             },
         });

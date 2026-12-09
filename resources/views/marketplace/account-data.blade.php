@@ -3,7 +3,8 @@
 @section('title', 'Account data')
 
 @section('content')
-<h1>Account data</h1>
+<header class="panel workspace-banner"><h1>Account data</h1></header>
+@include('marketplace.partials.freelancer-page-stats')
 <div class="tile-grid">
     <section class="panel"><h2>Export your data</h2><p>Download a JSON copy of your account details and contributions.</p>
         <a href="{{ route('account-data.download') }}" class="btn btn-primary">Download data</a>

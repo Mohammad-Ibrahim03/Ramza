@@ -24,6 +24,7 @@
         <span class="text-muted">Funded projects in review</span>
     </div>
 </header>
+@include('marketplace.partials.freelancer-page-stats')
 @if(config('services.weather.enabled'))
     @include('marketplace.partials.freelancer-weather')
 @endif
@@ -40,6 +41,11 @@
         <div class="section-head"><h3 id="studio-payouts">Recorded payouts</h3><span class="pill">USD</span></div>
         <strong class="studio-number" data-count-up="{{ $recorded / 100 }}" data-count-prefix="$" data-count-decimals="2">${{ number_format($recorded / 100, 2) }}</strong>
         <p class="text-muted">Period total · ${{ number_format($summary['recorded'] / 100, 2) }} all time</p>
+        @if($summary['tips']->isNotEmpty())
+            <p>Tips paid by clients in this period:
+                {{ $summary['tips']->map(fn ($total, $currency) => $currency.' '.number_format($total / 100, 2))->implode(' · ') }}
+            </p>
+        @endif
         @include('marketplace.partials.freelancer-payout-chart')
     </section>
     <section class="panel studio-pipeline" aria-labelledby="studio-pipeline">
@@ -81,4 +87,8 @@
         </ol>
     </section>
 </div>
+<footer class="studio-weather-source" data-weather-source hidden>
+    Weather data by <a href="https://open-meteo.com/" rel="noreferrer">Open-Meteo</a>
+    (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)
+</footer>
 @endsection

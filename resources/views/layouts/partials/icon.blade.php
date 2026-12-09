@@ -1,6 +1,13 @@
 <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
 @switch($icon)
+    @case('chevron-down')<path d="m6 9 6 6 6-6"/>@break
+    @case('clock')<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>@break
+    @case('refresh')<path d="M20 4v5h-5m5 0a8 8 0 1 0 .2 5"/>@break
+    @case('eye')<path d="M2.5 12S6 6.5 12 6.5s9.5 5.5 9.5 5.5-3.5 5.5-9.5 5.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.5"/>@break
+    @case('pointer')<path d="m4 3 6 17 2.5-6 6-2.5L4 3Zm10 11 4 4"/>@break
+    @case('trend')<path d="M4 19h16M5 15l4-4 3 2 6-7m-4 0h4v4"/>@break
     @case('bell')<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 20a2 2 0 0 0 4 0"/>@break
+    @case('sidebar')<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m7-11-3 3 3 3"/>@break
     @case('overview')<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>@break
     @case('shield')<path d="M12 22s7-3 7-10V5l-7-3-7 3v7c0 7 7 10 7 10Z"/><path d="m9 12 2 2 4-4"/>@break
     @case('catalog')<path d="M5 4h14v16H5Zm4 4h6m-6 4h6m-6 4h4"/>@break
@@ -15,5 +22,9 @@
     @case('logout')<path d="M11 4H5v16h6m-2-8h12m-4-4 4 4-4 4"/>@break
     @case('camera')<path d="M8 6l2-3h4l2 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3"/>@break
     @case('edit')<path d="m4 16-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4"/>@break
+    @case('delete')<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>@break
+    @case('flag')<path d="M5 21V4m0 1c6-5 8 4 14 0v10c-6 4-8-5-14 0"/>@break
+    @case('moon')<path d="M20.5 15A8.5 8.5 0 0 1 9 3.5 8.5 8.5 0 1 0 20.5 15Z"/>@break
+    @case('sun')<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>@break
 @endswitch
 </svg>

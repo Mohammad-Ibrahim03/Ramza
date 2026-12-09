@@ -61,8 +61,7 @@
 .landing-nav-cta:hover { border-color: #f2dfffaa; }
 .nav-wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 76px; padding-block: .7rem; }
 .brand { color: var(--text); display: inline-flex; align-items: center; gap: .46rem; font: 800 1.85rem/1 var(--heading); letter-spacing: -.075em; text-decoration: none; }
-.ramza-logo { display: block; width: clamp(94px, 11vw, 138px); aspect-ratio: 5 / 1; overflow: hidden; mix-blend-mode: lighten; }
-.ramza-logo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 52%; }
+.ramza-logo { display: block; width: clamp(94px, 11vw, 138px); aspect-ratio: 5 / 1; background: url('../images/ramza-wordmark-dark.png') center / contain no-repeat; }
 .nav-links { display: flex; flex-wrap: wrap; gap: .2rem 1.2rem; align-items: center; }
 .nav-link-item { padding: .5rem 0; color: var(--muted); font-size: .9rem; font-weight: 600; text-decoration: none; }
 .nav-link-item:hover, .nav-link-item.is-active { color: var(--text); }

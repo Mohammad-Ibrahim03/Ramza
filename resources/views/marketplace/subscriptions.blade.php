@@ -21,6 +21,7 @@
         @endif
     @endif
 </header>
+@include('marketplace.partials.freelancer-page-stats')
 <div class="membership-grid">@forelse($plans as $plan)
     @include('marketplace.partials.membership-card')
 @empty <p>No plans available.</p> @endforelse</div>

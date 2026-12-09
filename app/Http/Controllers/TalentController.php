@@ -28,13 +28,14 @@ class TalentController extends Controller
             ->whereIn('freelancer_id', User::where('role', 'freelancer')->where('is_active', true)->select('id'))
             ->latest()->limit(10)->get()->filter(fn (PortfolioItem $item) => $item->isDemoReel())->unique('media_url')->take(3);
 
+        $talent = DB::table('v_find_talent')->orderByDesc('rank_score')->limit(3)->get([
+            'user_id', 'full_name', 'headline', 'city', 'rank', 'rating_avg', 'boost', 'has_badge',
+        ]);
+        $this->attachPortraits($talent);
+
         return view('marketplace.landing', [
             'services' => Service::where('is_active', true)->get(),
-            'talent' => DB::table('v_find_talent')->join('users', 'users.id', '=', 'v_find_talent.user_id')
-                ->orderByDesc('rank_score')->limit(3)->get([
-                    'v_find_talent.user_id', 'v_find_talent.full_name', 'headline', 'city', 'rank', 'rating_avg', 'boost', 'has_badge', 'users.email',
-                ])
-                ->each(function ($person) { $person->avatar = User::demoPortraitFor($person->email); }),
+            'talent' => $talent,
             'plans' => Plan::available()->orderBy('price_cents')->get(),
             'reels' => $reels,
             'ads' => LandingAd::live()->orderBy('sort_order')->orderBy('id')->get(['id', 'title', 'sponsor_name', 'category', 'image_path']),
@@ -82,7 +83,7 @@ class TalentController extends Controller
             $page = max(1, $request->integer('page', 1));
             $talent = new LengthAwarePaginator($matches->forPage($page, 12)->values(), $matches->count(), 12, $page, ['path' => $request->url()]);
             $talent->withQueryString();
-            if ($page === 1 && $service) {
+            if ($page === 1 && $service && ($data['sort'] ?? 'rank') === 'rank') {
                 $shortlist = $matches->take(3);
                 $evidence = PortfolioItem::where('is_public', true)->where('service_id', $service->id)
                     ->whereIn('freelancer_id', $shortlist->pluck('user_id'))
@@ -94,7 +95,8 @@ class TalentController extends Controller
                 $recommendations = $shortlist->filter(fn ($person) => $offers->has($person->user_id))
                     ->map(fn ($person) => ['person' => $person, 'service' => $service->name,
                         'count' => (int) ($evidence->get($person->user_id)?->total ?? 0),
-                        'work' => $sample->get($evidence->get($person->user_id)?->sample_id)]);
+                        'work' => $sample->get($evidence->get($person->user_id)?->sample_id)])
+                    ->keyBy(fn ($match) => $match['person']->user_id);
             }
             if ($page === 1 && $request->user()?->role === 'client' && $request->user()->is_active) {
                 Brief::create(['client_id' => $request->user()->id, 'description' => $data['description'],
@@ -106,15 +108,19 @@ class TalentController extends Controller
                 ->orderBy('user_id')->paginate(12)->withQueryString();
         }
 
-        $accounts = User::whereIn('id', $talent->pluck('user_id'))->get(['id', 'email'])->keyBy('id');
-        $talent->through(function ($person) use ($accounts) {
-            $person->avatar = $accounts->get($person->user_id)?->portraitUrl();
-
-            return $person;
-        });
+        $this->attachPortraits($talent->getCollection());
 
         return view('marketplace.talent', ['talent' => $talent, 'brief' => $brief, 'recommendations' => $recommendations,
             'categories' => Service::where('is_active', true)->orderBy('category')->distinct()->pluck('category')]);
+    }
+
+    private function attachPortraits(\Illuminate\Support\Collection $talent): void
+    {
+        $accounts = User::whereIn('id', $talent->pluck('user_id'))->get(['id', 'email'])->keyBy('id');
+
+        foreach ($talent as $person) {
+            $person->avatar = $accounts->get($person->user_id)?->portraitUrl();
+        }
     }
 
     public function show(Request $request, string $id)
@@ -146,7 +152,7 @@ class TalentController extends Controller
             $data['customCover'] = \Illuminate\Support\Facades\Storage::disk('local')->exists('account-covers/'.$id)
                 ? route('account.portfolio-cover', $user) : null;
             if ($isOwner) {
-                $data['serviceOffers'] = $this->profileServices($id)->get(['services.id', 'services.name', 'freelancer_services.price_from_cents']);
+                $data['serviceOffers'] = $this->profileServices($id)->get(['services.id', 'services.name', 'freelancer_services.price_from_cents', 'freelancer_services.display_order']);
                 $data['availableServices'] = Service::where('is_active', true)->whereNotIn('id',
                     DB::table('freelancer_services')->where('freelancer_id', $id)->select('service_id'))
                     ->orderBy('name')->get();
@@ -188,11 +194,17 @@ class TalentController extends Controller
     private function profileOverview(FreelancerProfile $profile, \Illuminate\Database\Eloquent\Builder $work): array
     {
         $projects = Project::where('freelancer_id', $profile->user_id)->where('status', 'completed');
+        $criteria = $this->profileReviews($profile->user_id)->reorder()
+            ->selectRaw(collect(array_keys(Review::CRITERIA))->map(fn ($column) => "AVG({$column}) AS {$column}")->implode(', '))
+            ->first();
 
         return [
             'completed' => (clone $projects)->count(),
             'onTime' => $projects->whereColumn('delivered_at', '<=', 'deadline_at')->count(),
             'cover' => (clone $work)->where('media_kind', 'image')->first(),
+            'reviewCriteria' => $criteria,
+            'featuredWork' => (clone $work)->limit(3)->get(),
+            'startingPrice' => $this->profileServices($profile->user_id)->min('freelancer_services.price_from_cents'),
             'services' => $this->profileServices($profile->user_id)
                 ->paginate(12, ['services.id', 'services.name', 'services.category', 'freelancer_services.price_from_cents'], 'services')->withQueryString()->fragment('profile-services'),
             'reviews' => $this->profileReviews($profile->user_id)
@@ -204,6 +216,7 @@ class TalentController extends Controller
     {
         return Service::query()->join('freelancer_services', 'services.id', '=', 'freelancer_services.service_id')
             ->where('freelancer_services.freelancer_id', $id)->where('services.is_active', true)
+            ->orderBy('freelancer_services.display_order')
             ->orderBy('services.name')->orderBy('services.id');
     }
 }

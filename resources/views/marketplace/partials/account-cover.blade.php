@@ -11,3 +11,4 @@
         <div><p class="eyebrow">{{ $company?->company_name ?? ucfirst($account->role) }}</p><h1>{{ $account->full_name }}</h1></div>
     </div>
 </header>
+@include('marketplace.partials.freelancer-page-stats')

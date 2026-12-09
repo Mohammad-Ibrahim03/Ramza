@@ -22,7 +22,7 @@
     <h2>Payment activity</h2>
     <div class="table-responsive"><table class="table"><thead><tr><th>Payment</th><th>Amount</th><th>State</th><th>Date</th></tr></thead><tbody>
         @forelse($payments as $payment)
-            <tr><td>{{ Str::headline($payment->kind) }}</td><td>${{ number_format($payment->amount_cents / 100, 2) }} USD</td><td>{{ Str::headline($payment->status) }}</td><td>@include('layouts.partials.local-time', ['value' => $payment->created_at])</td></tr>
+            <tr><td>{{ Str::headline($payment->kind) }}</td><td>{{ $payment->currency }} {{ number_format($payment->amount_cents / 100, 2) }}</td><td>{{ Str::headline($payment->status) }}</td><td>@include('layouts.partials.local-time', ['value' => $payment->created_at])</td></tr>
         @empty <tr><td colspan="4">No payments recorded yet.</td></tr>@endforelse
     </tbody></table></div>
     {{ $payments->links() }}

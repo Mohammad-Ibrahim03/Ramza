@@ -1,4 +1,4 @@
-<section class="panel"><h2>Add portfolio work</h2>
+<section class="panel">
     <form class="form-grid" method="POST" action="{{ route('portfolio.store') }}" enctype="multipart/form-data">@csrf
         <label>Title<input class="form-control" name="title" maxlength="150" required></label>
         <label>Description<textarea class="form-control" name="description" maxlength="2500"></textarea></label>

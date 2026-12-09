@@ -23,13 +23,22 @@
         </div>
         <div class="landing-nav-actions">
         @guest
+            @include('layouts.partials.theme-switch')
             <a class="guest-login" href="{{ route('login') }}">Log in</a>
             <a class="glass-surface landing-nav-cta" href="{{ route('register') }}">Get started <span aria-hidden="true">&nearr;</span></a>
         @else
-            @unless($viewer->role === 'client' && request()->routeIs('home')) @include('layouts.partials.notifications') @endunless
+            @if(in_array($viewer->role, ['client', 'freelancer'], true))
+                @include('layouts.partials.messages-button')
+            @endif
+            @include('layouts.partials.notifications')
             <details class="nav-account" data-account-menu>
-                <summary aria-label="Account menu" class="glass-surface">@include('marketplace.partials.user-avatar', ['person' => $viewer])<span>{{ $viewer->full_name }}</span><span aria-hidden="true">&#8964;</span></summary>
+                <summary aria-label="Account menu" class="glass-surface">
+                    @include('marketplace.partials.user-avatar', ['person' => $viewer])
+                    <span>{{ $viewer->full_name }}</span>
+                    <span class="nav-account-chevron" aria-hidden="true">@include('layouts.partials.icon', ['icon' => 'chevron-down'])</span>
+                </summary>
                 <div class="nav-account-menu">
+                    @include('layouts.partials.theme-switch', ['inMenu' => true])
                     @if(in_array($viewer->role, ['freelancer', 'client'], true))
                         <a href="{{ $viewer->role === 'freelancer' ? route('talent.show', $viewer->id) : route('account.member', $viewer) }}">@include('layouts.partials.icon', ['icon' => 'profile']) Profile</a>
                     @endif

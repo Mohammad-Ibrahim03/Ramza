@@ -5,6 +5,7 @@
     <div><p class="eyebrow">Freelancer workspace</p><h1>My work</h1><p>Manage the work, profile details, and services clients see.</p></div>
     <a class="btn btn-outline-primary" href="{{ route('talent.show', $profile->user_id) }}">View public profile &nearr;</a>
 </header>
+@include('marketplace.partials.freelancer-page-stats')
 <nav class="studio-tabs studio-work-tabs" aria-label="My work sections">
     <a href="#portfolio">Portfolio</a><a href="#profile-details">Profile and CV</a><a href="#my-services">Services</a>
     <a class="btn btn-primary" href="{{ route('portfolio.create') }}">Add work</a>

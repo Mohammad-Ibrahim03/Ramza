@@ -7,6 +7,7 @@
     @include('marketplace.partials.support-references', ['project' => $project, 'ticket' => $ticket])
     @include('marketplace.partials.project-stages')
 </header>
+@include('marketplace.partials.freelancer-page-stats')
 <div class="workspace-grid">
 <section class="panel"><h2>Case details</h2><p class="message">{{ $ticket->reason }}</p>
     @if($adminTicket ?? false)
@@ -33,12 +34,13 @@
     <p>Frozen invoice {{ $invoice->number }}@unless($adminTicket ?? false) &middot; <a class="text-link" href="{{ route('proposals.show', $proposal) }}">View approved proposal &nearr;</a>@endunless</p>
     @if($ticket->status === 'resolved')
         <h3>Resolution</h3>
-        @include('marketplace.partials.chart', ['label' => 'Split in USD cents', 'values' => collect(['Freelancer' => $ticket->freelancer_share_cents, 'Client refund' => $ticket->client_refund_cents, 'Platform' => $ticket->platform_cut_cents])])
+        @include('marketplace.partials.chart', ['label' => 'Split (USD)', 'displayUsd' => true, 'values' => collect(['Freelancer' => $ticket->freelancer_share_cents, 'Client refund' => $ticket->client_refund_cents, 'Platform' => $ticket->platform_cut_cents])])
     @elseif(auth()->user()->role === 'admin')
-        <h3>Resolve dispute</h3><p>Held balance {{ $held }} USD cents.</p>
+        <h3>Resolve dispute</h3>
+        <p>Held balance <strong>${{ number_format($held / 100, 2) }} USD</strong>. Enter the split in dollars. The three amounts must add up to the held balance.</p>
         <form class="form-grid" method="POST" action="{{ route('admin.tickets.resolve', $ticket) }}">@csrf
             @foreach(['payout' => 'Freelancer share', 'refund' => 'Client refund', 'commission' => 'Platform cut'] as $key => $label)
-                <label>{{ $label }} (cents)<input class="form-control" type="number" name="{{ $key }}" min="0" required></label>
+                <label>{{ $label }} (USD)<input class="form-control" type="number" name="{{ $key }}_usd" min="0" max="{{ number_format(min($held, 200000000) / 100, 2, '.', '') }}" step="0.01" inputmode="decimal" value="{{ old($key.'_usd') }}" required></label>
             @endforeach
             <button class="btn btn-primary">Record resolution</button>
         </form>

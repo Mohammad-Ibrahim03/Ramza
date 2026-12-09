@@ -5,9 +5,11 @@
 
 @section('content')
 <section class="landing-hero">
+    <canvas class="hero-pointer-trail" aria-hidden="true" hidden></canvas>
     <div class="container landing-intro">
         <h1>Good work starts<br>with <em>good people.</em></h1>
-        <p>Find independent designers, architects, filmmakers and writers. Share a brief and meet the right person for the job.</p>
+        <p>Bring your next idea to life with independent creatives.<br class="d-none d-sm-inline">
+            Explore their work and find the right fit for your project.</p>
         <div class="hero-links">
             <a class="btn btn-primary" href="{{ route('talent.index') }}">Explore talent <span aria-hidden="true">&nearr;</span></a>
             <a class="text-link" href="#craft">Browse disciplines <span aria-hidden="true">&darr;</span></a>
@@ -80,4 +82,5 @@
 @include('marketplace.partials.sponsored-slider')
 @include('marketplace.partials.faq')
 <script src="{{ asset('js/landing.js') }}" defer></script>
+<script src="{{ asset('js/hero-pointer-trail.js') }}?v=dark-only" defer></script>
 @endsection

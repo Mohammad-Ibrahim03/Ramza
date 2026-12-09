@@ -19,6 +19,7 @@
         @if($overdue)<span class="pill calendar-overdue">{{ $overdue }} overdue</span>@endif
     </div>
 </header>
+@include('marketplace.partials.freelancer-page-stats')
 <div class="calendar-layout section">
     <section class="panel" aria-labelledby="calendar-month">
         <div class="calendar-heading">

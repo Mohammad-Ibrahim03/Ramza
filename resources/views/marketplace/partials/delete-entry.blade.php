@@ -1,5 +1,9 @@
 @if($trigger ?? true)
-    <button type="button" class="btn btn-outline-danger" data-open-dialog="{{ $dialogId }}">Delete {{ $entryLabel }}</button>
+    <button type="button" @class(['btn btn-outline-danger', 'profile-edit-icon' => ($iconOnly ?? false)])
+        data-open-dialog="{{ $dialogId }}" @if($iconOnly ?? false) aria-label="Delete {{ $entryLabel }}" title="Delete {{ $entryLabel }}" @endif>
+        @if(($withIcon ?? false) || ($iconOnly ?? false)) @include('layouts.partials.icon', ['icon' => 'delete']) @endif
+        @unless($iconOnly ?? false) Delete {{ $entryLabel }} @endunless
+    </button>
 @endif
 <dialog class="operation-dialog" id="{{ $dialogId }}" aria-labelledby="{{ $dialogId }}-heading">
     <form method="dialog" class="dialog-close"><button class="btn btn-outline-primary" aria-label="Close">×</button></form>

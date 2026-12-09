@@ -24,6 +24,176 @@ if (composer && chatTranscript && feedback) {
         attachment.focus();
     });
 
+    function appendMessage(message, historical = false) {
+        if (chatTranscript.querySelector("[data-message-id='" + message.id + "']")) return;
+        const nearBottom = !historical && chatTranscript.scrollHeight - chatTranscript.scrollTop - chatTranscript.clientHeight < 120;
+        chatTranscript.querySelector('[data-chat-empty]')?.remove();
+
+        const bubble = document.createElement('article');
+        bubble.className = message.sent ? 'chat-bubble is-sent' : 'chat-bubble';
+        bubble.dataset.messageId = message.id;
+        bubble.dataset.messageDate = message.date;
+        if (message.image_url) {
+            const link = document.createElement('a');
+            link.className = 'chat-image';
+            link.href = message.image_url;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            const image = document.createElement('img');
+            image.src = message.image_url;
+            image.alt = 'Attached image';
+            if (nearBottom) image.addEventListener('load', () => {
+                if (chatTranscript.lastElementChild === bubble) chatTranscript.scrollTop = chatTranscript.scrollHeight;
+            }, { once: true });
+            link.append(image);
+            bubble.append(link);
+        }
+        if (message.body) {
+            const body = document.createElement('p');
+            body.className = 'message';
+            body.textContent = message.body;
+            bubble.append(body);
+        }
+        const metadata = document.createElement('div');
+        metadata.className = 'chat-bubble-meta';
+        const time = document.createElement('time');
+        time.dateTime = message.timestamp;
+        time.dataset.localTime = 'time';
+        time.textContent = message.time;
+        const status = document.createElement('span');
+        status.className = 'sent-check';
+        status.setAttribute('role', 'img');
+        status.setAttribute('aria-label', 'Sent');
+        status.title = 'Sent';
+        status.textContent = String.fromCharCode(10003);
+        metadata.append(time);
+        if (message.sent) metadata.append(status);
+        bubble.append(metadata);
+        const next = Array.from(chatTranscript.querySelectorAll('[data-message-id]'))
+            .find((item) => BigInt(item.dataset.messageId) > BigInt(message.id));
+        let anchor = next ?? null;
+        if (next && next.dataset.messageDate !== message.date && next.previousElementSibling?.classList.contains('chat-day')) {
+            anchor = next.previousElementSibling;
+        }
+        const previous = anchor ? anchor.previousElementSibling : chatTranscript.lastElementChild;
+        if (next?.dataset.messageDate !== message.date && previous?.dataset.messageDate !== message.date) {
+            const day = document.createElement('div');
+            day.className = 'chat-day';
+            const date = document.createElement('time');
+            date.dateTime = message.date;
+            date.textContent = message.day;
+            day.append(date);
+            chatTranscript.insertBefore(day, anchor);
+        }
+        chatTranscript.insertBefore(bubble, anchor);
+        if (nearBottom) chatTranscript.scrollTop = chatTranscript.scrollHeight;
+        if (historical) return;
+        if (message.sent) document.querySelector('.chat-thread[aria-current="page"]')?.classList.remove('awaiting-reply');
+        chatTranscript.dispatchEvent(new Event('chat:message-added'));
+        document.dispatchEvent(new CustomEvent('ramza:thread-message', { detail: message }));
+    }
+
+    let cursor = chatTranscript.querySelector('[data-message-id]:last-child')?.dataset.messageId ?? '0';
+    let pollTimer;
+    let polling = false;
+
+    function scheduleUpdates(delay = 4000) {
+        clearTimeout(pollTimer);
+        if (chatTranscript.dataset.updatesUrl && !document.hidden) {
+            pollTimer = setTimeout(checkUpdates, delay);
+        }
+    }
+
+    async function checkUpdates() {
+        if (polling || document.hidden) return;
+        polling = true;
+        let delay = 4000;
+        try {
+            const url = new URL(chatTranscript.dataset.updatesUrl);
+            url.searchParams.set('after', cursor);
+            const response = await fetch(url, {
+                headers: { Accept: 'application/json' },
+                cache: 'no-store',
+                signal: AbortSignal.timeout(10000),
+            });
+            if ([401, 403, 404].includes(response.status)) {
+                delete chatTranscript.dataset.updatesUrl;
+                return;
+            }
+            if (!response.ok) {
+                delay = 15000;
+                return;
+            }
+            const { messages } = await response.json();
+            for (const message of messages) {
+                appendMessage(message);
+                cursor = message.id;
+            }
+            if (messages.length === 50) delay = 250;
+        } catch {
+            delay = 15000;
+        } finally {
+            polling = false;
+            scheduleUpdates(delay);
+        }
+    }
+
+    const olderLink = chatTranscript.querySelector('[data-older-messages]');
+    if (chatTranscript.dataset.updatesUrl) chatTranscript.scrollTop = chatTranscript.scrollHeight;
+
+    if (olderLink && chatTranscript.dataset.updatesUrl) {
+        const control = olderLink.parentElement;
+        const observer = 'IntersectionObserver' in window
+            ? new IntersectionObserver(([entry]) => {
+                if (entry.isIntersecting) loadOlder();
+            }, {root: chatTranscript, rootMargin: '64px 0px 0px'})
+            : null;
+        let loadingOlder = false;
+
+        async function loadOlder() {
+            const first = chatTranscript.querySelector('[data-message-id]');
+            if (!first || loadingOlder || document.hidden) return;
+            loadingOlder = true;
+            observer?.disconnect();
+            olderLink.textContent = 'Loading older messages…';
+            chatTranscript.setAttribute('aria-busy', 'true');
+
+            try {
+                const url = new URL(chatTranscript.dataset.updatesUrl);
+                url.searchParams.set('before', first.dataset.messageId);
+                const response = await fetch(url, {
+                    headers: {Accept: 'application/json'},
+                    cache: 'no-store',
+                    signal: AbortSignal.timeout(10000),
+                });
+                if (!response.ok) throw new Error();
+                const {messages, has_more: hasMore} = await response.json();
+                const offset = first.getBoundingClientRect().top;
+                for (const message of messages) appendMessage(message, true);
+                if (!hasMore) control.remove();
+                chatTranscript.scrollTop += first.getBoundingClientRect().top - offset;
+                document.dispatchEvent(new CustomEvent('ramza:localize-times', {detail: chatTranscript}));
+                olderLink.textContent = 'Load older messages';
+                if (hasMore) observer?.observe(olderLink);
+            } catch {
+                olderLink.textContent = 'Retry loading older messages';
+            } finally {
+                loadingOlder = false;
+                chatTranscript.removeAttribute('aria-busy');
+            }
+        }
+
+        olderLink.addEventListener('click', event => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            loadOlder();
+        });
+        observer?.observe(olderLink);
+    }
+
+    document.addEventListener('visibilitychange', () => scheduleUpdates(0));
+    scheduleUpdates();
+
     composer.addEventListener('submit', async (event) => {
         event.preventDefault();
         const button = composer.querySelector('button[type="submit"], button');
@@ -46,55 +216,13 @@ if (composer && chatTranscript && feedback) {
                 throw new Error(error.errors?.image?.[0] ?? error.errors?.file?.[0] ?? error.errors?.body?.[0] ?? 'Could not send. Please try again.');
             }
             const message = await response.json();
-            const nearBottom = chatTranscript.scrollHeight - chatTranscript.scrollTop - chatTranscript.clientHeight < 120;
-            chatTranscript.querySelector('[data-chat-empty]')?.remove();
-
-            const bubble = document.createElement('article');
-            bubble.className = 'chat-bubble is-sent';
-            if (message.image_url) {
-                const link = document.createElement('a');
-                link.className = 'chat-image';
-                link.href = message.image_url;
-                link.target = '_blank';
-                link.rel = 'noopener';
-                const image = document.createElement('img');
-                image.src = message.image_url;
-                image.alt = 'Attached image';
-                if (nearBottom) image.addEventListener('load', () => {
-                    if (chatTranscript.lastElementChild === bubble) chatTranscript.scrollTop = chatTranscript.scrollHeight;
-                }, { once: true });
-                link.append(image);
-                bubble.append(link);
-            }
-            if (message.body) {
-                const body = document.createElement('p');
-                body.className = 'message';
-                body.textContent = message.body;
-                bubble.append(body);
-            }
-            const metadata = document.createElement('div');
-            metadata.className = 'chat-bubble-meta';
-            const time = document.createElement('time');
-            time.dateTime = message.timestamp;
-            time.dataset.localTime = 'time';
-            time.textContent = message.time;
-            const status = document.createElement('span');
-            status.className = 'sent-check';
-            status.setAttribute('role', 'img');
-            status.setAttribute('aria-label', 'Sent');
-            status.title = 'Sent';
-            status.textContent = String.fromCharCode(10003);
-            metadata.append(time, status);
-            bubble.append(metadata);
-            chatTranscript.append(bubble);
-            document.querySelector('.chat-thread[aria-current="page"]')?.classList.remove('awaiting-reply');
-            chatTranscript.dispatchEvent(new Event('chat:message-added'));
+            appendMessage(message);
+            scheduleUpdates(0);
             if (input.value === data.get('body')) input.value = '';
             if (attachment.files[0] === selectedImage) {
                 attachment.value = '';
                 updatePreview();
             }
-            if (nearBottom) chatTranscript.scrollTop = chatTranscript.scrollHeight;
         } catch (error) {
             feedback.textContent = error.message;
             feedback.hidden = false;
@@ -115,15 +243,18 @@ if (briefDialog) {
 
     useDraft?.addEventListener('click', () => {
         const dialog = document.getElementById('chat-proposal');
-        const form = dialog?.querySelector('form[action]');
+        const form = dialog?.querySelector('[data-proposal-form]');
         if (!form || !draft?.requirements) return;
         const title = form.elements.namedItem('title');
         const requirements = form.elements.namedItem('requirements');
         const service = form.elements.namedItem('service_id');
-        if (title && !title.value) title.value = draft.title ?? '';
-        if (!requirements.value) requirements.value = draft.requirements;
+        if (requirements.value.trim() && requirements.value !== draft.requirements &&
+            !window.confirm('Replace the current proposal requirements with the brief?')) return;
+        title.value = draft.title || title.value;
+        requirements.value = draft.requirements;
         if (draft.service_id && Array.from(service.options).some((option) => Number(option.value) === draft.service_id)) {
             service.value = String(draft.service_id);
+            service.dispatchEvent(new Event('change', { bubbles: true }));
         }
         briefDialog.close();
         dialog.showModal();
@@ -156,23 +287,20 @@ if (briefDialog) {
             });
             if (!response.ok) throw new Error('Brief unavailable');
             const brief = await response.json();
+            const generated = brief.source === 'gemini';
             for (const section of brief.sections) {
-                addBriefSection(section.title, section.evidence, true);
+                addBriefSection(section.title, section.evidence, !generated);
             }
             addBriefSection('Recent client messages', brief.recent, true);
             draft = brief.draft;
             addBriefSection('Questions to confirm with the client', draft?.questions ?? brief.questions);
-            if (draft) {
-                const estimates = [];
-                if (draft.estimated_min_cents !== null) {
-                    estimates.push(`Estimated starting price: ${(draft.estimated_min_cents / 100).toFixed(2)} ${draft.currency}. Confirm scope and your final quote.`);
-                }
-                if (draft.requested_days !== null) estimates.push(`The brief requests ${draft.requested_days} days. Confirm the delivery date.`);
-                addBriefSection('Unconfirmed estimates', estimates);
-                if (useDraft) useDraft.hidden = !draft.requirements;
-            }
+            if (useDraft) useDraft.hidden = !draft?.requirements;
             status.textContent = brief.sections.length || brief.recent.length || draft?.requirements
-                ? 'Based on the client’s recent messages. Confirm any unclear details before starting.'
+                ? generated
+                    ? 'Summarized by Gemini from the client’s recent messages. Confirm any unclear details before starting.'
+                    : draft?.requirements
+                        ? 'AI summary unavailable. Review these excerpts before copying them into a proposal.'
+                        : 'AI summary unavailable. Try again or enter the requirements manually in Create proposal.'
                 : 'There are no client messages to summarize yet.';
         } catch {
             status.textContent = 'Could not load the brief. Try again.';

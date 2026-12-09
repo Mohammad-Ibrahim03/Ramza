@@ -74,9 +74,14 @@ class TicketController extends Controller
 
     public function resolve(Request $request, Ticket $ticket, ProjectWorkflow $workflow)
     {
-        $data = $request->validate(['payout' => 'required|integer|min:0|max:200000000',
-            'refund' => 'required|integer|min:0|max:200000000', 'commission' => 'required|integer|min:0|max:200000000']);
-        $workflow->resolve($ticket->project_id, $request->user()->id, $data['payout'], $data['refund'], $data['commission']);
+        $amount = ['required', 'numeric', 'between:0,2000000', 'regex:/\A[0-9]{1,7}(?:\.[0-9]{1,2})?\z/'];
+        $data = $request->validate(['payout_usd' => $amount, 'refund_usd' => $amount, 'commission_usd' => $amount]);
+        $toCents = static function (string $dollars): int {
+            [$whole, $fraction] = array_pad(explode('.', $dollars, 2), 2, '');
+            return (int) $whole * 100 + (int) str_pad($fraction, 2, '0');
+        };
+        $workflow->resolve($ticket->project_id, $request->user()->id,
+            $toCents($data['payout_usd']), $toCents($data['refund_usd']), $toCents($data['commission_usd']));
 
         return back()->with('status', 'Support ticket resolved.');
     }

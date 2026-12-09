@@ -11,6 +11,7 @@
         @if($invoice)<a class="btn btn-primary" href="{{ route('invoices.pdf', $proposal) }}">Download invoice PDF</a>@endif
     </div>
 </header>
+@include('marketplace.partials.freelancer-page-stats')
 <section class="panel section">
     <h2>Parties</h2>
     <dl class="contract-details"><div><dt>Client</dt><dd>{{ $client }}@if($company) · {{ $company }}@endif</dd></div>

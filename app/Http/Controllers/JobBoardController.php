@@ -8,6 +8,8 @@ use App\Models\JobApplication;
 use App\Models\JobOpening;
 use App\Models\Plan;
 use App\Models\Subscription;
+use App\Services\Ai\ApplicantReview;
+use App\Services\UploadScanner;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
@@ -85,20 +87,29 @@ class JobBoardController extends Controller
         return view('marketplace.job', compact('job', 'applications', 'hasApplied', 'canCompare'));
     }
 
-    public function apply(Request $request, JobOpening $job)
+    public function apply(Request $request, JobOpening $job, UploadScanner $scanner)
     {
-        $data = $request->validate(['cover_letter' => 'required|string|max:4000']);
+        $data = $request->validate([
+            'cover_letter' => 'required|string|max:4000',
+            'cv' => 'nullable|file|mimes:pdf|max:10240',
+        ]);
+        $upload = $request->file('cv');
         $profile = FreelancerProfile::findOrFail($request->user()->id);
-        if (!$profile->cv_url || !Storage::disk('local')->exists($profile->cv_url)) {
-            return back()->withErrors(['cover_letter' => 'Upload a CV in My Work before applying.'])->withInput();
+        if (!$upload && (!$profile->cv_url || !Storage::disk('local')->exists($profile->cv_url))) {
+            return back()->withErrors(['cover_letter' => 'Attach a PDF CV or upload one in My Work before applying.'])->withInput();
         }
         $key = ['job_opening_id' => $job->id, 'freelancer_id' => $profile->user_id];
         if (!JobApplication::where($key)->exists()) {
             $disk = Storage::disk('local');
             $path = 'job-cvs/'.\Illuminate\Support\Str::uuid().'.pdf';
-            abort_unless($disk->copy($profile->cv_url, $path), 500);
+            if ($upload) {
+                $scanner->check($upload);
+                abort_unless($upload->storeAs('job-cvs', basename($path), 'local'), 500);
+            } else {
+                abort_unless($disk->copy($profile->cv_url, $path), 500);
+            }
             try {
-                $application = JobApplication::firstOrCreate($key, [...$data, 'cv_path' => $path]);
+                $application = JobApplication::firstOrCreate($key, ['cover_letter' => $data['cover_letter'], 'cv_path' => $path]);
                 if (!$application->wasRecentlyCreated) {
                     $disk->delete($path);
                 }
@@ -109,6 +120,15 @@ class JobBoardController extends Controller
         }
 
         return back()->with('status', 'Application received.');
+    }
+
+    public function compare(Request $request, JobOpening $job, ApplicantReview $review)
+    {
+        $plan = $this->requireCompanyPlan($request);
+        abort_unless($job->client_id === $request->user()->id && ($plan->features['compare_applicants'] ?? false), 403);
+
+        return response()->view('marketplace.job-review', ['job' => $job, ...$review->compare($job)])
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function download(Request $request, JobOpening $job, JobApplication $application)

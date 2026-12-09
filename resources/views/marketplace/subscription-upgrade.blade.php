@@ -4,8 +4,9 @@
 
 @section('content')
 <a class="stripe-checkout-back mb-3 d-inline-block" href="{{ route('subscriptions.index') }}">&larr; Membership</a>
+<header class="panel workspace-banner"><h1>Upgrade to {{ $plan->name }}</h1></header>
+@include('marketplace.partials.freelancer-page-stats')
 <section class="panel">
-    <h1>Upgrade to {{ $plan->name }}</h1>
     <dl class="detail-list">
         <dt>Due today</dt>
         <dd><strong>{{ $quote['currency'] }} {{ number_format($quote['amount_due'] / 100, 2) }}</strong></dd>

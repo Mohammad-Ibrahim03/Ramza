@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\LandingAd;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class DemoLandingAdSeeder extends Seeder
@@ -11,35 +12,37 @@ class DemoLandingAdSeeder extends Seeder
     public function run(): void
     {
         $examples = [
-            ['motion-design', 'Motion Design Bootcamp', 'Frame Lab', 'Video', 'cinema.webp'],
-            ['brand-identity', 'Build a Brand Identity', 'Form Studio', 'Design', 'coffee.webp'],
-            ['editorial-writing', 'Writing for Digital Audiences', 'Draft Room', 'Writing', 'editorial.webp'],
-            ['interior-lighting', 'Lighting for Interior Rendering', 'Spatial Academy', 'Architecture', 'interior.webp'],
-            ['architecture-portfolio', 'Architecture Portfolio Clinic', 'Studio Grid', 'Architecture', 'architecture.webp'],
+            ['branding', 'Build a brand identity', 'Design', 'area/17-branding-identity'],
+            ['typography', 'Typography for visual storytellers', 'Design', 'category/16-calligraphy-typography'],
+            ['photography', 'Learn studio photography', 'Photography', 'area/8-photography'],
+            ['motion', 'Get started with motion graphics', 'Video', 'area/5-motion-graphics'],
+            ['audio', 'Build your audio production skills', 'Audio', 'category/19-music-audio'],
+            ['architecture', 'Explore architecture and spaces', 'Architecture', 'category/15-architecture-spaces'],
+            ['writing', 'Develop your creative writing practice', 'Writing', 'category/18-writing'],
+            ['ceramics', 'Explore hands-on craft courses', 'Craft', 'category/12-craft'],
         ];
-        $tracks = ['Typography', 'Packaging', 'Motion graphics', 'Portrait photography', 'Interior lighting', 'Architectural sketching', 'Editorial writing', 'Color grading', 'Product illustration'];
-        $formats = ['Fundamentals', 'Weekend intensive', 'Portfolio clinic', 'Studio workshop', 'Practical masterclass'];
-        foreach ($tracks as $trackIndex => $track) {
-            foreach ($formats as $formatIndex => $format) {
-                $template = $examples[$trackIndex % 5];
-                $examples[] = ["workshop-{$trackIndex}-{$formatIndex}", "{$track}: {$format}", $template[2], $template[3], $template[4]];
+
+        $disk = Storage::disk('local');
+        foreach ($examples as [$slug]) {
+            if (!$disk->put("landing-ads/demo-editorial-{$slug}.webp", file_get_contents(__DIR__."/fixtures/ads/{$slug}.webp"))) {
+                throw new \RuntimeException('Could not store demo ad image '.$slug);
             }
         }
 
-        foreach ($examples as $index => [$slug, $title, $sponsor, $category, $source]) {
-            $path = 'landing-ads/demo-'.$slug.'.webp';
-            if (LandingAd::withTrashed()->where('target_url', 'https://example.com/#'.$slug)->exists()) {
-                continue;
+        DB::transaction(function () use ($examples) {
+            LandingAd::where('target_url', 'like', 'https://example.com/#%')
+                ->where('image_path', 'like', 'landing-ads/demo-%')->delete();
+
+            foreach ($examples as $index => [$slug, $title, $category, $destination]) {
+                $path = "landing-ads/demo-editorial-{$slug}.webp";
+                $url = 'https://www.domestika.org/en/courses/'.$destination;
+                $ad = LandingAd::where('image_path', $path)->first() ?? new LandingAd;
+                $ad->image_path = $path;
+                $ad->fill([
+                    'title' => $title, 'sponsor_name' => 'Domestika · Sample placement', 'category' => $category,
+                    'target_url' => $url, 'sort_order' => ($index + 1) * 10,
+                ])->save();
             }
-            if (!Storage::disk('local')->put($path, file_get_contents(public_path('demo-media/'.$source)))) {
-                throw new \RuntimeException('Could not store demo ad image '.$source);
-            }
-            $ad = new LandingAd([
-                'title' => $title, 'sponsor_name' => $sponsor.' · Demo', 'category' => $category,
-                'target_url' => 'https://example.com/#'.$slug, 'sort_order' => ($index + 1) * 10,
-            ]);
-            $ad->image_path = $path;
-            $ad->save();
-        }
+        });
     }
 }

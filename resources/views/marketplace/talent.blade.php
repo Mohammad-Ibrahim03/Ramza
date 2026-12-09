@@ -4,22 +4,21 @@
 @section('main-class', 'container page-content talent-directory')
 
 @section('content')
+<div class="talent-brief-layout">
+<div class="talent-brief-content">
 <header class="directory-hero panel">
     <div><p class="eyebrow">RAMZA talent directory</p><h1>{{ $brief ? 'Your brief, understood' : 'Find your creative match.' }}</h1>
-        <p>Explore verified talent, compare work, or tell us what you need.</p></div>
+        <p>Explore verified talent, compare work, or tell us what you need.</p>
+        @if(auth()->user()?->role === 'client')
+            <button class="btn btn-primary mt-2" type="button" data-search-brief-open aria-expanded="false" aria-controls="search-brief-review">Review my request</button>
+        @endif
+    </div>
     <div class="directory-art" aria-hidden="true"></div>
 </header>
-<nav class="directory-categories" aria-label="Filter by discipline">
-    <a href="{{ route('talent.index', request()->only(['description','deadline_days','verified','sort'])) }}" @if(!request('category')) aria-current="page" @endif>All disciplines</a>
-    @foreach($categories as $category)
-        <a href="{{ route('talent.index', [...request()->only(['description','deadline_days','verified','sort']), 'category' => $category]) }}"
-            @if(request('category') === $category) aria-current="page" @endif>{{ Str::headline($category) }}</a>
-    @endforeach
-</nav>
-<div class="directory-layout">
+<div class="directory-layout mt-4">
     <aside class="panel directory-filters" aria-label="Talent search and filters">
         <h2>Refine your search</h2>
-        @include('marketplace.partials.search')
+        @include('marketplace.partials.search', ['reviewBrief' => true])
     </aside>
     <section class="directory-results" aria-label="Talent results">
         @if($brief)
@@ -31,30 +30,32 @@
             </div></section>
         @endif
         @if($recommendations->isNotEmpty())
-            <section class="panel section"><h2>Why these freelancers match</h2>
-                <ul class="workspace-list">
+            <section class="directory-shortlist" aria-labelledby="directory-shortlist-title">
+                <h2 id="directory-shortlist-title">Best matches for your brief</h2>
+                <ol class="directory-shortlist-grid">
                     @foreach($recommendations as $match)
-                        <li><a class="text-link" href="{{ route('talent.show', $match['person']->user_id) }}">{{ $match['person']->full_name }}</a>
-                            <small>Offers {{ $match['service'] }}.
-                                @if($match['work'])
-                                    {{ $match['count'] }} public {{ Str::plural('example', $match['count']) }} in this service.
-                                    <a class="text-link" href="{{ route('talent.show', [$match['person']->user_id, 'section' => 'portfolio', 'work' => $match['work']->id]) }}">{{ $match['work']->title }} &nearr;</a>
-                                @endif
-                            </small>
-                        </li>
+                        <li>@include('marketplace.partials.talent-match-card', ['position' => $loop->iteration])</li>
                     @endforeach
-                </ul>
+                </ol>
             </section>
         @endif
-        <div class="section-head"><h2>Available talent</h2><p>{{ $talent->total() }} {{ Str::plural('profile', $talent->total()) }}</p></div>
+        @php($otherTalent = $talent->getCollection()->reject(fn ($person) => $recommendations->has($person->user_id)))
+        <div class="section-head"><h2>{{ $recommendations->isNotEmpty() ? 'More talent' : 'Available talent' }}</h2><p>{{ $talent->total() }} matching {{ Str::plural('profile', $talent->total()) }} total</p></div>
         <div class="tile-grid directory-cards">
-            @forelse($talent as $person)
+            @forelse($otherTalent as $person)
                 @include('marketplace.partials.talent-card')
             @empty
-                <div class="panel empty-state"><h2>No matching profiles found.</h2><p>Try a broader brief or reset your filters.</p><a class="text-link" href="{{ route('talent.index') }}">Reset filters</a></div>
+                @if($recommendations->isEmpty())
+                    <div class="panel empty-state"><h2>No matching profiles found.</h2><p>Try a broader brief or reset your filters.</p><a class="text-link" href="{{ route('talent.index') }}">Reset filters</a></div>
+                @endif
             @endforelse
         </div>
         <div class="mt-4">{{ $talent->links() }}</div>
     </section>
+</div>
+</div>
+@if(auth()->user()?->role === 'client')
+    @include('marketplace.partials.search-brief-review')
+@endif
 </div>
 @endsection

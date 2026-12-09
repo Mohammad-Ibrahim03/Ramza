@@ -149,7 +149,12 @@ class MarketplaceFlowTest extends TestCase
         $this->patch(route('portfolio.visibility', $item))->assertSessionHasErrors('is_public');
         $this->actingAs($client);
         $this->get(route('projects.show', $project))->assertOk()->assertSee('Mark project complete')->assertSee('Leave a review');
-        $this->post(route('projects.review', $project), ['rating' => 4, 'comment' => 'Initial review'])->assertSessionHas('status');
+        $scores = ['quality_rating' => 5, 'brief_alignment_rating' => 4, 'communication_rating' => 4,
+            'on_time_delivery_rating' => 3, 'feedback_handling_rating' => null];
+        $this->post(route('projects.review', $project), ['rating' => 1, 'comment' => 'Initial review', ...$scores])->assertSessionHas('status');
+        $this->assertDatabaseHas('reviews', ['project_id' => $project->id, 'rating' => 4, ...$scores]);
+        $this->get(route('talent.show', $freelancer->id))->assertOk()
+            ->assertSee('Average by criterion')->assertSee('Not enough data');
         $this->actingAs($this->user('lina'))->get($download)->assertForbidden();
         $this->artisan('marketplace:maintain')->assertSuccessful();
         $this->assertDatabaseMissing('payments', ['project_id' => $project->id, 'kind' => 'payout']);
@@ -168,7 +173,8 @@ class MarketplaceFlowTest extends TestCase
         $this->actingAs($client)->get(route('projects.show', $project))->assertOk()->assertSee('Project agreement')
             ->assertSee($freelancer->full_name)->assertSee('Payment activity');
         $this->get(route('support.index', ['project' => $project->id]))->assertOk()->assertSee('My project support');
-        $this->post(route('projects.review', $project), ['rating' => 5, 'comment' => 'Updated review'])->assertRedirect();
+        $this->post(route('projects.review', $project), ['comment' => 'Updated review',
+            ...array_fill_keys(array_keys(\App\Models\Review::CRITERIA), 5)])->assertSessionHas('status');
         $reviews = \App\Models\Review::where('reviewer_id', $client->id)->where('reviewee_id', $freelancer->id);
         $this->assertSame(1, $reviews->count());
         $review = $reviews->firstOrFail();
@@ -236,12 +242,14 @@ class MarketplaceFlowTest extends TestCase
         $this->assertDatabaseMissing('payments', ['project_id' => $project->id, 'kind' => 'payout']);
         $this->post(route('admin.tickets.resolve', $ticket), ['payout' => 1, 'refund' => 1, 'commission' => 1])->assertForbidden();
         $this->actingAs($this->user('admin'))->post(route('admin.tickets.resolve', $ticket), [
-            'payout' => 24000, 'refund' => 14000, 'commission' => 5000,
+            'payout_usd' => '240.00', 'refund_usd' => '140.00', 'commission_usd' => '50.00',
         ])->assertSessionHasErrors('project');
         $this->post(route('admin.tickets.resolve', $ticket), [
-            'payout' => 24000, 'refund' => 15000, 'commission' => 5000,
+            'payout_usd' => '239.99', 'refund_usd' => '150.01', 'commission_usd' => '50.00',
         ])->assertSessionDoesntHaveErrors()->assertRedirect();
-        $this->assertDatabaseHas('tickets', ['id' => $ticket->id, 'status' => 'resolved']);
+        $this->assertDatabaseHas('tickets', ['id' => $ticket->id, 'status' => 'resolved',
+            'freelancer_share_cents' => 23999, 'client_refund_cents' => 15001, 'platform_cut_cents' => 5000]);
+        $this->get(route('admin.support.show', $ticket))->assertOk()->assertSee('$239.99')->assertSee('$150.01');
         $this->actingAs($client)->post(route('tickets.message', $ticket), ['body' => 'Reply after resolution'])->assertForbidden();
         $this->assertSame(0, app(\App\Services\PaymentLedger::class)->held($project));
         $this->assertSame(44000, Invoice::where('proposal_id', $project->proposal_id)->value('client_total_cents'));
@@ -323,6 +331,41 @@ class MarketplaceFlowTest extends TestCase
         $this->assertDatabaseHas('payments', ['project_id' => $project->id, 'provider' => 'stripe',
             'provider_ref' => 'pi_feature_final', 'amount_cents' => 22000]);
         $this->assertNotNull(Deliverable::where('project_id', $project->id)->firstOrFail()->released_at);
+    }
+
+    public function test_client_can_tip_after_completion_and_stripe_records_it_once_without_commission(): void
+    {
+        config(['services.stripe.secret' => 'sk_test_feature', 'services.stripe.webhook_secret' => 'whsec_feature',
+            'services.stripe.publishable_key' => 'pk_test_feature']);
+        $project = $this->approve();
+        $project->forceFill(['status' => 'released', 'final_paid_at' => now(), 'objection_ends_at' => now()->addDay()])->save();
+        $tip = route('projects.tip', $project);
+        $conversation = route('conversations.show', $project->proposal->conversation_id);
+        $this->post($tip, ['tip_amount' => '12.34'])->assertSessionHasErrors('checkout');
+        $this->get($conversation)->assertOk()->assertDontSee('Send or view a tip');
+        $this->actingAs($this->user('mohammed'))->post($tip, ['tip_amount' => '12.34'])->assertForbidden();
+        $this->actingAs($this->user('martin'))->from(route('projects.show', $project))
+            ->post(route('projects.complete', $project))->assertSessionHas('offer_project_tip', $project->id);
+        $this->get(route('projects.show', $project))->assertOk()->assertSee('data-auto-dialog', false);
+        $this->get($conversation)->assertOk()->assertSee('Send or view a tip');
+        $session = ['id' => 'cs_test_tip', 'object' => 'checkout.session', 'mode' => 'payment', 'livemode' => false,
+            'status' => 'complete', 'payment_status' => 'paid', 'amount_total' => 75034, 'currency' => 'usd',
+            'payment_intent' => 'pi_feature_tip'];
+        $this->mock(\App\Services\Payments\StripeGateway::class)->shouldReceive('createSession')->once()
+            ->andReturnUsing(function ($params) use (&$session) {
+                $this->assertSame(75034, $params['line_items'][0]['price_data']['unit_amount']);
+                $session['metadata'] = $params['metadata'];
+                return \Stripe\Checkout\Session::constructFrom([...$session, 'status' => 'open', 'ui_mode' => 'elements']);
+            });
+        $this->post($tip, ['tip_amount' => '750.34'])->assertRedirect(route('stripe.checkout', ['session_id' => 'cs_test_tip']));
+        $this->assertDatabaseMissing('payments', ['project_id' => $project->id, 'kind' => 'tip']);
+        $this->sendStripeEvent('checkout.session.completed', [...$session, 'amount_total' => 10])->assertConflict();
+        $this->sendStripeEvent('checkout.session.completed', $session)->assertNoContent();
+        $this->sendStripeEvent('checkout.session.completed', $session)->assertNoContent();
+        $this->assertDatabaseHas('payments', ['project_id' => $project->id, 'kind' => 'tip', 'amount_cents' => 75034, 'fee_cents' => 0]);
+        $this->assertSame(1, Payment::where('project_id', $project->id)->where('kind', 'tip')->count());
+        $this->assertSame('released', $project->fresh()->status);
+        $this->actingAs($this->user('mohammed'))->get($conversation)->assertOk()->assertSee('Tip paid')->assertSee('750.34');
     }
 
     public function test_stripe_membership_payment_and_renewal_follow_the_paid_invoice(): void
@@ -425,6 +468,23 @@ class MarketplaceFlowTest extends TestCase
         $this->get(route('proposals.pdf', $proposal))->assertForbidden();
     }
 
+    public function test_freelancer_workspace_pages_show_contextual_statistics(): void
+    {
+        $this->actingAs($this->user('mohammed'));
+        foreach ([
+            'home' => 'Completed', 'workspace.projects' => 'In progress', 'calendar.index' => 'Deadlines this week',
+            'portfolio.edit' => 'Public work', 'portfolio.create' => 'Portfolio items',
+            'conversations.index' => 'Unread conversations', 'jobs.index' => 'My applications',
+            'subscriptions.index' => 'Membership status', 'support.index' => 'Support tickets',
+            'notifications.index' => 'Unread', 'account.show' => 'Time zone', 'account-data.show' => 'Deletion request',
+        ] as $route => $label) {
+            $this->get(route($route))->assertOk()->assertSee('aria-label="Workspace statistics"', false)->assertSee($label);
+        }
+        $this->get(route('home'))->assertOk()
+            ->assertSeeInOrder(['class="panel studio-hero"', 'aria-label="Workspace statistics"'], false);
+        $this->actingAs($this->user('martin'))->get(route('home'))->assertOk()->assertDontSee('studio-page-stats', false);
+    }
+
     public function test_freelancer_calendar_reads_frozen_requirements_and_persists_only_owned_progress(): void
     {
         $proposal = $this->proposal();
@@ -433,13 +493,13 @@ class MarketplaceFlowTest extends TestCase
         $month = $project->deadline_at->format('Y-m');
         $calendar = route('calendar.index', ['month' => $month, 'day' => $project->deadline_at->toDateString(), 'project' => $project->id]);
         $toggle = route('calendar.checklist', [$project, 1]);
-        $this->get(route('home'))->assertOk()->assertDontSee('data-freelancer-shell', false);
+        $this->get(route('home'))->assertOk()->assertDontSee('data-sidebar-shell="freelancer"', false);
         $this->get($calendar)->assertForbidden();
         $this->actingAs(User::factory()->freelancer()->create())->get($calendar)->assertNotFound();
         $this->patch($toggle, ['completed' => '1'])->assertNotFound();
 
         $this->actingAs($project->freelancer)->get($calendar)->assertOk()
-            ->assertSee('data-freelancer-shell', false)->assertSee('Weekly deadlines')->assertSee('Studio identity')
+            ->assertSee('data-sidebar-shell="freelancer"', false)->assertSee('Weekly deadlines')->assertSee('Studio identity')
             ->assertSee('Design the logo')->assertSee('Export the final PDF')->assertSee('0 of 2 done');
         $this->from($calendar)->patch($toggle, ['completed' => '1'])->assertRedirect($calendar.'#project-checklist');
         $this->assertSame([1], $project->fresh()->completed_requirements);

@@ -17,9 +17,16 @@
                 </div>
                 <h3>{{ $ad->title }}</h3><p>{{ $ad->sponsor_name }} · Position {{ $ad->sort_order }}</p>
                 <dl class="ad-metrics">
-                    <div><dt>Counted views</dt><dd>{{ number_format($ad->impression_count) }}</dd></div>
-                    <div><dt>Clicks</dt><dd>{{ number_format($ad->click_count) }}</dd></div>
-                    <div><dt>CTR</dt><dd>{{ $ad->impression_count ? number_format($ad->click_count / $ad->impression_count * 100, 1).'%' : '—' }}</dd></div>
+                    @foreach([
+                        ['Counted views', 'eye', number_format($ad->impression_count)],
+                        ['Clicks', 'pointer', number_format($ad->click_count)],
+                        ['Click-through rate', 'trend', $ad->impression_count ? number_format($ad->click_count / $ad->impression_count * 100, 1).'%' : '—'],
+                    ] as [$metricLabel, $metricIcon, $metricValue])
+                        <div class="ad-metric" tabindex="0" data-metric-label="{{ $metricLabel }}">
+                            <dt><span class="visually-hidden">{{ $metricLabel }}</span>@include('layouts.partials.icon', ['icon' => $metricIcon])</dt>
+                            <dd>{{ $metricValue }}</dd>
+                        </div>
+                    @endforeach
                 </dl>
                 @if($ad->starts_at)<p>Starts @include('layouts.partials.local-time', ['value' => $ad->starts_at])</p>@endif
                 @if($ad->ends_at)<p>Ends @include('layouts.partials.local-time', ['value' => $ad->ends_at])</p>@endif

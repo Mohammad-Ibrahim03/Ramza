@@ -13,8 +13,11 @@
                 <p class="catalog-price">${{ number_format(($isPlan ? $entry->price_cents : $entry->min_price_cents) / 100, 2) }} <small>{{ $isPlan ? '/ month' : 'minimum' }}</small></p>
                 @if($isPlan)<p>{{ $entry->code }} · Boost {{ $entry->boost_weight }} @if($entry->gives_badge) · Includes badge @endif</p>@endif
                 <div class="actions">
-                    <button type="button" class="btn btn-outline-primary" data-open-dialog="{{ $editorId }}">Edit {{ $kind }}</button>
-                    @include('marketplace.partials.delete-entry', ['dialogId' => 'delete-'.$kind.'-'.$entry->id, 'deleteUrl' => route($isPlan ? 'admin.plans.destroy' : 'admin.services.destroy', $entry), 'entryLabel' => $kind])
+                    <button type="button" class="btn btn-outline-primary" data-open-dialog="{{ $editorId }}">
+                        @unless($isPlan) @include('layouts.partials.icon', ['icon' => 'edit']) @endunless
+                        Edit {{ $kind }}
+                    </button>
+                    @include('marketplace.partials.delete-entry', ['dialogId' => 'delete-'.$kind.'-'.$entry->id, 'deleteUrl' => route($isPlan ? 'admin.plans.destroy' : 'admin.services.destroy', $entry), 'entryLabel' => $kind, 'withIcon' => !$isPlan])
                 </div>
                 @include('marketplace.admin.catalog-editor')
             </article>

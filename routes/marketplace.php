@@ -27,6 +27,7 @@ Route::middleware(['auth', 'role:client,freelancer'])->group(function () {
     Route::get('/conversations', [ConversationController::class, 'index'])->name('conversations.index');
     Route::get('/conversations/{conversation}', [ConversationController::class, 'show'])->name('conversations.show');
     Route::post('/conversations/{conversation}/messages', [ConversationController::class, 'message'])->middleware('throttle:30,1,conversations.message')->name('conversations.message');
+    Route::get('/conversations/{conversation}/messages', [ConversationController::class, 'updates'])->middleware('throttle:30,1,conversations.updates')->name('conversations.updates');
     Route::get('/conversations/{conversation}/messages/{message}/image', [ConversationController::class, 'image'])->middleware('throttle:90,1,conversations.image')->name('conversations.image');
     Route::get('/conversations/{conversation}/brief', [ConversationController::class, 'brief'])->middleware('throttle:12,1,conversations.brief')->name('conversations.brief');
     Route::get('/proposals/{proposal}', [ProposalController::class, 'show'])->name('proposals.show');
@@ -53,20 +54,30 @@ Route::middleware(['auth', 'role:client,freelancer'])->group(function () {
 });
 
 Route::middleware(['auth', 'role:client'])->group(function () {
+    Route::post('/talent/review-brief', \App\Http\Controllers\BriefReviewController::class)
+        ->middleware('throttle:8,1,talent.review-brief')->name('talent.review-brief');
     Route::post('/conversations/with/{freelancer}', [ConversationController::class, 'store'])->middleware('throttle:20,1,conversations.store')->name('conversations.store');
     Route::post('/proposals/{proposal}/approve', [ProposalController::class, 'approve'])->name('proposals.approve');
+    Route::get('/projects/{project}/delivery-review', [ProjectController::class, 'reviewDelivery'])
+        ->name('projects.delivery-review');
+    Route::post('/projects/{project}/delivery-review', [ProjectController::class, 'reviewDelivery'])
+        ->middleware('throttle:3,1,projects.delivery-review')->name('projects.delivery-review.analyze');
     Route::post('/projects/{project}/pay', [ProjectController::class, 'pay'])->middleware('throttle:10,1,projects.pay')->name('projects.pay');
     Route::post('/projects/{project}/complete', [ProjectController::class, 'complete'])->name('projects.complete');
+    Route::post('/projects/{project}/tip', [ProjectController::class, 'tip'])->middleware('throttle:6,1,projects.tip')->name('projects.tip');
     Route::post('/projects/{project}/dispute', [TicketController::class, 'store'])->name('tickets.store');
     Route::post('/jobs', [JobBoardController::class, 'store'])->name('jobs.store');
     Route::patch('/jobs/{job}', [JobBoardController::class, 'update'])->name('jobs.update');
     Route::delete('/jobs/{job}', [JobBoardController::class, 'destroy'])->name('jobs.destroy');
+    Route::post('/jobs/{job}/applicant-review', [JobBoardController::class, 'compare'])->middleware('throttle:3,1,applicant-review')->name('jobs.compare');
     Route::get('/jobs/{job}/applications/{application}/cv', [JobBoardController::class, 'download'])->middleware('signed')->name('jobs.download');
 });
 
 Route::middleware(['auth', 'role:freelancer'])->group(function () {
     Route::get('/workspace/pulse', \App\Http\Controllers\ProjectPulseController::class)
         ->middleware('throttle:30,1,workspace.pulse')->name('workspace.pulse');
+    Route::post('/workspace/pulse/intent', \App\Http\Controllers\ProjectPulseIntentController::class)
+        ->middleware('throttle:5,1,workspace.pulse.intent')->name('workspace.pulse.intent');
     Route::get('/workspace/calendar', [ProjectCalendarController::class, 'index'])->name('calendar.index');
     Route::get('/workspace/projects', [DashboardController::class, 'projects'])->name('workspace.projects');
     Route::patch('/workspace/calendar/{project}/checklist/{item}', [ProjectCalendarController::class, 'update'])
@@ -82,6 +93,7 @@ Route::middleware(['auth', 'role:freelancer'])->group(function () {
     Route::patch('/my-work/items/{item}/details', [PortfolioController::class, 'updateItem'])->name('portfolio.items.update');
     Route::delete('/my-work/items/{item}', [PortfolioController::class, 'destroyItem'])->name('portfolio.items.destroy');
     Route::post('/my-work/prices', [PortfolioController::class, 'price'])->middleware('throttle:10,1,portfolio.price')->name('portfolio.price');
+    Route::delete('/my-work/services/{service}', [PortfolioController::class, 'removeService'])->whereNumber('service')->name('portfolio.services.destroy');
     Route::post('/jobs/{job}/apply', [JobBoardController::class, 'apply'])->middleware('throttle:10,1,jobs.apply')->name('jobs.apply');
 });
 

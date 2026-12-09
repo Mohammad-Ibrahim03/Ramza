@@ -43,7 +43,7 @@
     </article>
     @endif
     @if(in_array($section, ['queues', 'projects'], true))
-    <article class="panel"><div class="section-head"><h2>All projects</h2><span class="pill">{{ $projects->total() }} {{ Str::plural('project', $projects->total()) }}</span></div>
+    <article class="panel" data-record-layout="admin-projects"><div class="section-head"><h2>All projects</h2><span class="pill">{{ $projects->total() }} {{ Str::plural('project', $projects->total()) }}</span></div>
     @if($section === 'projects')
         <form class="record-filters" method="GET" action="{{ route('admin.section', 'projects') }}">
             <label class="record-filter-search">Search projects<input class="form-control" type="search" name="project_search" value="{{ $projectSearch }}" placeholder="Project title, reference or participant" maxlength="150"></label>
@@ -52,13 +52,16 @@
 
         </form>
     @endif
-    <div class="table-responsive"><table class="table">
+    @include('marketplace.partials.record-layout')
+    <div class="table-responsive" data-record-view="table"><table class="table">
         <thead><tr><th scope="col">Project</th><th scope="col">Client</th><th scope="col">Freelancer</th><th class="project-status-cell" scope="col">Status</th><th scope="col">Deadline</th></tr></thead>
         <tbody>@forelse($projects as $project)<tr>
             <td><a class="text-link" href="{{ route('admin.projects.show', $project) }}">{{ $project->proposal?->displayTitle() ?? 'Untitled project' }}</a></td>
             <td>{{ $project->client?->full_name }}</td><td>{{ $project->freelancer?->full_name }}</td>
             <td class="project-status-cell">@include('marketplace.partials.project-status')</td><td>@include('layouts.partials.local-time', ['value' => $project->deadline_at, 'format' => 'date'])</td>
         </tr>@empty <tr><td colspan="5">No matching projects.</td></tr>@endforelse</tbody>
-    </table></div>{{ $projects->withQueryString()->links() }}</article>
+    </table></div>
+    <div class="client-project-section" data-record-view="cards" hidden>@include('marketplace.partials.project-cards', ['projectAudience' => 'admin'])</div>
+    {{ $projects->withQueryString()->links() }}</article>
     @endif
 </section>

@@ -2,6 +2,7 @@
 
 return [
     'pdftotext' => env('SANAA_PDFTOTEXT_PATH'),
+    'pdf_python' => env('SANAA_PDF_PYTHON_PATH'),
     'tesseract' => env('SANAA_TESSERACT_PATH'),
     'ocr_languages' => env('SANAA_OCR_LANGUAGES', 'eng'),
     'upload_scanner' => env('SANAA_CLAMSCAN_PATH'),

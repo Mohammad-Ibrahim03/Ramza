@@ -17,13 +17,22 @@ class ConversationBrief
         ];
         $sections = [];
         $questions = [];
+        $shown = [];
+        $lines = $messages->flatMap(fn ($body) => preg_split('/\R+|(?<=[.!?])\s+/u', $body, flags: PREG_SPLIT_NO_EMPTY))
+            ->reject(fn ($line) => preg_match('/^\s*(?:no thank|thanks|thank you|i(?: am|[’\x27]m) happy|i love (?:it|the)|شكرا|شكرًا)/iu', $line));
         foreach ($topics as [$title, $pattern, $question]) {
-            $evidence = $messages->filter(fn ($body) => preg_match($pattern, $body))
-                ->map(fn ($body) => Str::limit(Str::squish($body), 320))->unique()->take(2)->values();
+            $matches = $lines->filter(fn ($body) => preg_match($pattern, $body))
+                ->filter(fn ($body) => $title !== 'What to make'
+                    || preg_match('/\b(?:need|want|looking for|please|could you|can you|must)\b|^\s*(?:create|design|deliver)\b|بدي|بدنا|مطلوب/iu', $body))
+                ->map(fn ($body) => Str::limit(Str::squish($body), 320))->unique();
+            $evidence = $matches->reject(fn ($line) => in_array($line, $shown, true))->take(2)->values();
             if ($evidence->isEmpty()) {
-                $questions[] = $question;
+                if ($matches->isEmpty()) {
+                    $questions[] = $question;
+                }
             } else {
                 $sections[] = ['title' => $title, 'evidence' => $evidence];
+                $shown = [...$shown, ...$evidence];
             }
         }
 

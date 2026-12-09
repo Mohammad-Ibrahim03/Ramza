@@ -39,7 +39,7 @@ class AccountDataController extends Controller
             'portfolio' => PortfolioItem::where('freelancer_id', $id)->get()->makeHidden('storage_path'),
             'briefs' => Brief::where('client_id', $id)->get(['id', 'description', 'deadline_days', 'ai_extracted', 'created_at']),
             'messages' => Message::where('sender_id', $id)->get(['id', 'body', 'created_at']),
-            'reviews' => Review::where('reviewer_id', $id)->get(['rating', 'comment', 'created_at']),
+            'reviews' => Review::where('reviewer_id', $id)->get(['rating', 'comment', 'created_at', ...array_keys(Review::CRITERIA)]),
             'subscriptions' => Subscription::where('user_id', $id)->get(['plan_id', 'status', 'current_period_end', 'created_at']),
             'job_applications' => JobApplication::where('freelancer_id', $id)->get(['cover_letter', 'created_at']),
         ];

@@ -1,9 +1,9 @@
-<aside class="freelancer-rail" data-freelancer-rail>
+<aside class="freelancer-rail" id="freelancer-sidebar" data-sidebar-rail>
     <nav class="freelancer-rail-menu" aria-label="Freelancer workspace">
         <div class="freelancer-rail-brand">
             <a href="{{ route('landing') }}" aria-label="RAMZA home">
-                <img src="{{ asset('images/ramza-icon.png') }}" alt="" width="30" height="30">
-                <strong class="freelancer-rail-label">RAMZA</strong>
+                <img class="ramza-compact-icon" src="{{ asset('images/ramza-icon.png') }}" alt="" width="30" height="30">
+                <span class="freelancer-rail-label">@include('layouts.partials.brand-logo')</span>
             </a>
         </div>
         @foreach([
@@ -26,9 +26,6 @@
                 @include('layouts.partials.icon', ['icon' => 'settings'])<span class="freelancer-rail-label">Account settings</span>
             </a>
             <a href="{{ route('landing') }}" aria-label="Back to home" title="Back to home"><span aria-hidden="true">&larr;</span><span class="freelancer-rail-label">Back to home</span></a>
-            <button type="button" class="freelancer-rail-toggle" aria-label="Collapse workspace navigation" aria-expanded="true" data-rail-toggle hidden>
-                <span aria-hidden="true">☰</span><span class="freelancer-rail-label">Collapse</span>
-            </button>
         </div>
     </nav>
 </aside>

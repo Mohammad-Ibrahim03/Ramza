@@ -1,4 +1,4 @@
-<form method="GET" action="{{ route('talent.index') }}" @class(['form-grid', 'landing-search glass-surface' => $compact ?? false]) data-analytics="search">
+<form method="GET" action="{{ route('talent.index') }}" @class(['form-grid', 'landing-search glass-surface' => $compact ?? false]) data-analytics="search" @if($reviewBrief ?? false) id="talent-search" @endif>
     <label>What do you need?<textarea class="form-control" name="description" maxlength="3000" rows="2" placeholder="A minimalist logo for a small shop">{{ request('description') }}</textarea></label>
     <label>Timeline in days<input class="form-control" type="number" name="deadline_days" min="1" max="365" value="{{ request('deadline_days') }}"></label>
     @isset($categories)

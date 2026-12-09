@@ -1,8 +1,22 @@
+@if($tipProjects->isNotEmpty())
+    <dialog class="operation-dialog" id="chat-tips" aria-labelledby="chat-tips-title" @if($errors->has('tip_amount')) data-auto-dialog @endif>
+        <form class="dialog-close" method="dialog"><button class="btn btn-outline-primary" aria-label="Close">&times;</button></form>
+        <h2 id="chat-tips-title">Project tips</h2>
+        @foreach($tipProjects as $tipProject)
+            @if($tipPayment = $tipsByProject->get($tipProject->id))
+                <p><a href="{{ route('projects.show', $tipProject) }}">{{ $tipProject->proposal->displayTitle() }}</a>
+                    · Tip paid · {{ $tipPayment->currency }} {{ number_format($tipPayment->amount_cents / 100, 2) }}</p>
+            @else
+                @include('marketplace.partials.tip-form', ['tipTitle' => $tipProject->proposal->displayTitle(), 'tipCurrency' => $tipProject->proposal->invoice->currency])
+            @endif
+        @endforeach
+    </dialog>
+@endif
 @if(auth()->id() === $conversation->freelancer_id)
 <dialog class="terms-dialog glass-surface" id="chat-proposal" aria-labelledby="chat-proposal-heading">
     <div class="terms-dialog-header"><h2 id="chat-proposal-heading">Create proposal</h2><form method="dialog"><button class="round-arrow" aria-label="Close proposal">&times;</button></form></div>
     <div class="terms-dialog-body">
-        <form class="form-grid" method="POST" action="{{ route('proposals.store', $conversation) }}" data-analytics="proposal_sent">@csrf
+        <form class="form-grid" method="POST" action="{{ route('proposals.store', $conversation) }}" data-proposal-form data-analytics="proposal_sent">@csrf
             <label>Project title<input class="form-control" name="title" required maxlength="150" value="{{ old('title') }}"></label>
             <label>Service<select class="form-select" name="service_id" required>@foreach($services as $service)<option value="{{ $service->id }}" @selected(old('service_id') == $service->id)>{{ $service->name }} &middot; base ${{ number_format($service->min_price_cents / 100, 2) }}</option>@endforeach</select></label>
             <label>Requirements<textarea class="form-control" name="requirements" required maxlength="10000" aria-describedby="proposal-scope-help">{{ old('requirements') }}</textarea></label>

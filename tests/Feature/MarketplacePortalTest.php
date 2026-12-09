@@ -271,12 +271,28 @@ class MarketplacePortalTest extends TestCase
             $job->applications()->create(['freelancer_id' => $this->user($name)->id, 'cover_letter' => 'My application.']);
         }
         $url = route('jobs.show', $job);
-        $label = 'Compare applicants on this page';
+        $label = 'AI-assisted CV review';
 
         $this->actingAs($company)->get($url)->assertOk()->assertDontSee($label);
         Subscription::where('user_id', $company->id)->update(['plan_id' => Plan::where('code', 'company-agency')->value('id')]);
-        $this->get($url)->assertOk()->assertSee($label);
+        $this->get($url)->assertOk()->assertSee($label)->assertDontSee('Compare applicants on this page');
+
+        config(['services.gemini.key' => 'test-key', 'services.gemini.model' => 'gemini-test']);
+        \Illuminate\Support\Facades\Http::fake(['generativelanguage.googleapis.com/*' => \Illuminate\Support\Facades\Http::response([
+            'candidates' => [['finishReason' => 'STOP', 'content' => ['parts' => [
+                ['text' => '{"criteria":[{"label":"brand assets","terms":["branding"]}]}'],
+            ]]]],
+        ])]);
+        Storage::disk('local')->put('job-cvs/test.pdf', 'private resume');
+        $job->applications()->where('freelancer_id', $this->user('mohammed')->id)->update(['cv_path' => 'job-cvs/test.pdf']);
+        \Illuminate\Support\Facades\Process::fake(['*' => \Illuminate\Support\Facades\Process::result(output: 'Typography and branding')]);
+        $this->post(route('jobs.compare', $job))->assertOk()->assertSee('100% match')
+            ->assertSee('Highest documented match')->assertSee('Review manually');
+        \Illuminate\Support\Facades\Http::assertSent(fn ($request) => !str_contains($request->body(), 'private resume')
+            && !str_contains($request->body(), 'Typography'));
+
         $this->actingAs($this->user('mohammed'))->get($url)->assertOk()->assertDontSee($label);
+        $this->post(route('jobs.compare', $job))->assertForbidden();
     }
 
     public function test_account_deletion_protects_linked_history_and_removes_an_unlinked_user(): void
@@ -296,8 +312,45 @@ class MarketplacePortalTest extends TestCase
         $this->assertDatabaseMissing('users', ['id' => $newUser->id]);
     }
 
+    public function test_chat_can_search_beyond_the_first_batch_and_load_older_messages(): void
+    {
+        $client = $this->user('martin');
+        $freelancer = $this->user('mohammed');
+        $conversation = \App\Models\Conversation::where('client_id', $client->id)
+            ->where('freelancer_id', $freelancer->id)->firstOrFail();
+        $name = 'Later Batch Designer';
+        $other = User::factory()->freelancer()->create(['full_name' => $name]);
+        \App\Models\Conversation::create(['client_id' => $client->id, 'freelancer_id' => $other->id,
+            'last_message_at' => now()->subYear()]);
+        foreach (User::factory()->freelancer()->count(20)->create() as $person) {
+            \App\Models\Conversation::create(['client_id' => $client->id, 'freelancer_id' => $person->id,
+                'last_message_at' => now()]);
+        }
+
+        $this->actingAs($client)->get(route('conversations.index'))->assertOk()
+            ->assertSee('data-thread-next', false)->assertDontSee($name);
+        $headers = ['X-Ramza-Chat' => 'threads'];
+        $this->get(route('conversations.index', ['page' => 2]), $headers)->assertOk()
+            ->assertHeader('X-Ramza-Chat', 'threads')->assertSee($name);
+        $this->get(route('conversations.show', [$conversation, 'thread_search' => $name]), $headers)
+            ->assertOk()->assertHeader('X-Ramza-Chat', 'threads')->assertSee($name)->assertDontSee('data-chat-transcript', false);
+
+        $messages = collect(range(1, 61))->map(fn ($number) => \App\Models\Message::create([
+            'conversation_id' => $conversation->id, 'sender_id' => $freelancer->id, 'body' => "Historical message {$number}",
+        ]));
+        $this->get(route('conversations.show', $conversation))->assertOk()
+            ->assertSee('data-older-messages', false)->assertSee('Historical message 61')->assertDontSee('Historical message 31');
+        $older = route('conversations.updates', [$conversation, 'before' => $messages[31]->id]);
+        $this->getJson($older)->assertOk()->assertJsonCount(30, 'messages')
+            ->assertJsonPath('messages.0.id', (string) $messages[1]->id)
+            ->assertJsonPath('messages.29.id', (string) $messages[30]->id)
+            ->assertJsonPath('has_more', true);
+        $this->actingAs($this->user('lina'))->getJson($older)->assertForbidden();
+    }
+
     public function test_chat_can_send_json_and_link_to_the_other_members_profile(): void
     {
+        config(['services.gemini.key' => null]);
         $client = $this->user('martin');
         $freelancer = $this->user('mohammed');
         $conversation = \App\Models\Conversation::where('client_id', $client->id)
@@ -306,25 +359,127 @@ class MarketplacePortalTest extends TestCase
         $this->actingAs($client)->postJson(route('conversations.message', $conversation), ['body' => 'Sent without navigation.'])
             ->assertCreated()->assertJsonPath('body', 'Sent without navigation.')->assertJsonStructure(['timestamp', 'time', 'date', 'day']);
         $this->assertDatabaseHas('messages', ['conversation_id' => $conversation->id, 'body' => 'Sent without navigation.']);
-        $this->postJson(route('conversations.message', $conversation), ['body' => 'We need a new logo by Friday.'])
-            ->assertCreated();
-        $this->actingAs($freelancer)->getJson(route('notifications.summary'))
-            ->assertOk()->assertJsonPath('unread_conversations', 1)->assertJsonPath('threads.'.$conversation->id, 2);
+        $this->get(route('conversations.show', $conversation))->assertOk()->assertDontSee('Brief assistant');
+        $this->getJson(route('conversations.brief', $conversation))->assertForbidden();
+        $lastMessage = (string) \App\Models\Message::where('conversation_id', $conversation->id)->max('id');
+        $sent = $this->postJson(route('conversations.message', $conversation), ['body' => 'We need a new logo by Friday.'])
+            ->assertCreated()->assertJsonPath('sent', true)->json('id');
+        $updates = route('conversations.updates', [$conversation, 'after' => $lastMessage]);
+        $summary = route('notifications.summary', ['preview' => [$conversation->id]]);
+        $this->actingAs($freelancer)->getJson($summary)->assertOk()
+            ->assertJsonPath('unread_conversations', 1)->assertJsonPath('threads.'.$conversation->id, 2)
+            ->assertJsonPath('previews.'.$conversation->id.'.text', 'We need a new logo by Friday.');
+        $this->actingAs($freelancer)->getJson($updates)->assertOk()->assertJsonCount(1, 'messages')
+            ->assertJsonPath('messages.0.id', $sent)->assertJsonPath('messages.0.sent', false);
+        $this->actingAs($this->user('lina'))->getJson($updates)->assertForbidden();
+        $this->getJson($summary)->assertOk()->assertJsonMissingPath('previews.'.$conversation->id);
+        $this->actingAs($freelancer)->getJson($summary)
+            ->assertOk()->assertJsonPath('unread_conversations', 0)->assertJsonMissingPath('threads.'.$conversation->id);
         $this->post(route('notifications.read'))->assertRedirect();
-        $this->getJson(route('notifications.summary'))->assertJsonPath('unread', 0)->assertJsonPath('unread_conversations', 1);
+        $this->getJson(route('notifications.summary'))->assertJsonPath('unread', 0)->assertJsonPath('unread_conversations', 0);
         $this->actingAs($freelancer)->get(route('conversations.show', $conversation))
             ->assertOk()->assertSee(route('account.member', $client))->assertSee('Sent without navigation.')->assertSee('Brief assistant');
         $this->getJson(route('notifications.summary'))->assertJsonPath('unread_conversations', 0);
         $this->getJson(route('conversations.brief', $conversation))->assertOk()
-            ->assertJsonFragment(['title' => 'Timing'])->assertSee('We need a new logo by Friday.')
+            ->assertJsonFragment(['title' => 'What to make'])->assertSee('We need a new logo by Friday.')
             ->assertJsonPath('draft.title', 'Logo Design')
             ->assertJsonPath('draft.requirements', fn ($requirements) => str_contains($requirements, 'We need a new logo by Friday.'));
+        config(['services.gemini.key' => 'fake-key', 'services.gemini.model' => 'gemini-3.1-flash-lite']);
+        \Illuminate\Support\Facades\Http::fake([
+            'generativelanguage.googleapis.com/*' => \Illuminate\Support\Facades\Http::response([
+                'candidates' => [[
+                    'finishReason' => 'STOP',
+                    'content' => ['parts' => [['text' => json_encode([
+                        'project_title' => 'Bakery Logo',
+                        'deliverables' => ['Design one primary logo.', 'Deliver the logo as SVG.'],
+                        'style' => ['The client likes warm colors.'],
+                        'timing' => ['Friday'],
+                        'questions' => ['Would you prefer a wordmark or icon?'],
+                    ])]]],
+                ]],
+            ]),
+        ]);
+        $this->getJson(route('conversations.brief', $conversation))->assertOk()
+            ->assertJsonPath('source', 'gemini')
+            ->assertJsonPath('draft.title', 'Bakery Logo')
+            ->assertJsonPath('draft.requirements', "Design one primary logo.\nDeliver the logo as SVG.")
+            ->assertJsonPath('draft.questions', ['Would you prefer a wordmark or icon?']);
         Subscription::where('user_id', $freelancer->id)->update(['current_period_end' => now()->subMinute()]);
         $this->getJson(route('conversations.brief', $conversation))->assertForbidden();
         $this->get(route('conversations.show', $conversation))->assertOk()
             ->assertSee('View membership plans')->assertDontSee('data-brief-url', false);
         $this->get(route('account.member', $client))->assertOk()->assertSee($client->full_name)->assertDontSee($client->email);
         $this->actingAs($this->user('lina'))->getJson(route('conversations.brief', $conversation))->assertForbidden();
+    }
+
+    public function test_admin_pages_show_section_specific_statistics(): void
+    {
+        $this->actingAs($this->user('admin'));
+        foreach ([
+            'applications' => 'Pending review', 'disputes' => 'In review', 'projects' => 'In progress',
+            'moderation' => 'Accounts deleted', 'reported-reviews' => 'Comments hidden',
+            'catalog' => 'Active services', 'billing' => 'Company plans',
+        ] as $section => $label) {
+            $this->get(route('admin.section', $section))->assertOk()
+                ->assertSee('aria-label="Section statistics"', false)->assertSee($label);
+        }
+
+        $this->get(route('admin.users.index'))->assertOk()->assertSee('Active accounts')
+            ->assertSeeInOrder(['aria-label="Admin sections"', 'Back to home'], false);
+        $this->get(route('admin.support.index'))->assertOk()->assertSee('aria-label="Section statistics"', false)->assertSee('Resolved');
+        $this->get(route('notifications.index'))->assertOk()->assertSee('aria-label="Section statistics"', false)->assertSee('Unread');
+
+        \App\Models\LandingAd::create(['title' => 'Stats test', 'sponsor_name' => 'Studio', 'category' => 'Workshop',
+            'target_url' => 'https://example.org/workshop', 'sort_order' => 1]);
+        $this->get(route('admin.ads.index'))->assertOk()
+            ->assertSee('aria-label="Section statistics"', false)
+            ->assertSee('data-metric-label="Counted views"', false)
+            ->assertSee('data-metric-label="Clicks"', false)
+            ->assertSee('data-metric-label="Click-through rate"', false);
+    }
+
+    public function test_project_lists_load_a_skeleton_then_offer_both_record_layouts(): void
+    {
+        foreach ([
+            ['admin', route('admin.section', 'projects'), 'admin-projects'],
+            ['mohammed', route('workspace.projects'), 'freelancer-projects'],
+            ['martin', route('home'), 'client-projects'],
+        ] as [$account, $url, $layout]) {
+            $this->actingAs($this->user($account))->get($url, ['Sec-Fetch-Dest' => 'document'])
+                ->assertOk()->assertSee('data-workspace-loading', false)->assertDontSee('data-record-layout="'.$layout.'"', false);
+            $this->get($url, ['X-Ramza-Workspace' => 'fragment'])->assertOk()
+                ->assertHeader('X-Ramza-Workspace', 'fragment')->assertSee('data-record-layout="'.$layout.'"', false)
+                ->assertSee('data-record-view="cards"', false)->assertSee('data-record-view="table"', false);
+        }
+    }
+
+    public function test_admin_overview_marks_the_selected_reporting_period(): void
+    {
+        $this->actingAs($this->user('admin'));
+        foreach ([7, 30, 60, 90] as $days) {
+            $url = route('admin.index', ['days' => $days]);
+            $this->get($url, ['X-Ramza-Workspace' => 'fragment'])->assertOk()
+                ->assertHeader('X-Ramza-Workspace', 'fragment')
+                ->assertSee('href="'.$url.'"  aria-current="page"', false)
+                ->assertSee('Selected period · '.$days.' days');
+        }
+    }
+
+    public function test_freelancer_can_remove_own_service_offer_without_deleting_catalog_service(): void
+    {
+        $owner = $this->user('mohammed');
+        $service = \App\Models\Service::factory()->create();
+        $offer = ['freelancer_id' => $owner->id, 'service_id' => $service->id];
+        \Illuminate\Support\Facades\DB::table('freelancer_services')->insert($offer + ['price_from_cents' => $service->min_price_cents]);
+        $url = route('portfolio.services.destroy', $service->id);
+        $this->actingAs($this->user('lina'))->delete($url, ['confirmation' => '1'])->assertNotFound();
+        $this->assertDatabaseHas('freelancer_services', $offer);
+        $this->actingAs($owner)->get(route('portfolio.edit'))->assertOk()->assertSee('Delete service offer');
+        $this->get(route('talent.show', $owner))->assertOk()->assertSee($url);
+        $this->delete($url)->assertSessionHasErrors('confirmation');
+        $this->delete($url, ['confirmation' => '1'])->assertSessionHas('status', 'Service removed from your offers.');
+        $this->assertDatabaseMissing('freelancer_services', $offer);
+        $this->assertDatabaseHas('services', ['id' => $service->id]);
     }
 
     public function test_management_sections_load_their_independent_forms(): void
@@ -342,6 +497,10 @@ class MarketplacePortalTest extends TestCase
             $this->get(route('admin.index', ['section' => $section]))->assertOk()->assertSee($label);
         }
         $this->get(route('admin.section', 'projects'))->assertOk()->assertSee('Deadline');
+        $this->get(route('admin.section', 'moderation'))->assertOk()->assertSee('Data deletion requests')
+            ->assertDontSee('No reviews have been reported.')->assertDontSee(route('admin.section', 'marketplace-records'));
+        $this->get(route('admin.section', 'reported-reviews'))->assertOk()->assertSee('Reported reviews')
+            ->assertDontSee('No account deletion requests.');
         $this->get(route('admin.support.index'))->assertOk()->assertSee('Admin sections')->assertSee('Support conversations');
         $this->get(route('notifications.index'))->assertOk()->assertSee('Admin sections')->assertSee('Notification history');
         $this->get(route('landing'))->assertOk()->assertSee(route('admin.index'));
@@ -487,6 +646,8 @@ class MarketplacePortalTest extends TestCase
         $project->forceFill(['status' => 'in_progress'])->save();
         (new \App\Models\Payment)->forceFill(['project_id' => $project->id, 'kind' => 'deposit',
             'amount_cents' => 12345, 'settled_at' => now(), 'status' => 'settled'])->save();
+        (new \App\Models\Payment)->forceFill(['project_id' => $project->id, 'kind' => 'payout',
+            'amount_cents' => 4200, 'settled_at' => now(), 'status' => 'settled'])->save();
         $week = route('workspace.pulse', ['timezone' => 'Asia/Amman']);
         $payments = route('workspace.pulse', ['tab' => 'payments', 'timezone' => 'Asia/Amman']);
 
@@ -496,11 +657,19 @@ class MarketplacePortalTest extends TestCase
         $this->getJson($payments)->assertOk()->assertJsonFragment(['detail' => 'Client deposit paid · USD 123.45']);
         $this->getJson($payments.'&range=today&kind=final')->assertOk()->assertJsonPath('total', 0);
         $this->getJson($payments.'&range=today&kind=deposit')->assertOk()->assertJsonPath('total', 1);
+        $this->getJson($payments.'&range=today&kind=payout')->assertOk()
+            ->assertJsonPath('payout_totals.0.currency', 'USD')
+            ->assertJsonPath('payout_totals.0.amount_cents', fn ($amount) => (int) $amount === 4200);
         $this->getJson($week.'&range=tomorrow')->assertOk()->assertJsonPath('total', 0);
         $this->getJson($week.'&tab=projects&status=in_progress')->assertOk()
             ->assertJsonFragment(['url' => route('projects.show', $project)]);
         $other = User::where('role', 'freelancer')->where('id', '!=', $project->freelancer_id)->firstOrFail();
         $this->actingAs($other)->getJson($payments)->assertOk()->assertJsonMissing(['url' => route('projects.show', $project)]);
+        config(['services.gemini.key' => 'no-outbound-test']);
+        \Illuminate\Support\Facades\Http::fake();
+        $this->postJson(route('workspace.pulse.intent'), ['question' => 'Tell me the weather for my projects'])
+            ->assertOk()->assertJsonPath('intent', null);
+        \Illuminate\Support\Facades\Http::assertNothingSent();
     }
 
     public function test_account_timezone_can_be_saved_and_cleared(): void

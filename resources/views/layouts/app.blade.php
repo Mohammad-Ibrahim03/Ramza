@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#11101b">
+    <script src="{{ asset('js/theme.js') }}"></script>
     <title>@yield('title', 'Creative talent from Jordan') | RAMZA</title>
     <link rel="icon" type="image/png" sizes="96x96" href="{{ asset('images/ramza-icon.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/ramza-icon.png') }}">
@@ -15,14 +16,14 @@
     @endif
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Bricolage+Grotesque:wght@500;600;700;800&amp;display=swap">
     <link rel="stylesheet" href="{{ asset('css/sanaa.css') }}?v=content-motion">
-    <link rel="stylesheet" href="{{ asset('css/marketplace.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/marketplace.css') }}?v=transparent-wordmark">
     <link rel="stylesheet" href="{{ asset('css/experience.css') }}?v=membership-tiers">
-    <link rel="stylesheet" href="{{ asset('css/operations.css') }}?v=inbox-counters">
+    <link rel="stylesheet" href="{{ asset('css/operations.css') }}?v=project-milestones">
     <link rel="stylesheet" href="{{ asset('css/scroll-reveal.css') }}">
     @hasSection('admin-glass')
-        <link rel="stylesheet" href="{{ asset('css/admin-glass.css') }}">
+        <link rel="stylesheet" href="{{ asset('css/admin-glass.css') }}?v=admin-compact-scrollbar">
     @endif
-    @if(request()->routeIs('talent.show'))<link rel="stylesheet" href="{{ asset('css/profile.css') }}?v=page-gutters">@endif
+    @if(request()->routeIs('talent.show'))<link rel="stylesheet" href="{{ asset('css/profile.css') }}?v=portfolio-picker-colors">@endif
     @php
         $freelancerShell = auth()->user()?->role === 'freelancer' && request()->routeIs(
             'home', 'workspace.projects', 'calendar.*', 'portfolio.edit', 'portfolio.create', 'conversations.*', 'jobs.*',
@@ -30,37 +31,44 @@
         );
     @endphp
     @if($freelancerShell)
-        <link rel="stylesheet" href="{{ asset('css/freelancer-workspace.css') }}?v=collapse">
+        <link rel="stylesheet" href="{{ asset('css/freelancer-workspace.css') }}?v=sidebar-theme-logo">
         <link rel="stylesheet" href="{{ asset('css/project-pulse.css') }}?v=assistant-icon">
-        <script src="{{ asset('js/project-pulse.js') }}?v=account-timezone" defer></script>
+        <script src="{{ asset('js/project-pulse.js') }}?v=payout-totals" defer></script>
     @endif
     @if(auth()->check())
         <link rel="stylesheet" href="{{ asset('css/workspace-loading.css') }}">
         <script src="{{ asset('js/workspace-loading.js') }}" defer></script>
+        <script src="{{ asset('js/record-layout.js') }}" defer></script>
     @endif
     @stack('styles')
+    <link rel="stylesheet" href="{{ asset('css/theme.css') }}?v=full-height-brief-sidebar">
     <script src="{{ asset('js/local-time.js') }}?v=account-timezone" defer></script>
-    <script src="{{ asset('js/interface.js') }}?v=workspace-controls" defer></script>
+    <script src="{{ asset('js/interface.js') }}?v=report-dialogs" defer></script>
     <script src="{{ asset('js/money-inputs.js') }}" defer></script>
     @auth
-        <script src="{{ asset('js/inbox-updates.js') }}" defer data-inbox-url="{{ route('notifications.summary') }}"></script>
+        <script src="{{ asset('js/inbox-updates.js') }}?v=lazy-inbox" defer data-inbox-url="{{ route('notifications.summary') }}"></script>
     @endauth
+    @if(request()->routeIs('conversations.index', 'conversations.show'))
+        <script src="{{ asset('js/chat-threads.js') }}?v=1" defer></script>
+    @endif
     <script src="{{ asset('js/scroll-reveal.js') }}" defer></script>
 </head>
 @php
     $viewer = auth()->user();
     $publicPage = request()->routeIs('landing', 'about', 'talent.*', 'terms', 'applications.*');
     $workspace = $viewer && !$publicPage;
-    $clientSidebar = $viewer?->role === 'client' && request()->routeIs('home', 'account.show', 'account-data.*');
 @endphp
 <body @class(['landing-page' => request()->routeIs('landing'), 'workspace-page' => $workspace && !$freelancerShell && !View::hasSection('admin-glass'), 'admin-glass-page' => View::hasSection('admin-glass'), 'freelancer-shell-page' => $freelancerShell])>
 <a class="skip-link" href="#main">Skip to content</a>
+@auth
+    <div class="notification-toast-region" role="status" aria-live="polite" aria-atomic="true" data-notification-toasts></div>
+@endauth
 @hasSection('admin-glass')
     <main class="admin-stage" id="main">
         @yield('content')
     </main>
 @elseif($freelancerShell)
-    <div class="freelancer-workspace-shell" data-freelancer-shell>
+    <div class="freelancer-workspace-shell" data-sidebar-shell="freelancer" data-sidebar-breakpoint="820">
         @include('marketplace.partials.freelancer-sidebar')
         <div class="freelancer-workspace-body">
             @include('marketplace.partials.freelancer-topbar')
@@ -86,18 +94,10 @@
                 </ol>
             </nav>
         @endif
-        @if($clientSidebar)
-        <div class="container client-workspace-grid">
-            <aside class="panel client-workspace-nav" aria-label="Client workspace">
-                <a href="{{ route('home') }}">@include('layouts.partials.icon', ['icon' => 'overview']) Workspace</a>
-                <a href="{{ route('account.show') }}" @if(request()->routeIs('account.show', 'account-data.*')) aria-current="page" @endif>@include('layouts.partials.icon', ['icon' => 'settings']) Account settings</a>
-            </aside>
-        @endif
         <main class="@yield('main-class', 'container page-content')" id="main">
             @include('layouts.partials.feedback')
             @yield('content')
         </main>
-        @if($clientSidebar)</div>@endif
         @include('layouts.partials.footer')
     </div>
 </div>

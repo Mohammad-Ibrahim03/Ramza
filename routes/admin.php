@@ -20,7 +20,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->grou
     Route::post('/ads/{ad?}', [LandingAdController::class, 'save'])->name('ads.save');
     Route::delete('/ads/{ad}', [LandingAdController::class, 'destroy'])->name('ads.destroy');
     Route::get('/manage/{section}', [AdminController::class, 'index'])
-        ->whereIn('section', ['applications', 'disputes', 'projects', 'moderation', 'catalog', 'billing', 'marketplace-records'])->name('section');
+        ->whereIn('section', ['applications', 'disputes', 'projects', 'moderation', 'reported-reviews', 'catalog', 'billing', 'marketplace-records'])->name('section');
     Route::get('/applications/{application}', [ApplicationController::class, 'review'])->name('applications.review');
     Route::get('/projects/{project}', [AdminProjectController::class, 'show'])->name('projects.show');
     Route::get('/projects/{project}/previews/{deliverable}', [AdminProjectController::class, 'preview'])->name('projects.preview');

@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'gemini' => [
+        'key' => env('GEMINI_API_KEY'),
+        'model' => env('GEMINI_MODEL', 'gemini-3.1-flash-lite'),
+    ],
 
     /*
     |--------------------------------------------------------------------------
@@ -33,6 +37,7 @@ return [
         'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
     ],
     'weather' => [
+        'amman_preview_user' => env('WORKSPACE_WEATHER_AMMAN_USER'),
         'enabled' => env('WORKSPACE_WEATHER_ENABLED', env('APP_ENV') === 'local'),
     ],
 

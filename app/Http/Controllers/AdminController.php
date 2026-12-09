@@ -34,9 +34,9 @@ class AdminController extends Controller
             'plan_audience' => 'nullable|in:company,freelancer',
         ]);
         $section = $request->route('section') ?? $request->query('section', 'overview');
-        abort_unless(is_string($section) && in_array($section, ['overview', 'queues', 'applications', 'disputes', 'projects', 'moderation', 'catalog', 'billing', 'marketplace-records'], true), 404);
+        abort_unless(is_string($section) && in_array($section, ['overview', 'queues', 'applications', 'disputes', 'projects', 'moderation', 'reported-reviews', 'catalog', 'billing', 'marketplace-records'], true), 404);
         $days = (int) ($data['days'] ?? 30);
-        if ($section === 'overview' && WorkspaceFragment::defer($request)) {
+        if (in_array($section, ['overview', 'projects'], true) && WorkspaceFragment::defer($request)) {
             return view('marketplace.admin', ['section' => $section, 'days' => $days, 'deferWorkspace' => true]);
         }
         $payload = match ($section) {
@@ -51,12 +51,17 @@ class AdminController extends Controller
             'catalog' => $this->catalog($data),
             'billing' => $this->billing($data, $settings),
             'moderation' => $this->moderation(),
+            'reported-reviews' => $this->reportedReviews(),
             'marketplace-records' => ['marketplaceRecords' => $summary->totals(),
                 'recentProjects' => Project::with(['proposal', 'client:id,full_name', 'freelancer:id,full_name'])->newestApproved()->limit(8)->get()],
         };
 
         if ($section === 'overview' && WorkspaceFragment::requested($request)) {
             return response()->view('marketplace.admin.overview', compact('section', 'days') + $payload)
+                ->header('Cache-Control', 'private, no-store')->header('X-Ramza-Workspace', 'fragment');
+        }
+        if ($section === 'projects' && WorkspaceFragment::requested($request)) {
+            return response()->view('marketplace.admin.project-data', compact('section', 'days') + $payload)
                 ->header('Cache-Control', 'private, no-store')->header('X-Ramza-Workspace', 'fragment');
         }
 
@@ -155,12 +160,19 @@ class AdminController extends Controller
 
     private function moderation(): array
     {
-        $cases = AuditLog::with(['moderationDecision', 'actor:id,full_name,email']);
-        $deletionRequests = (clone $cases)->where('action', 'privacy.deletion_requested')->latest('id')->paginate(10, pageName: 'deletions')->withQueryString();
-        $reviewReports = $cases->where('action', 'review.reported')->latest('id')->paginate(10, pageName: 'reviewReports')->withQueryString();
+        $deletionRequests = AuditLog::with(['moderationDecision', 'actor:id,full_name,email'])
+            ->where('action', 'privacy.deletion_requested')->latest('id')->paginate(10, pageName: 'deletions')->withQueryString();
+
+        return compact('deletionRequests');
+    }
+
+    private function reportedReviews(): array
+    {
+        $reviewReports = AuditLog::with(['moderationDecision', 'actor:id,full_name'])
+            ->where('action', 'review.reported')->latest('id')->paginate(10, pageName: 'reviewReports')->withQueryString();
         $reportedReviews = Review::whereIn('id', $reviewReports->pluck('entity_id'))->get(['id', 'comment', 'comment_hidden_at'])->keyBy('id');
 
-        return compact('deletionRequests', 'reviewReports', 'reportedReviews');
+        return compact('reviewReports', 'reportedReviews');
     }
 
     public function service(Request $request, \App\Services\ServiceCatalogue $catalogue, ?Service $service = null)

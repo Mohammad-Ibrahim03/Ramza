@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\FreelancerProfile;
 use App\Models\LandingAd;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -71,6 +72,20 @@ class PageAuthorizationTest extends TestCase
         foreach ($privatePages as $page) {
             $this->get($page)->assertForbidden();
         }
+    }
+
+    public function test_landing_talent_uses_the_uploaded_freelancer_portrait(): void
+    {
+        Storage::fake('local');
+        $freelancer = User::factory()->freelancer()->create();
+        FreelancerProfile::factory()->create(['user_id' => $freelancer->id]);
+        $portrait = route('account.avatar', $freelancer);
+
+        $this->get(route('landing'))->assertOk()->assertSee($freelancer->full_name)->assertDontSee($portrait);
+        Storage::disk('local')->put('account-avatars/'.$freelancer->id, 'uploaded avatar');
+
+        $this->get(route('landing'))->assertOk()->assertSee('src="'.$portrait.'"', false);
+        $this->get($portrait)->assertOk()->assertStreamedContent('uploaded avatar');
     }
 
     public function test_inactive_accounts_lose_privileged_access_to_images(): void

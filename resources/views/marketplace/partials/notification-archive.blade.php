@@ -5,6 +5,7 @@
     </div>
     @if($unread)<form method="POST" action="{{ route('notifications.read') }}">@csrf <button class="btn btn-outline-primary">Mark all as read</button></form>@endif
 </header>
+@include('marketplace.partials.freelancer-page-stats')
 <section class="panel inbox-archive" aria-label="Notification history">
     <div class="notice-archive-filters">
         <nav class="notice-filter-tabs" aria-label="Read status">

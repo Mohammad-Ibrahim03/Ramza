@@ -29,7 +29,7 @@
         @foreach([
             ['applications','profile','Pending applications',$pendingApplications],
             ['disputes','message','Open disputes',$openDisputes],
-            ['moderation','shield','Reported reviews',$reviewReportCount],
+            ['reported-reviews','shield','Reported reviews',$reviewReportCount],
             ['moderation','shield','Data deletion requests',$deletionRequestCount],
         ] as [$destination,$icon,$label,$count])
             <a href="{{ route('admin.section', ['section' => $destination, 'days' => $days]) }}">

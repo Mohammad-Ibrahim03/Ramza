@@ -1,5 +1,6 @@
 <header class="freelancer-topbar">
     <div class="freelancer-topbar-heading">
+        @include('layouts.partials.sidebar-toggle', ['sidebarId' => 'freelancer-sidebar'])
         <a href="{{ route('home') }}">Workspace</a>
         @unless(request()->routeIs('home'))<span aria-hidden="true">/</span><span aria-current="page">@yield('title', 'Overview')</span>@endunless
     </div>
@@ -12,6 +13,7 @@
                 <span>{{ $viewer->full_name }}</span><span aria-hidden="true">&#8964;</span>
             </summary>
             <div class="nav-account-menu">
+                @include('layouts.partials.theme-switch', ['inMenu' => true])
                 <a href="{{ route('talent.show', $viewer->id) }}">@include('layouts.partials.icon', ['icon' => 'profile']) Profile</a>
                 <a href="{{ route('portfolio.edit') }}">@include('layouts.partials.icon', ['icon' => 'catalog']) My work</a>
                 <form method="POST" action="{{ route('logout') }}">@csrf <button type="submit">@include('layouts.partials.icon', ['icon' => 'logout']) Log out</button></form>

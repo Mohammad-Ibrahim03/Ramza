@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2172 724" preserveAspectRatio="none" fill="#f0ddff">
+  <defs>
+    <linearGradient id="meteor-tail" x1="105" y1="-48" x2="0" y2="0" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#c997ff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#f4deff"/>
+    </linearGradient>
+    <g id="meteor">
+      <path d="M105-48 0 0" fill="none" stroke="url(#meteor-tail)" stroke-width="2" stroke-linecap="round"/>
+      <circle r="2" fill="#fff4ff"/>
+    </g>
+  </defs>
+  <style>
+    .meteor { opacity: 0; }
+    @media (prefers-reduced-motion: no-preference) {
+      .twinkle { animation: twinkle 5s ease-in-out infinite alternate; }
+      .twinkle:nth-child(2n) { animation-delay: -2s; animation-duration: 7s; }
+      .twinkle:nth-child(3n) { animation-delay: -4s; }
+      .meteor { animation: fall 28s linear infinite; animation-delay: var(--delay, 0s); }
+    }
+    @keyframes twinkle {
+      from { opacity: .35; }
+      to { opacity: 1; filter: drop-shadow(0 0 3px #d2a2ff); }
+    }
+    @keyframes fall {
+      0%, 10% { opacity: 0; transform: translate(0, 0); }
+      12% { opacity: .8; }
+      16%, 100% { opacity: 0; transform: translate(-220px, 100px); }
+    }
+  </style>
+  <path opacity=".46" d="M95 72h2v2h-2zM240 128h2v2h-2zM358 42h2v2h-2zM503 150h2v2h-2zM649 79h2v2h-2zM778 116h2v2h-2zM913 45h2v2h-2zM1032 97h2v2h-2zM1168 48h2v2h-2zM1323 138h2v2h-2zM1458 61h2v2h-2zM1568 126h2v2h-2zM1677 51h2v2h-2zM1825 133h2v2h-2zM1992 117h2v2h-2zM2096 201h2v2h-2zM146 203h2v2h-2zM412 226h2v2h-2zM1946 253h2v2h-2zM1536 244h2v2h-2z"/>
+  <g opacity=".7">
+    <circle class="twinkle" cx="308" cy="86" r="1.8"/>
+    <circle class="twinkle" cx="566" cy="108" r="1.5"/>
+    <circle class="twinkle" cx="1238" cy="82" r="1.5"/>
+    <circle class="twinkle" cx="1487" cy="175" r="1.9"/>
+    <circle class="twinkle" cx="1934" cy="173" r="1.8"/>
+    <circle class="twinkle" cx="2016" cy="73" r="1.5"/>
+  </g>
+  <g transform="translate(465 51)"><use class="meteor" href="#meteor"/></g>
+  <g transform="translate(1310 65)"><use class="meteor" href="#meteor" style="--delay: 4s"/></g>
+  <g transform="translate(2030 43)"><use class="meteor" href="#meteor" style="--delay: 9s"/></g>
+  <g transform="translate(980 91)"><use class="meteor" href="#meteor" style="--delay: 15s"/></g>
+  <g transform="translate(1690 83)"><use class="meteor" href="#meteor" style="--delay: 20s"/></g>
+  <g transform="translate(740 29)"><use class="meteor" href="#meteor" style="--delay: 24s"/></g>
+</svg>
