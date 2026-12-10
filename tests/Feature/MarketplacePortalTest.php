@@ -169,7 +169,7 @@ class MarketplacePortalTest extends TestCase
 
         $this->get($url)->assertOk()->assertSee('Client reviews')->assertSee('Logo Design')
             ->assertSee('Selected work')->assertDontSee('data-work-dialog', false)
-            ->assertDontSee('Profile sections')->assertDontSee('Logo Design portfolio')->assertDontSee('Private concept');
+            ->assertDontSee('Profile sections')->assertDontSee('Private concept');
         $this->get($url.'?section=portfolio', ['X-Profile-Section' => '1'])
             ->assertOk()->assertSee('My work')->assertDontSee('Private concept')->assertDontSee('Main navigation');
         $this->get($url.'?section=portfolio&page=2')->assertOk()->assertViewHas('items',
@@ -623,10 +623,50 @@ class MarketplacePortalTest extends TestCase
         $this->getJson($filtered->json('next'))->assertOk()->assertJsonPath('count', 1)->assertDontSee('Review batch item 10.');
         $this->getJson(route('talent.reviews', [$freelancer->id, 'rating' => 2]))->assertOk()
             ->assertJsonPath('count', 1)->assertSee('Review batch item 10.');
+        $helpful = \App\Models\Review::where('reviewee_id', $freelancer->id)
+            ->where('comment', 'Review batch item 1.')->firstOrFail();
+        $reaction = route('reviews.helpful', $helpful);
+        $this->actingAs($client)->putJson($reaction, ['active' => true])
+            ->assertExactJson(['active' => true, 'count' => 1]);
+        $this->getJson(route('talent.reviews', $freelancer->id))
+            ->assertOk()->assertSeeInOrder(['Review batch item 1.', 'Review batch item 10.']);
+        $helpful->update(['comment_hidden_at' => now()]);
+        $this->putJson($reaction, ['active' => true])->assertNotFound();
         foreach (range(1, 10) as $number) {
             $comment = 'Review batch item '.$number.'.';
             $this->assertSame(1, substr_count($first->json('html').$second->json('html'), $comment));
         }
+    }
+
+    public function test_public_work_likes_are_idempotent_and_rank_landing_work(): void
+    {
+        $owner = $this->user('mohammed');
+        $client = $this->user('martin');
+        $item = PortfolioItem::factory()->create(['freelancer_id' => $owner->id, 'is_public' => true]);
+        $url = route('portfolio.reaction', $item);
+
+        $this->putJson($url, ['active' => true])->assertUnauthorized();
+        $this->actingAs($client)->putJson($url, ['active' => true])->assertExactJson(['active' => true, 'count' => 1]);
+        $this->putJson($url, ['active' => true])->assertExactJson(['active' => true, 'count' => 1]);
+        $this->assertDatabaseHas('reactions', ['portfolio_item_id' => $item->id, 'user_id' => $client->id]);
+        $item->reactions()->update(['created_at' => now('UTC')->startOfWeek(\Carbon\CarbonInterface::MONDAY)->subSecond()]);
+        $this->get('/')->assertOk()->assertViewHas('popularWork', fn ($work) => $work->first()?->is($item));
+
+        $this->travel(1)->year();
+        $this->get('/')->assertOk()->assertViewHas('popularWork', fn ($work) =>
+            $work->first()?->is($item) && $work->first()->reactions_count === 1);
+
+        $newWork = PortfolioItem::factory()->create(['freelancer_id' => $owner->id, 'is_public' => true]);
+        $this->putJson(route('portfolio.reaction', $newWork), ['active' => true])->assertOk();
+        $this->actingAs($owner)->putJson(route('portfolio.reaction', $newWork), ['active' => true])->assertOk();
+        $this->get('/')->assertOk()->assertViewHas('popularWork', fn ($work) => $work->first()?->is($item));
+        $this->travel(1)->week();
+        $this->get('/')->assertOk()->assertViewHas('popularWork', fn ($work) =>
+            $work->first()?->is($newWork) && $work->contains('id', $item->id));
+
+        $this->actingAs($client)->putJson($url, ['active' => false])->assertExactJson(['active' => false, 'count' => 0]);
+        $item->update(['is_public' => false]);
+        $this->putJson($url, ['active' => true])->assertNotFound();
     }
 
     private function user(string $account): User

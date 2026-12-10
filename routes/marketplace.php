@@ -17,7 +17,11 @@ use App\Http\Controllers\SupportController;
 use App\Http\Controllers\TicketController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/landing/reels/{reel}', [PortfolioMediaController::class, 'landingReel'])
+    ->where('reel', '[a-z-]+')->name('landing.reel');
 Route::get('/portfolio/media/{item}', [PortfolioMediaController::class, 'show'])->middleware('throttle:60,1,portfolio.media')->name('portfolio.media');
+Route::get('/portfolio/reels/{item}', [PortfolioMediaController::class, 'reel'])->whereUuid('item')
+    ->middleware('throttle:60,1,portfolio.reel')->name('portfolio.reel');
 Route::get('/accounts/{user}/avatar', [AccountController::class, 'avatar'])->middleware('throttle:120,1,account.avatar')->name('account.avatar');
 Route::get('/accounts/{user}/portfolio-cover', [AccountController::class, 'cover'])->middleware('throttle:120,1,account.portfolio-cover')->name('account.portfolio-cover');
 Route::get('/portfolio/{profile}/cv', [PortfolioController::class, 'cv'])->middleware('throttle:20,1,portfolio.cv')->name('portfolio.cv');
@@ -105,6 +109,10 @@ Route::middleware(['auth', 'role'])->group(function () {
     Route::patch('/account/password', [AccountController::class, 'password'])->middleware('throttle:6,1,account.password')->name('account.password');
     Route::patch('/account/timezone', [AccountController::class, 'timezone'])->middleware('throttle:10,1,account.timezone')->name('account.timezone');
     Route::delete('/account', [AccountController::class, 'destroy'])->middleware('throttle:6,1,account.destroy')->name('account.destroy');
+    Route::put('/portfolio/{item}/reaction', [\App\Http\Controllers\ReactionController::class, 'portfolio'])
+        ->whereUuid('item')->middleware('throttle:40,1,reactions')->name('portfolio.reaction');
+    Route::put('/reviews/{review}/helpful', [\App\Http\Controllers\ReactionController::class, 'review'])
+        ->whereUuid('review')->middleware('throttle:40,1,reactions')->name('reviews.helpful');
     Route::post('/reviews/{review}/report', [ReviewReportController::class, 'store'])->middleware('throttle:8,1,reviews.report')->name('reviews.report');
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::get('/notifications/summary', [NotificationController::class, 'summary'])

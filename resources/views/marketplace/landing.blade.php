@@ -3,6 +3,10 @@
 @section('title', 'Creative marketplace')
 @section('main-class', 'landing-main')
 
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/marketplace-reactions.css') }}">
+@endpush
+
 @section('content')
 <section class="landing-hero">
     <canvas class="hero-pointer-trail" aria-hidden="true" hidden></canvas>
@@ -37,21 +41,28 @@
     </div>
 </section>
 
-@if($reels->isNotEmpty())
 <section class="landing-section container" aria-labelledby="reels-heading" data-reel-collection data-scroll-reveal>
-    <div class="section-head"><div><p class="eyebrow">Portfolio reel collection</p><h2 id="reels-heading">See the work in motion.</h2></div>
-        <div class="reel-controls"><button type="button" class="btn btn-outline-primary" data-reel-toggle hidden>Pause reels</button><button type="button" class="btn btn-outline-primary" data-reel-audio hidden aria-pressed="false">Enable hover sound</button></div>
+    <div class="section-head">
+        <div><p class="eyebrow">Selected footage</p><h2 id="reels-heading">See the work in motion.</h2></div>
+        <button type="button" class="btn btn-outline-primary" data-reel-toggle hidden>Pause reels</button>
     </div>
     <div class="tile-grid">
-        @foreach($reels as $item)
-            <article class="panel reel-card" data-reel-card data-reel-track="{{ asset('demo-media/audio/'.basename($item->media_url, '.webm').'.wav') }}">
-                @include('marketplace.partials.demo-reel', ['ambient' => true])
-                <h3>{{ $item->title }}</h3>
-                <a class="text-link" href="{{ route('talent.show', $item->freelancer_id) }}">Browse portfolio <span aria-hidden="true">&nearr;</span></a>
+        @foreach($reels as $slug => $reel)
+            <article class="panel reel-card" data-reel-card>
+                <video class="demo-reel" muted loop playsinline preload="none"
+                    poster="{{ asset('demo-media/'.$slug.'.jpg') }}" aria-label="{{ $reel['title'] }}">
+                    <source src="{{ route('landing.reel', $slug, absolute: false) }}" type="video/webm">
+                </video>
+                <h3>{{ $reel['title'] }}</h3>
+                <p>{{ $reel['category'] }} · <a href="{{ $reel['source'] }}">{{ $reel['credit'] }}</a></p>
             </article>
         @endforeach
     </div>
 </section>
+
+@if($popularWork->isNotEmpty())
+    @include('marketplace.partials.popular-work')
+    <script src="{{ asset('js/popular-work.js') }}" defer></script>
 @endif
 
 <section class="landing-section container" id="how-it-works" data-scroll-reveal>

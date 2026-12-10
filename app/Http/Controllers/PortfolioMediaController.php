@@ -9,6 +9,28 @@ use Illuminate\Support\Facades\Storage;
 
 class PortfolioMediaController extends Controller
 {
+    public function landingReel(string $reel)
+    {
+        abort_unless(array_key_exists($reel, config('landing-reels')), 404);
+        $path = public_path('demo-media/'.$reel.'.webm');
+        abort_unless(is_file($path), 404);
+
+        return response()->file($path, ['Content-Type' => 'video/webm', 'Cache-Control' => 'public, max-age=3600']);
+    }
+
+    public function reel(Request $request, PortfolioItem $item)
+    {
+        $viewer = $request->user();
+        $isOwner = $viewer?->is_active && $viewer->id === $item->freelancer_id;
+        abort_unless($item->isDemoReel() && ($item->is_public || $isOwner) &&
+            User::whereKey($item->freelancer_id)->where('is_active', true)->exists(), 404);
+
+        $path = public_path(ltrim($item->media_url, '/'));
+        abort_unless(is_file($path), 404);
+
+        return response()->file($path, ['Content-Type' => 'video/webm', 'Cache-Control' => 'private, no-store']);
+    }
+
     public function show(Request $request, PortfolioItem $item)
     {
         $viewer = $request->user();

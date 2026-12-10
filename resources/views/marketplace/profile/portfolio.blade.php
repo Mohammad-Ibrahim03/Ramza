@@ -39,6 +39,9 @@
                 <span class="text-link">View project <span aria-hidden="true">&nearr;</span></span>
             </div>
         </a>
+        @if($item->is_public)
+            @include('marketplace.partials.reaction', ['record' => $item, 'icon' => 'heart', 'action' => route('portfolio.reaction', $item)])
+        @endif
         @if($isOwner) @include('marketplace.work.item-actions', ['profileLayout' => $display]) @endif
         </article>
     @empty

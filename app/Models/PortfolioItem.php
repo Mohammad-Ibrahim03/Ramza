@@ -16,6 +16,11 @@ class PortfolioItem extends Model
     protected $guarded = ['id', 'status', 'created_at'];
     const UPDATED_AT = null;
 
+    public function reactions(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Reaction::class, 'portfolio_item_id');
+    }
+
     protected function casts(): array
     {
         return ['is_public' => 'boolean'];

@@ -29,6 +29,11 @@ class Review extends Model
     protected $guarded = ['id', 'status', 'created_at'];
     const UPDATED_AT = null;
 
+    public function reactions(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Reaction::class, 'review_id');
+    }
+
     protected function casts(): array
     {
         return ['comment_hidden_at' => 'datetime'];

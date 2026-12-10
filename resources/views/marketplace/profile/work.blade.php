@@ -20,6 +20,9 @@
             @if($isOwner)<p><span class="pill">{{ $item->is_public ? 'Public' : 'Private' }}</span></p>@endif
             @if($item->description)<p class="message">{{ $item->description }}</p>@else<p>No description has been added for this work.</p>@endif
             @if($item->media_kind === 'link' && $item->cover_url)<a class="text-link" href="{{ $item->media_url }}" rel="noreferrer">Open external project &nearr;</a>@endif
+            @if($item->is_public)
+                @include('marketplace.partials.reaction', ['record' => $item, 'icon' => 'heart', 'alignLeft' => true, 'action' => route('portfolio.reaction', $item)])
+            @endif
             @if($isOwner) @include('marketplace.work.item-actions', ['profileLayout' => $display]) @endif
         </section>
     </div>

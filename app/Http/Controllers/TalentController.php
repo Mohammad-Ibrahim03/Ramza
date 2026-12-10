@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\Ai\AiProvider;
 use App\Services\ScopePricing;
 use App\Services\TalentRanking;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Http\Request;
@@ -23,11 +24,6 @@ class TalentController extends Controller
 {
     public function home()
     {
-        $reels = PortfolioItem::where('is_public', true)->where('media_kind', 'video_embed')
-            ->where('media_url', 'like', '/demo-media/%')
-            ->whereIn('freelancer_id', User::where('role', 'freelancer')->where('is_active', true)->select('id'))
-            ->latest()->limit(10)->get()->filter(fn (PortfolioItem $item) => $item->isDemoReel())->unique('media_url')->take(3);
-
         $talent = DB::table('v_find_talent')->orderByDesc('rank_score')->limit(3)->get([
             'user_id', 'full_name', 'headline', 'city', 'rank', 'rating_avg', 'boost', 'has_badge',
         ]);
@@ -37,9 +33,39 @@ class TalentController extends Controller
             'services' => Service::where('is_active', true)->get(),
             'talent' => $talent,
             'plans' => Plan::available()->orderBy('price_cents')->get(),
-            'reels' => $reels,
+            'reels' => config('landing-reels'),
+            'popularWork' => $this->popularWork(),
             'ads' => LandingAd::live()->orderBy('sort_order')->orderBy('id')->get(['id', 'title', 'sponsor_name', 'category', 'image_path']),
         ]);
+    }
+
+    private function popularWork(): \Illuminate\Support\Collection
+    {
+        $week = now('UTC')->startOfWeek(\Carbon\CarbonInterface::MONDAY);
+        $key = 'landing:popular-work:'.$week->toDateString();
+        $publicWork = PortfolioItem::query()->where('is_public', true)
+            ->whereIn('freelancer_id', User::where('role', 'freelancer')->where('is_active', true)->select('id'));
+        $ranking = Cache::get($key);
+
+        if ($ranking === null) {
+            $ranking = (clone $publicWork)->whereHas('reactions')->withCount('reactions')
+                ->orderByDesc('reactions_count')->latest()->orderBy('id')->limit(10)
+                ->get(['id', 'created_at'])->pluck('reactions_count', 'id')->all();
+
+            if ($ranking !== [] && !Cache::add($key, $ranking, $week->copy()->addWeek())) {
+                $ranking = Cache::get($key, $ranking);
+            }
+        }
+
+        // Apply current visibility even when the order came from the weekly snapshot.
+        $items = $publicWork->whereKey(array_keys($ranking))->get()->keyBy('id');
+
+        return collect($ranking)->map(function ($count, $id) use ($items) {
+            $item = $items->get($id);
+            $item?->setAttribute('reactions_count', $count);
+
+            return $item;
+        })->filter()->values();
     }
 
     public function index(Request $request, AiProvider $ai, ScopePricing $pricing, TalentRanking $ranking)
@@ -143,6 +169,9 @@ class TalentController extends Controller
         if ($isOwner && $section === 'portfolio') {
             $work = PortfolioItem::where('freelancer_id', $id)->orderBy('position')->orderBy('id');
         }
+        $work->withCount('reactions')->withExists([
+            'reactions as reacted' => fn ($query) => $query->where('user_id', $request->user()?->id),
+        ]);
         if ($section === 'portfolio' && $workId) {
             $data = ['item' => (clone $work)->findOrFail($workId)];
         } elseif ($section === 'portfolio') {
@@ -177,7 +206,7 @@ class TalentController extends Controller
         $rating = $request->validate(['rating' => 'nullable|integer|between:1,5'])['rating'] ?? null;
         $reviews = $this->profileReviews($id)
             ->when($rating !== null, fn ($query) => $query->where('rating', $rating))
-            ->cursorPaginate(8)->appends($rating === null ? [] : ['rating' => $rating]);
+            ->simplePaginate(8)->appends($rating === null ? [] : ['rating' => $rating]);
 
         return response()->json([
             'html' => view('marketplace.profile.review-batch', compact('reviews'))->render(),
@@ -188,13 +217,17 @@ class TalentController extends Controller
 
     private function profileReviews(string $id): \Illuminate\Database\Eloquent\Builder
     {
-        return Review::where('reviewee_id', $id)->latest()->orderByDesc('id');
+        return Review::where('reviewee_id', $id)
+            ->withCount(['reactions' => fn ($query) => $query
+                ->whereNotNull('reviews.comment')->whereNull('reviews.comment_hidden_at')])
+            ->withExists(['reactions as reacted' => fn ($query) => $query->where('user_id', auth()->id())])
+            ->orderByDesc('reactions_count')->latest()->orderByDesc('id');
     }
 
     private function profileOverview(FreelancerProfile $profile, \Illuminate\Database\Eloquent\Builder $work): array
     {
         $projects = Project::where('freelancer_id', $profile->user_id)->where('status', 'completed');
-        $criteria = $this->profileReviews($profile->user_id)->reorder()
+        $criteria = Review::where('reviewee_id', $profile->user_id)
             ->selectRaw(collect(array_keys(Review::CRITERIA))->map(fn ($column) => "AVG({$column}) AS {$column}")->implode(', '))
             ->first();
 

@@ -1,0 +1,20 @@
+<section class="landing-section container" aria-labelledby="popular-work-title">
+    <div class="section-head"><h2 id="popular-work-title">Most liked work</h2></div>
+    <div class="popular-work-strip" data-popular-work>
+        <div class="popular-work-track">
+            @foreach($popularWork as $item)
+                @php
+                    $preview = $item->media_kind === 'image'
+                        ? ($item->storage_path ? route('portfolio.media', $item) : $item->media_url)
+                        : $item->cover_url;
+                @endphp
+                <a class="popular-work-card" href="{{ route('talent.show', [$item->freelancer_id, 'section' => 'portfolio', 'work' => $item->id]) }}">
+                    @if($preview)<img src="{{ $preview }}" alt="" loading="lazy" decoding="async">
+                    @elseif($item->isDemoReel())<video src="{{ route('portfolio.reel', $item) }}" muted playsinline loop preload="none" aria-hidden="true"></video>
+                    @endif
+                    <span class="popular-work-cover"><strong>{{ $item->title }}</strong><small>{{ $item->reactions_count }} {{ Str::plural('like', $item->reactions_count) }}</small></span>
+                </a>
+            @endforeach
+        </div>
+    </div>
+</section>

@@ -28,38 +28,9 @@ const collection = document.querySelector('[data-reel-collection]');
 if (collection) {
     const cards = [...collection.querySelectorAll('[data-reel-card]')];
     const videoToggle = collection.querySelector('[data-reel-toggle]');
-    const soundToggle = collection.querySelector('[data-reel-audio]');
-    let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let enabled = false;
-    let hovered;
-    let audioContext;
-    let source;
-    const decoded = new Map();
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    let paused = reducedMotion.matches;
     let reelsVisible = false;
-
-    function stopSound() {
-        source?.stop();
-        source = undefined;
-    }
-
-    async function playSound(card) {
-        if (!enabled || paused || !reelsVisible || card !== hovered || document.hidden) return;
-        const url = card.dataset.reelTrack;
-        if (!decoded.has(url)) {
-            decoded.set(url, fetch(url).then((response) => {
-                if (!response.ok) throw new Error('Reel soundtrack unavailable');
-                return response.arrayBuffer();
-            }).then((bytes) => audioContext.decodeAudioData(bytes)).catch(() => null));
-        }
-        const buffer = await decoded.get(url);
-        if (!buffer || card !== hovered || !enabled || paused || !reelsVisible || document.hidden || audioContext.state !== 'running') return;
-        stopSound();
-        source = audioContext.createBufferSource();
-        source.buffer = buffer;
-        source.loop = true;
-        source.connect(audioContext.destination);
-        source.start(0, card.querySelector('video').currentTime % buffer.duration);
-    }
 
     function updateVideos() {
         const running = reelsVisible && !paused && !document.hidden;
@@ -69,36 +40,11 @@ if (collection) {
             else video.pause();
         });
         videoToggle.textContent = paused ? 'Play reels' : 'Pause reels';
-        if (running && hovered) playSound(hovered);
-        else stopSound();
     }
 
     videoToggle.hidden = false;
     videoToggle.addEventListener('click', () => { paused = !paused; updateVideos(); });
-    if (window.AudioContext) {
-        soundToggle.hidden = false;
-        soundToggle.addEventListener('click', async () => {
-            enabled = !enabled;
-            if (enabled) {
-                audioContext ??= new AudioContext();
-                try { await audioContext.resume(); } catch { enabled = false; }
-                if (hovered) playSound(hovered);
-            } else stopSound();
-            soundToggle.setAttribute('aria-pressed', String(enabled));
-            soundToggle.textContent = enabled ? 'Disable hover sound' : 'Enable hover sound';
-        });
-        cards.forEach((card) => {
-            card.addEventListener('pointerenter', (event) => {
-                if (event.pointerType === 'touch') return;
-                hovered = card;
-                playSound(card);
-            });
-            card.addEventListener('pointerleave', () => {
-                if (hovered === card) hovered = undefined;
-                stopSound();
-            });
-        });
-    }
+    reducedMotion.addEventListener('change', () => { paused = reducedMotion.matches; updateVideos(); });
     document.addEventListener('visibilitychange', updateVideos);
     new IntersectionObserver(([entry]) => {
         reelsVisible = entry.isIntersecting;
