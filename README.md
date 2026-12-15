@@ -1,6 +1,20 @@
 # RAMZA
 
-Laravel 12 marketplace for creative professionals in Jordan. It uses Blade, Bootstrap and MySQL-compatible MariaDB. The layout follows the Sanaa prototype. The rules in the project specification govern payment, deadlines and disputes.
+RAMZA connects international clients with creative professionals in Jordan. A client can find a specialist, agree on scope, review a delivery and raise a dispute within the same project history. Freelancers can present work, manage deadlines and apply for roles. Staff use separate portals for operations and oversight.
+
+**Project lead** — Mohammad Ibrahim
+**Stack** — PHP, Laravel 12, Blade, Bootstrap, JavaScript and MySQL-compatible MariaDB.
+
+## Review path
+
+1. Try a project brief in **Find talent**. Compare work samples and open a profile.
+2. Inspect a proposal, its payment milestones and the private delivery flow using the demo accounts below.
+3. Compare the support queue with the administrator’s oversight tools. On phones and tablets up to 1024 px wide, open the staff menu from the header. Use the arrow, the backdrop or Escape to close it.
+4. Review [database benchmarks](docs/query-benchmark.md), [responsive coverage](docs/responsive-review.md) and the [schema reference](docs/RAMZA-schema.md).
+
+## Deployment boundary
+
+This repository contains a demonstration. Stripe sandbox transactions, simulated payouts and seeded profiles do not establish live payment readiness. Run `php artisan ramza:release-check` for configuration checks. Validate mail, backups, settlement reconciliation, worker health and provider approval separately. Set `RAMZA_CLAMSCAN` to the absolute path of a maintained ClamAV executable. The upload gate fails closed outside local and testing environments if scanning is unavailable. Keep the signature database and scanner binaries outside version control.
 
 The [membership catalogue](MEMBERSHIPS.md) describes the default plans. The live catalogue and permissions are managed in **Admin → Billing**.
 
@@ -46,6 +60,9 @@ The Blade layout can use Bootstrap from the CDN when Vite assets are absent. To 
 
 ## Marketplace walkthrough
 
+- **New accounts and freelancer applications** require a six-digit email code in the same browser session before account or application eligibility is checked. Configure a working mail transport and persistent cache. Codes expire after ten minutes. For a local demo, use a test inbox you control.
+- **Private links** return the same 404 page or JSON message as an unknown URL when access is denied. Sign in through the correct portal first. Error diagnostics belong in the server logs.
+
 After pulling an update, run `php artisan migrate` against the intended local database before starting the server. The standard development URL is `http://127.0.0.1:8000`. The local serve command checks PHP file timestamps so edits are picked up during development.
 
 - **Sign-in**. Clients and freelancers use `/login`, administrators use `/admin/login`, and support agents use `/support/login`. Staff pages have separate routes and role checks.
@@ -87,7 +104,7 @@ Log in as Martin and open **Messages** to find Mohammed's seeded **PR-1042** pro
 
 ## Schema and implementation
 
-- Each of the 23 tables in `schema.sql` has its own migration. Laravel infrastructure tables and the two job-board tables also have individual migrations. MySQL constraints enforce minimum prices, proposal approval terms and pending application uniqueness. Triggers maintain points and ranks and protect settled payments and issued invoices.
+- Use the Laravel migrations as the authoritative schema. The legacy SQL snapshot predates later features. MySQL constraints enforce minimum prices, proposal approval terms and pending application uniqueness. Triggers maintain points and ranks and protect settled payments and issued invoices.
 - Application logic is organized by resource in controllers and models. Services own the escrow state machine, ledger, pricing, ranking, audit notifications, document screening and file processing. Role middleware is registered in `bootstrap/app.php`. The existing Laravel UI auth routes handle sign-in, registration and password recovery.
 - MySQL adaptations use JSON embeddings and application-side cosine similarity with `v_find_talent`. Analytics use indexed event rows and live dashboard queries. PostgreSQL pgvector/HNSW, monthly partitions and the materialized view are not used by this version.
 - Uploads are private by default. Project downloads have signed, expiring links plus ownership and payment checks. Enable the PHP GD extension for automatic watermarked previews. The delivery form also accepts a separate low-resolution preview.
@@ -99,9 +116,9 @@ Log in as Martin and open **Messages** to find Mohammed's seeded **PR-1042** pro
 ### Product defaults
 
 - The badge requires verification and an active badge-eligible plan.
-- A completed on-time project earns 100 points. Late delivery, freelancer cancellation and a dispute with a client refund subtract 25. Rank thresholds are 500, 1,500 and 3,000.
+- An ordinary on-time delivery earns 50 points plus a rating adjustment of 0–20. Late delivery costs 60 points. Freelancer cancellation costs 100. A dispute costs 100 for freelancer responsibility, 60 for shared responsibility and zero for client or no fault. Rank thresholds are 500, 1,500 and 3,000.
 - Cancellation before delivery refunds the held deposit. Overdue delivery sends a reminder and leaves the project open for the parties to act.
-- Sanaa is the working name. The approval agreement is configured in `config/marketplace.php` and copied into the frozen invoice.
+- The approval agreement is configured in `config/marketplace.php` and copied into the frozen invoice.
 - The current interface is in English. Full Arabic localization and production load targets remain open. Users can export their data and place deletion requests in the administrator queue. Deletion requests require manual processing.
 
 ## Tests

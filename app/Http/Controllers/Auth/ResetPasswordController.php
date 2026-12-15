@@ -20,6 +20,13 @@ class ResetPasswordController extends Controller
 
     use ResetsPasswords { credentials as private resetCredentials; }
 
+    protected function sendResetFailedResponse(\Illuminate\Http\Request $request, $response)
+    {
+        throw \Illuminate\Validation\ValidationException::withMessages([
+            'email' => 'Unable to reset your password. Request a new link and try again.',
+        ]);
+    }
+
     protected function credentials(\Illuminate\Http\Request $request)
     {
         return [...$this->resetCredentials($request), 'role' => ['client', 'freelancer']];

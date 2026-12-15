@@ -3,7 +3,13 @@
 .error-card h1 { margin: 0; }
 .error-card > p:not(.error-code) { color: var(--muted); }
 .error-code { margin: 1.3rem 0 .45rem; color: var(--accent); font-size: 1.1rem; font-weight: 700; letter-spacing: .12em; }
-.error-links { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.25rem; }
-.error-links a { display: inline-block; padding: .45rem .8rem; border: 1px solid var(--line); border-radius: 99px; text-decoration: none; }
-.error-links a:first-child { background: var(--accent); color: #241630; }
+.ramza-error, .ramza-error * { box-sizing: border-box; }
+.ramza-error { margin: 0; min-height: 100dvh; grid-template-columns: minmax(0,1fr); }
+.ramza-error .error-card h1 { font-size: clamp(1.75rem, 6vw, 2.65rem); line-height: 1.12; overflow-wrap: anywhere; }
+.error-links { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; margin-top: 1.5rem; }
+.ramza-error .error-links a { display: flex; align-items: center; justify-content: center; min-height: 48px; margin: 0; padding: .7rem .75rem; border: 1px solid var(--line); border-radius: 99px; text-decoration: none; font-size: 1rem; line-height: 1.35; font-weight: 700; text-align: center; color: var(--accent); }
+.ramza-error .error-links a:first-child { background: #dfc5ff; color: #241630; }
+[data-bs-theme="light"] .ramza-error .error-links a:first-child { background: #613296; color: white; }
+.error-links a:hover { text-decoration: underline; }
+@media(max-width: 440px) { .error-links { grid-template-columns: 1fr; } }
 .error-links a:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }

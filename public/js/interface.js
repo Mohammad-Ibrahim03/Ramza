@@ -71,7 +71,8 @@ document.querySelectorAll('[data-sidebar-shell]').forEach((shell) => {
     const button = shell.querySelector('[data-rail-toggle]');
     if (!rail || !button || button.getAttribute('aria-controls') !== rail.id) return;
 
-    const narrow = matchMedia(`(max-width: ${shell.dataset.sidebarBreakpoint}px)`);
+    const admin = shell.dataset.sidebarShell === 'admin';
+    const narrow = matchMedia(`(max-width: ${admin ? 1024 : shell.dataset.sidebarBreakpoint}px)`);
     const preferenceKey = `ramza.${shell.dataset.sidebarShell}.sidebar`;
     let preference;
     try {
@@ -89,13 +90,23 @@ document.querySelectorAll('[data-sidebar-shell]').forEach((shell) => {
 
     const anchor = document.createComment('sidebar control');
     button.before(anchor);
+    const brand = rail.querySelector('.freelancer-rail-brand') || (admin ? menu : null);
+    let mobileOpen = false;
     function updateRail() {
         rail.removeAttribute('data-peek');
-        if (narrow.matches) anchor.after(button);
+        const expanded = narrow.matches ? mobileOpen : preference !== 'collapsed';
+        if (narrow.matches && expanded && brand) {
+            if (admin) brand.prepend(button);
+            else brand.append(button);
+            menu.scrollTop = 0;
+        } else if (narrow.matches) anchor.after(button);
         else rail.prepend(button);
-        const expanded = preference ? preference === 'expanded' : !narrow.matches;
         shell.classList.toggle('is-compact', !expanded);
         shell.classList.toggle('is-mobile-expanded', narrow.matches && expanded);
+        if (admin) {
+            shell.querySelector('.admin-section-body').inert = narrow.matches && expanded;
+            rail.hidden = narrow.matches && !expanded;
+        }
         button.setAttribute('aria-expanded', String(expanded));
         const label = expanded ? 'Collapse sidebar' : 'Expand sidebar';
         button.setAttribute('aria-label', label);
@@ -104,6 +115,12 @@ document.querySelectorAll('[data-sidebar-shell]').forEach((shell) => {
 
     button.hidden = false;
     button.addEventListener('click', () => {
+        if (narrow.matches) {
+            mobileOpen = !mobileOpen;
+            updateRail();
+            button.focus({preventScroll: true});
+            return;
+        }
         preference = button.getAttribute('aria-expanded') === 'true' ? 'collapsed' : 'expanded';
         try {
             localStorage.setItem(preferenceKey, preference);
@@ -112,7 +129,29 @@ document.querySelectorAll('[data-sidebar-shell]').forEach((shell) => {
         }
         updateRail();
     });
-    narrow.addEventListener('change', updateRail);
+    function closeMobile() {
+        mobileOpen = false;
+        updateRail();
+    }
+    if (admin) rail.addEventListener('click', event => {
+        if (mobileOpen && event.target === rail) closeMobile();
+    });
+    document.addEventListener('click', (event) => {
+        if (!mobileOpen || rail.contains(event.target) || button.contains(event.target)) return;
+        if (brand) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+        closeMobile();
+    }, true);
+    document.addEventListener('keydown', (event) => {
+        if (mobileOpen && event.key === 'Escape') {
+            closeMobile();
+            button.focus({preventScroll: true});
+        }
+    });
+    narrow.addEventListener('change', closeMobile);
+    window.addEventListener('pageshow', () => { if (mobileOpen) closeMobile(); });
     updateRail();
 });
 

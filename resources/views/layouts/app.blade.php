@@ -16,10 +16,10 @@
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
     @endif
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Bricolage+Grotesque:wght@500;600;700;800&amp;display=swap">
-    <link rel="stylesheet" href="{{ asset('css/sanaa.css') }}?v=fixed-fields1">
+    <link rel="stylesheet" href="{{ asset('css/sanaa.css') }}?v=cookies2">
     <link rel="stylesheet" href="{{ asset('css/marketplace.css') }}?v=transparent-wordmark">
     <link rel="stylesheet" href="{{ asset('css/experience.css') }}?v=membership-icons">
-    <link rel="stylesheet" href="{{ asset('css/operations.css') }}?v=notice-links1">
+    <link rel="stylesheet" href="{{ asset('css/operations.css') }}?v=mobile-chat2">
     <link rel="stylesheet" href="{{ asset('css/scroll-reveal.css') }}">
     @hasSection('admin-glass')
         <link rel="stylesheet" href="{{ asset('css/admin-glass.css') }}?v=job-title2">
@@ -32,7 +32,7 @@
         );
     @endphp
     @if($freelancerShell)
-        <link rel="stylesheet" href="{{ asset('css/freelancer-workspace.css') }}?v=rail-follow">
+        <link rel="stylesheet" href="{{ asset('css/freelancer-workspace.css') }}?v=mobile-projects3">
         <link rel="stylesheet" href="{{ asset('css/project-pulse.css') }}?v=assistant-icon">
         <script src="{{ asset('js/project-pulse.js') }}?v=manual-pulse" defer></script>
     @endif
@@ -44,7 +44,7 @@
     @stack('styles')
     <link rel="stylesheet" href="{{ asset('css/theme.css') }}?v=client-directory5">
     <script src="{{ asset('js/local-time.js') }}?v=account-timezone" defer></script>
-    <script src="{{ asset('js/interface.js') }}?v=job-count" defer></script>
+    <script src="{{ asset('js/interface.js') }}?v=drawer4" defer></script>
     <script src="{{ asset('js/return-position.js') }}" defer></script>
     <script src="{{ asset('js/money-inputs.js') }}" defer></script>
     @auth
@@ -59,6 +59,8 @@
     @if(auth()->user()?->role === 'client' && request()->routeIs('talent.index','talent.show','talent.short','conversations.show'))
         <script defer src="{{ asset('js/talent-draft.js') }}"></script>
     @endif
+    <link rel="stylesheet" href="{{ asset('css/responsive-records.css') }}">
+    <script src="{{ asset('js/responsive-records.js') }}" defer></script>
 </head>
 @php
     $viewer = auth()->user();
@@ -85,7 +87,9 @@
             </main>
         </div>
     </div>
-    @include('marketplace.partials.project-pulse')
+    @unless(request()->routeIs('conversations.show'))
+        @include('marketplace.partials.project-pulse')
+    @endunless
 @else
 <div class="app-shell">
     @include('layouts.partials.landing-navigation')
@@ -128,12 +132,15 @@
     <div class="terms-dialog-body">@include('marketplace.partials.terms-content')</div>
 </dialog>
 @if(!in_array($viewer?->role, ['admin','support'], true))
-    <aside hidden class="consent-panel" id="analytics-consent" aria-label="Analytics preferences">
-        <p>Allow usage analytics?</p>
-        <button type="button" class="btn btn-primary" data-choice="yes">Allow</button>
-        <button type="button" class="btn btn-outline-primary" data-choice="no">Decline</button>
+    <aside hidden class="consent-panel" id="analytics-consent" aria-labelledby="cookie-heading">
+        <strong id="cookie-heading">Cookie preferences</strong>
+        <p>Essential cookies keep you signed in and protect forms. They’re always on. May we also measure visits and interactions to improve RAMZA?</p>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-primary" data-choice="no">Essential only</button>
+            <button type="button" class="btn btn-primary" data-choice="yes">Allow analytics</button>
+        </div>
     </aside>
-    <script src="{{ asset('js/analytics.js') }}?v=work-opens" defer data-endpoint="{{ route('analytics.store') }}"></script>
+    <script src="{{ asset('js/analytics.js') }}?v=cookies2" defer data-endpoint="{{ route('analytics.store') }}"></script>
 @endif
 </body>
 </html>

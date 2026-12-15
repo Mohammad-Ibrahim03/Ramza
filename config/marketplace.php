@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'clamscan' => env('RAMZA_CLAMSCAN'),
     'pdftotext' => env('SANAA_PDFTOTEXT_PATH'),
     'pdf_python' => env('SANAA_PDF_PYTHON_PATH'),
     'tesseract' => env('SANAA_TESSERACT_PATH'),

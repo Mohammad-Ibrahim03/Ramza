@@ -30,7 +30,7 @@ class CvLabTest extends TestCase
             }
             $this->get(route('cv-lab.index'))->assertRedirect(route('subscriptions.index'));
             foreach (['read','download','adopt'] as $action) {
-                $this->postJson(route('cv-lab.'.$action,$action==='download'?['docx']:[]))->assertForbidden();
+                $this->postJson(route('cv-lab.'.$action,$action==='download'?['docx']:[]))->assertNotFound();
             }
         }
     }
@@ -39,9 +39,9 @@ class CvLabTest extends TestCase
     {
         foreach (['admin', 'client', 'support'] as $role) {
             $this->actingAs(User::factory()->create(compact('role')));
-            $this->get(route('cv-lab.index'))->assertForbidden();
+            $this->get(route('cv-lab.index'))->assertNotFound();
             foreach (['read', 'adopt', 'download'] as $action) {
-                $this->postJson(route('cv-lab.'.$action, $action === 'download' ? ['pdf'] : []))->assertForbidden();
+                $this->postJson(route('cv-lab.'.$action, $action === 'download' ? ['pdf'] : []))->assertNotFound();
             }
         }
     }
@@ -65,7 +65,7 @@ class CvLabTest extends TestCase
     {
         $url = route('account.profile-link');
         $client = User::factory()->create();
-        $this->actingAs($client)->patch($url,['profile_slug'=>'example'])->assertForbidden();
+        $this->actingAs($client)->patch($url,['profile_slug'=>'example'])->assertNotFound();
         foreach (['one','two'] as $name) {
             $users[$name] = User::factory()->freelancer()->create(['full_name'=>'Test Link '.$name]);
             FreelancerProfile::create(['user_id'=>$users[$name]->id,'kind'=>'graduate']);

@@ -16,9 +16,9 @@ class AdminMarketplaceApiTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
         $client = User::factory()->create();
-        $this->getJson('/api/admin/dashboard')->assertUnauthorized();
+        $this->getJson('/api/admin/dashboard')->assertNotFound();
         $this->withToken($client->createToken('client', ['ramza:read'])->plainTextToken)
-            ->getJson('/api/admin/dashboard')->assertForbidden();
+            ->getJson('/api/admin/dashboard')->assertNotFound();
         app('auth')->forgetGuards();
         $this->withToken($admin->createToken('admin', ['ramza:admin'])->plainTextToken);
         $payload = ['full_name' => 'Assessment Client', 'email' => 'assessment-client@example.test',

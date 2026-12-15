@@ -22,13 +22,16 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prepend(App\Http\Middleware\LimitRequestSize::class);
         $middleware->prepend(App\Http\Middleware\SecurityResponseHeaders::class);
         $middleware->append(Illuminate\Routing\Middleware\ThrottleRequests::using('site-ip'));
+        $middleware->api(append: [App\Http\Middleware\GuardUploads::class]);
         $middleware->web(append: [Illuminate\Routing\Middleware\ThrottleRequests::using('member-traffic'), App\Http\Middleware\StaffPages::class, App\Http\Middleware\ConfirmFormDraft::class]);
+        $middleware->web(append: [App\Http\Middleware\GuardUploads::class]);
         $middleware->prependToPriorityList(
             Illuminate\Routing\Middleware\SubstituteBindings::class,
             App\Http\Middleware\RoleMiddleware::class,
         );
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        $exceptions->dontFlash(['signup_otp']);
         $exceptions->shouldRenderJsonWhen(
             fn (Illuminate\Http\Request $request, Throwable $error) => $request->is('api/*') || $request->expectsJson()
         );
@@ -39,4 +42,5 @@ return Application::configure(basePath: dirname(__DIR__))
                 ? response()->json(['message' => $message], 503)
                 : redirect()->back()->withErrors(['checkout' => $message]);
         });
+        $exceptions->render(new App\Http\PublicErrorResponse);
     })->create();

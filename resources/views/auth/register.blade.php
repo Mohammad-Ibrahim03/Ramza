@@ -25,6 +25,7 @@
             <input type="hidden" name="account_type" value="{{ $accountType }}">
             <label>Full name<input class="form-control" name="name" maxlength="255" value="{{ old('name') }}" required autocomplete="name"></label>
             <label>Email address<input class="form-control" type="email" name="email" maxlength="255" value="{{ old('email') }}" required autocomplete="email"></label>
+            @include('auth.signup-code')
             <label>Password<input class="form-control" type="password" name="password" minlength="8" required autocomplete="new-password"></label>
             <label>Confirm password<input class="form-control" type="password" name="password_confirmation" minlength="8" required autocomplete="new-password"></label>
             <label>Country code<input class="form-control" name="country" value="{{ old('country') }}" placeholder="US" pattern="[A-Za-z]{2}" maxlength="2" required autocomplete="country"></label>

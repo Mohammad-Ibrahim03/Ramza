@@ -1,6 +1,9 @@
 <footer class="site-footer">
     <div class="container sanaa-footer">
         <div class="footer-brand-block">
+            @if(!in_array(auth()->user()?->role, ['admin','support'], true))
+                <button type="button" class="btn btn-link p-0 order-last" aria-controls="analytics-consent" data-cookie-settings>Cookie preferences</button>
+            @endif
             <a href="{{ route('landing') }}" class="brand" aria-label="RAMZA home">@include('layouts.partials.brand-logo')</a>
             <p>Find and work with independent creatives from Jordan.</p>
         </div>

@@ -14,7 +14,17 @@ class RequestProtectionTest extends TestCase
         $this->get('/about')->assertOk()
             ->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
+            ->assertHeader('Content-Security-Policy', "base-uri 'self'; object-src 'none'; frame-ancestors 'self'")
             ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    }
+
+    public function test_guest_auth_pages_disallow_storage_and_referrer_sharing(): void
+    {
+        foreach (['/login', '/admin/login', '/support/login', '/register', '/password/reset'] as $url) {
+            $this->get($url)->assertOk()
+                ->assertHeader('Cache-Control', 'no-store, private')
+                ->assertHeader('Referrer-Policy', 'no-referrer');
+        }
     }
 
     public function test_ip_limit_rejects_requests_and_sets_retry_after(): void

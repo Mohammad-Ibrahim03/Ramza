@@ -8,5 +8,4 @@
     @else
         Wait a moment and try again.
     @endif
-    If you were sending a form, keep that tab open until you can retry.
 @endsection

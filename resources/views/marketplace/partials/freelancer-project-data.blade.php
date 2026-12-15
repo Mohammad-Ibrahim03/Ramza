@@ -1,4 +1,4 @@
-<p class="text-muted">{{ $counts->sum() }} projects across your workspace.</p>
+<p class="text-muted">{{ $counts->sum() }} {{ Str::plural('project', $counts->sum()) }} across your workspace.</p>
 @include('marketplace.partials.freelancer-page-stats')
 <section class="panel section" data-record-layout="freelancer-projects">
     <div class="section-head">

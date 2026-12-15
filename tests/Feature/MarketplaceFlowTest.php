@@ -52,7 +52,7 @@ class MarketplaceFlowTest extends TestCase
         $owner=$this->user('mohammed');
         $item=\App\Models\PortfolioItem::factory()->create(['freelancer_id'=>$owner->id,'is_public'=>false]);
         $url=route('blocks.store',$item);
-        $this->actingAs($this->user('lina'))->post($url)->assertForbidden();
+        $this->actingAs($this->user('lina'))->post($url)->assertNotFound();
         $this->actingAs($owner)->get($url)->assertOk()->assertSee('Add a section');
         $this->post($url,['type'=>'palette','content'=>'not a colour'])->assertSessionHasErrors('content');
         $this->post($url,['type'=>'model','file'=>UploadedFile::fake()->createWithContent('model.glb','bad')])->assertSessionHasErrors('file');
@@ -112,7 +112,7 @@ class MarketplaceFlowTest extends TestCase
         $this->post(route('login'), ['email' => 'martin@sanaa.test', 'password' => 'SanaaDemo2026!'])->assertRedirect($origin);
         $this->post(route('logout'))->assertRedirect('/');
         $this->get(route('register'), ['Referer' => $origin])->assertOk()->assertSee($origin);
-        $this->post(route('register'), ['name' => 'Workspace Client', 'email' => 'origin-client@example.org', 'country' => 'CA',
+        $this->post(route('register'), ['signup_otp' => $this->signupCode('origin-client@example.org'), 'name' => 'Workspace Client', 'email' => 'origin-client@example.org', 'country' => 'CA',
             'password' => 'A-strong-password', 'password_confirmation' => 'A-strong-password'])->assertRedirect($origin);
     }
 
@@ -122,7 +122,7 @@ class MarketplaceFlowTest extends TestCase
         $fragment = ['X-Ramza-Workspace' => 'fragment'];
         $this->actingAs($this->user('martin'))->get(route('home'), $navigation)->assertOk()->assertSee('data-workspace-loading', false);
         $this->get(route('home'), $fragment)->assertOk()->assertHeader('X-Ramza-Workspace', 'fragment')->assertSee('Total projects');
-        $this->get(route('admin.index'), $fragment)->assertForbidden();
+        $this->get(route('admin.index'), $fragment)->assertNotFound();
         $this->actingAs($this->user('admin'))->get(route('admin.index'), $navigation)->assertOk()->assertSee('data-workspace-loading', false);
         $this->get(route('admin.index'), $fragment)->assertOk()->assertHeader('X-Ramza-Workspace', 'fragment')->assertSee('Operational metrics');
     }
@@ -133,9 +133,9 @@ class MarketplaceFlowTest extends TestCase
         $this->get(route('register'))->assertOk();
         $this->post(route('login'), ['email' => 'martin@sanaa.test', 'password' => 'SanaaDemo2026!'])->assertRedirect(route('home'));
         $this->get(route('home'))->assertOk();
-        $this->get(route('admin.index'))->assertForbidden()->assertSee('Access restricted');
+        $this->get(route('admin.index'))->assertNotFound()->assertSee('Page not found');
         $this->post(route('logout'))->assertRedirect('/');
-        $this->post(route('register'), ['name' => 'New Client', 'email' => 'new-client@example.org', 'country' => 'CA',
+        $this->post(route('register'), ['signup_otp' => $this->signupCode('new-client@example.org'), 'name' => 'New Client', 'email' => 'new-client@example.org', 'country' => 'CA',
             'password' => 'A-strong-password', 'password_confirmation' => 'A-strong-password', 'role' => 'admin'])->assertRedirect(route('home'));
         $this->assertDatabaseHas('users', ['email' => 'new-client@example.org', 'role' => 'client']);
     }
@@ -145,13 +145,14 @@ class MarketplaceFlowTest extends TestCase
         $email = 'student@example.org';
         $form = ['applicant_email' => $email, 'applicant_name' => 'Jordan Student', 'kind' => 'student',
             'portfolio_url' => 'https://example.org/portfolio', 'cv' => UploadedFile::fake()->create('cv.pdf', 50, 'application/pdf')];
+        $form['signup_otp'] = $this->signupCode($email);
         $response = $this->post(route('applications.store'), $form)->assertRedirect();
         $statusUrl = $response->headers->get('Location');
         $application = Application::where('applicant_email', $email)->firstOrFail();
         $this->assertSame('pending', $application->status);
         $this->assertDatabaseMissing('users', ['email' => $email]);
         $this->assertSame(172800.0, $application->submitted_at->diffInSeconds($application->due_at));
-        $this->get(route('applications.show', $application))->assertForbidden();
+        $this->get(route('applications.show', $application))->assertNotFound();
         $this->actingAs($this->user('support'))->post(route('admin.applications.decide', $application), [
             'decision' => 'rejected', 'reason' => 'Portfolio requires more original work.',
         ])->assertRedirect();
@@ -159,10 +160,13 @@ class MarketplaceFlowTest extends TestCase
         $this->assertSame('rejected', $application->status);
         $this->assertDatabaseMissing('users', ['email' => $email]);
         $this->get($statusUrl)->assertOk()->assertSee($application->barred_until->toIso8601String());
+        $this->travel(65)->seconds();
+        $form['signup_otp'] = $this->signupCode($email);
         $this->post(route('applications.store'), $form)->assertSessionHasErrors('applicant_email');
         $this->travel(61)->days();
         // Set the expired fixture against the database clock as well.
         $application->update(['barred_until' => now()->subDays(62)]);
+        $form['signup_otp'] = $this->signupCode($email);
         $this->post(route('applications.store'), $form)->assertSessionDoesntHaveErrors()->assertRedirect();
     }
 
@@ -207,8 +211,8 @@ class MarketplaceFlowTest extends TestCase
         ])->assertRedirect();
         $file = Deliverable::where('project_id', $project->id)->firstOrFail();
         $download = URL::temporarySignedRoute('projects.download', now()->addMinutes(10), [$project, $file]);
-        $this->actingAs($client)->get($download)->assertForbidden();
-        $this->get(route('projects.download', [$project, $file]))->assertForbidden();
+        $this->actingAs($client)->get($download)->assertNotFound();
+        $this->get(route('projects.download', [$project, $file]))->assertNotFound();
         $this->get(route('projects.delivery-review', $project))->assertOk();
         $this->post(route('projects.pay', $project), ['kind' => 'final'])->assertRedirect();
         $archive = $this->get($download)->assertDownload('RAMZA-delivery-v'.$file->version.'.zip');
@@ -234,7 +238,7 @@ class MarketplaceFlowTest extends TestCase
         $this->assertDatabaseHas('reviews', ['project_id' => $project->id, 'rating' => 4, ...$scores]);
         $this->get(route('talent.show', $freelancer->id))->assertOk()
             ->assertSee('Average by criterion')->assertSee('Not enough data');
-        $this->actingAs($this->user('lina'))->get($download)->assertForbidden();
+        $this->actingAs($this->user('lina'))->get($download)->assertNotFound();
         $this->artisan('marketplace:maintain')->assertSuccessful();
         $this->assertDatabaseMissing('payments', ['project_id' => $project->id, 'kind' => 'payout']);
         $this->travel(25)->hours();
@@ -248,7 +252,7 @@ class MarketplaceFlowTest extends TestCase
         $this->get(route('home', ['range' => 30]))->assertOk()->assertViewHas('days', 30);
         $this->get(route('workspace.projects', ['status' => 'completed']))->assertOk()->assertSee('Your projects')
             ->assertSee(route('projects.show', $project));
-        $this->actingAs($client)->get(route('workspace.projects'))->assertForbidden();
+        $this->actingAs($client)->get(route('workspace.projects'))->assertNotFound();
         $this->actingAs($client)->get(route('projects.show', $project))->assertOk()->assertSee('Project agreement')
             ->assertSee($freelancer->full_name)->assertSee('Payment activity');
         $this->get(route('support.index', ['project' => $project->id]))->assertOk()->assertSee('My project support');
@@ -268,10 +272,10 @@ class MarketplaceFlowTest extends TestCase
         $this->assertNotNull($review->fresh()->comment_hidden_at);
         $this->getJson(route('talent.reviews', $freelancer->id))->assertDontSee('Updated review');
         $decision = route('admin.moderation.decide', $report);
-        $this->post($decision, ['decision' => 'hide_comment'])->assertForbidden();
+        $this->post($decision, ['decision' => 'hide_comment'])->assertNotFound();
         $this->actingAs($this->user('admin'))->get(route('admin.index'))->assertOk()->assertSee('Reported reviews')->assertViewHas('metrics',
             fn ($metrics) => $metrics['Commission (USD)'] === 60);
-        $this->post($decision, ['decision'=>'dismissed'])->assertForbidden();
+        $this->post($decision, ['decision'=>'dismissed'])->assertNotFound();
         $this->actingAs($this->user('support'));
         $this->post($decision, ['decision' => 'dismissed'])->assertSessionHas('status');
         $this->assertNull($review->fresh()->comment_hidden_at);
@@ -284,7 +288,7 @@ class MarketplaceFlowTest extends TestCase
         $this->get(route('admin.section', ['section' => 'projects', 'project_search' => $client->full_name]))
             ->assertOk()->assertSee(route('admin.projects.show', $project));
         $this->get(route('admin.projects.show', $project))->assertOk()->assertSee('Scope and agreement')->assertSee('Payment history');
-        $this->actingAs($client)->get(route('admin.projects.show', $project))->assertForbidden();
+        $this->actingAs($client)->get(route('admin.projects.show', $project))->assertNotFound();
     }
 
     public function test_release_dispute_pauses_review_and_only_support_sees_reported_comments(): void
@@ -311,10 +315,12 @@ class MarketplaceFlowTest extends TestCase
             ->assertSee('Test moderation snapshot')->assertSee('Incorrect attribution')->assertSee('View reports');
         $this->assertGreaterThanOrEqual(1, $page->viewData('history')['Client']->flagged);
         $this->assertGreaterThanOrEqual(1, $page->viewData('history')['Freelancer']->reported);
+        $this->get(route('admin.operations', 'disputes'))->assertOk();
         $resolve = route('admin.tickets.resolve', $ticket);
-        $this->post($resolve, [])->assertForbidden();
+        $this->post($resolve, [])->assertNotFound();
         $support = $this->user('support');
         $this->actingAs($support);
+        $this->get(route('support.desk.admin.projects.show', $project))->assertOk();
         $this->post($resolve, ['decision' => 'resume', 'revision' => $ticket->latestOpening()->id])->assertSessionHasNoErrors();
         $this->assertEqualsWithDelta(18 * 3600, now()->diffInSeconds($project->fresh()->objection_ends_at), 3);
         $this->actingAs($project->client)->get(route('projects.show', $project))->assertOk()
@@ -359,7 +365,7 @@ class MarketplaceFlowTest extends TestCase
         $reason = ['reason' => 'Scope changed'];
         $this->postJson($url, $reason)->assertUnprocessable();
         $flow->pay($project->id, $project->client_id, 'deposit');
-        $this->actingAs($this->user('lina'))->postJson($url, $reason)->assertForbidden();
+        $this->actingAs($this->user('lina'))->postJson($url, $reason)->assertNotFound();
         $this->actingAs($project->freelancer)->post($url, $reason)->assertSessionHasNoErrors();
         $ticket = Ticket::where('project_id', $project->id)->firstOrFail();
         $this->assertSame($project->freelancer_id, $ticket->opened_by);
@@ -420,15 +426,15 @@ class MarketplaceFlowTest extends TestCase
             ->assertSee(route('proposals.show', $project->proposal_id));
         $this->post(route('tickets.message', $ticket), ['body' => 'The original file is missing.'])
             ->assertRedirect($thread.'#support-conversation');
-        $this->get(route('admin.support.index'))->assertForbidden();
-        $this->get(route('admin.support.show', $ticket))->assertForbidden();
-        $this->get(route('admin.support.show', \Illuminate\Support\Str::uuid()->toString()))->assertForbidden();
-        $this->post(route('admin.support.message', $ticket), ['body' => 'Unauthorized reply'])->assertForbidden();
+        $this->get(route('admin.support.index'))->assertNotFound();
+        $this->get(route('admin.support.show', $ticket))->assertNotFound();
+        $this->get(route('admin.support.show', \Illuminate\Support\Str::uuid()->toString()))->assertNotFound();
+        $this->post(route('admin.support.message', $ticket), ['body' => 'Unauthorized reply'])->assertNotFound();
         $client = $this->user('martin');
-        $this->actingAs($this->user('lina'))->get(route('tickets.show', $ticket))->assertForbidden();
+        $this->actingAs($this->user('lina'))->get(route('tickets.show', $ticket))->assertNotFound();
         $this->get(route('support.index'))->assertOk()->assertDontSee($thread);
         $this->get(route('support.index', ['project' => $project->id]))->assertNotFound();
-        $this->post(route('tickets.message', $ticket), ['body' => 'Unauthorized reply'])->assertForbidden();
+        $this->post(route('tickets.message', $ticket), ['body' => 'Unauthorized reply'])->assertNotFound();
         $this->actingAs($this->user('admin'))->get(route('admin.support.show', $ticket))->assertOk()
             ->assertSee('Admin sections')->assertSee('Frozen invoice')->assertSee('The original file is missing.')->assertSee('Support brief')->assertSee('Lifetime dispute history');
         $this->get(route('admin.support.index'))->assertOk()->assertDontSee('Lifetime dispute history');
@@ -444,7 +450,7 @@ class MarketplaceFlowTest extends TestCase
         $this->travel(25)->hours();
         $this->artisan('marketplace:maintain')->assertSuccessful();
         $this->assertDatabaseMissing('payments', ['project_id' => $project->id, 'kind' => 'payout']);
-        $this->post(route('admin.tickets.resolve', $ticket), ['payout' => 1, 'refund' => 1, 'commission' => 1])->assertForbidden();
+        $this->post(route('admin.tickets.resolve', $ticket), ['payout' => 1, 'refund' => 1, 'commission' => 1])->assertNotFound();
         $this->actingAs($this->user('support'))->post(route('admin.tickets.resolve', $ticket), [
             'decision' => 'close', 'responsibility' => 'client', 'revision' => $ticket->latestOpening()->id,
             'payout_usd' => '240.00', 'refund_usd' => '140.00', 'commission_usd' => '50.00',
@@ -467,7 +473,7 @@ class MarketplaceFlowTest extends TestCase
         $this->assertEquals($history['Client']->filed - 1, $reversed['Client']->filed);
         $this->assertEquals($history['Freelancer']->received - 1, $reversed['Freelancer']->received);
         $ticket->update(['opened_by' => $project->client_id]);
-        $this->actingAs($client)->post(route('tickets.message', $ticket), ['body' => 'Reply after resolution'])->assertForbidden();
+        $this->actingAs($client)->post(route('tickets.message', $ticket), ['body' => 'Reply after resolution'])->assertNotFound();
         $this->assertSame(0, app(\App\Services\PaymentLedger::class)->held($project));
         $this->assertSame(44000, Invoice::where('proposal_id', $project->proposal_id)->value('client_total_cents'));
     }
@@ -476,7 +482,7 @@ class MarketplaceFlowTest extends TestCase
     {
         $project = $this->approve();
         $this->post(route('logout'))->assertRedirect();
-        $this->get('/api/projects')->assertUnauthorized()->assertJsonStructure(['message']);
+        $this->get('/api/projects')->assertNotFound()->assertJsonStructure(['message']);
 
         $client = $this->user('martin');
         $token = $this->postJson('/api/tokens', [
@@ -491,7 +497,7 @@ class MarketplaceFlowTest extends TestCase
         $this->getJson('/api/projects?page=1001')->assertUnprocessable();
         $this->deleteJson('/api/tokens/current')->assertNoContent();
         auth()->forgetGuards();
-        $this->getJson('/api/me')->assertUnauthorized();
+        $this->getJson('/api/me')->assertNotFound();
 
         $other = $this->user('lina')->createToken('Other client', ['ramza:read'], now()->addDay());
         auth()->forgetGuards();
@@ -560,7 +566,7 @@ class MarketplaceFlowTest extends TestCase
         $conversation = route('conversations.show', $project->proposal->conversation_id);
         $this->post($tip, ['tip_amount' => '12.34'])->assertSessionHasErrors('checkout');
         $this->get($conversation)->assertOk()->assertDontSee('Send or view a tip');
-        $this->actingAs($this->user('mohammed'))->post($tip, ['tip_amount' => '12.34'])->assertForbidden();
+        $this->actingAs($this->user('mohammed'))->post($tip, ['tip_amount' => '12.34'])->assertNotFound();
         $this->actingAs($this->user('martin'))->from(route('projects.show', $project))
             ->post(route('projects.complete', $project))->assertSessionHas('offer_project_tip', $project->id);
         $this->get(route('projects.show', $project))->assertOk()->assertSee('data-auto-dialog', false);
@@ -681,8 +687,8 @@ class MarketplaceFlowTest extends TestCase
         $invoice = Invoice::where('proposal_id', $proposal->id)->firstOrFail();
         $this->assertSame($client->full_name, $invoice->terms_snapshot['parties']['client']);
         $this->get(route('invoices.pdf', $proposal))->assertDownload('RAMZA-'.\Illuminate\Support\Str::slug($invoice->number).'.pdf');
-        $this->actingAs($this->user('lina'))->get(route('invoices.pdf', $proposal))->assertForbidden();
-        $this->get(route('proposals.pdf', $proposal))->assertForbidden();
+        $this->actingAs($this->user('lina'))->get(route('invoices.pdf', $proposal))->assertNotFound();
+        $this->get(route('proposals.pdf', $proposal))->assertNotFound();
     }
 
     public function test_freelancer_workspace_pages_show_contextual_statistics(): void
@@ -712,7 +718,7 @@ class MarketplaceFlowTest extends TestCase
         $calendar = route('calendar.index', ['month' => $month, 'day' => $project->deadline_at->toDateString(), 'project' => $project->id]);
         $toggle = route('calendar.checklist', [$project, 1]);
         $this->get(route('home'))->assertOk()->assertDontSee('data-sidebar-shell="freelancer"', false);
-        $this->get($calendar)->assertForbidden();
+        $this->get($calendar)->assertNotFound();
         $this->actingAs(User::factory()->freelancer()->create())->get($calendar)->assertNotFound();
         $this->patch($toggle, ['completed' => '1'])->assertNotFound();
 
@@ -770,11 +776,11 @@ class MarketplaceFlowTest extends TestCase
         $brief = route('conversations.brief', $thread);
         $this->actingAs($this->user('martin'));
         $reset = route('conversations.start-request', $thread);
-        $this->postJson($reset)->assertForbidden();
+        $this->postJson($reset)->assertNotFound();
         $this->postJson($send, ['body'=>'Design a violet logo'])->assertCreated();
         $this->actingAs($this->user('mohammed'));
         $this->postJson($reset)->assertUnprocessable();
-        $this->getJson($brief)->assertForbidden();
+        $this->getJson($brief)->assertNotFound();
         $this->getJson($brief.'?scope='.$first->id)->assertUnprocessable();
         $extra = ['scope'=>$first->id,'service_id'=>$first->service_id,'title'=>'Extra design',
             'requirements'=>'Design a violet logo','price_cents'=>999999,'deadline_at'=>now()->addDays(7)->format('Y-m-d\TH:i')];
@@ -786,7 +792,7 @@ class MarketplaceFlowTest extends TestCase
             ->assertSessionHas('confirmed_draft',$extra['_draft_id']);
         $this->assertDatabaseHas('proposals',['parent_proposal_id'=>$first->id,'status'=>'sent']);
         $this->postJson(route('proposals.store',$thread),$extra)->assertUnprocessable();
-        $this->getJson($brief)->assertForbidden();
+        $this->getJson($brief)->assertNotFound();
         $start = $this->actingAs($this->user('martin'))->postJson($send, ['body'=>'Create a silver poster'])->assertCreated()->json('id');
         \App\Models\Message::whereKey($start)->update(['brief_scope'=>null]);
         $this->postJson($send, ['body'=>'Design a violet logo'])->assertCreated();
@@ -812,7 +818,7 @@ class MarketplaceFlowTest extends TestCase
         $b->forceFill(['status'=>'completed'])->save();
         $this->postJson($reset)->assertUnprocessable();
         $a->forceFill(['status'=>'completed'])->save();
-        $this->getJson($brief)->assertForbidden();
+        $this->getJson($brief)->assertNotFound();
         $this->actingAs($this->user('martin'))->postJson($send, ['body'=>'Old orange video'])->assertCreated();
         $id = $this->postJson($send, ['body'=>'Design a green logo'])->assertCreated()->json('id');
         $this->get(route('conversations.show', $thread))->assertDontSee('Start project from here')
@@ -847,7 +853,7 @@ class MarketplaceFlowTest extends TestCase
             $this->assertGuest();
             $this->post("/$role/login", $data)->assertRedirect();
             $this->assertAuthenticatedAs($user);
-            $this->get("/$other/site/about")->assertForbidden();
+            $this->get("/$other/site/about")->assertNotFound();
             $this->get('/about')->assertRedirect("/$role/site/about");
             $this->get("/$role/site/about")->assertOk()->assertSee("/$role/site/talent");
             $this->get("/$role/site")->assertOk();
@@ -862,8 +868,8 @@ class MarketplaceFlowTest extends TestCase
         $this->assertGuest();
         $this->post('/login', $data)->assertRedirect();
         $this->assertAuthenticatedAs($client);
-        $this->get('/admin/site')->assertForbidden();
-        $this->get('/support/site')->assertForbidden();
+        $this->get('/admin/site')->assertNotFound();
+        $this->get('/support/site')->assertNotFound();
     }
 
     private function proposal(): Proposal

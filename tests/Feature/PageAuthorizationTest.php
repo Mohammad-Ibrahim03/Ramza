@@ -14,6 +14,53 @@ class PageAuthorizationTest extends TestCase
 {
     use DatabaseTransactions;
 
+    public function test_signup_requires_control_of_email_before_checking_account_details(): void
+    {
+        $member = User::factory()->create(['role' => 'client']);
+        $new = 'new-signup@example.org';
+        $code = $this->signupCode($new);
+        $first = $this->post('/register', ['email' => $member->email, 'signup_otp' => $code],
+            ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('signup_otp');
+        $this->travel(11)->minutes();
+        $expired = $this->post('/register', ['email' => $new, 'signup_otp' => $code],
+            ['Accept' => 'application/json'])->assertUnprocessable();
+        $this->assertSame($first->json(), $expired->json());
+    }
+
+    public function test_hidden_and_missing_pages_have_one_public_response(): void
+    {
+        Route::middleware('web')->get('/test-denied', fn () => abort(403, 'private detail'));
+        Route::middleware('web')->post('/test-other-method', fn () => response()->noContent());
+        foreach ([false, true] as $json) {
+            $get = fn ($url) => $json ? $this->getJson($url) : $this->get($url);
+            $missing = $get('/test-missing-page')->assertNotFound();
+            foreach (['/test-denied', '/admin', '/conversations', '/test-other-method'] as $url) {
+                $hidden = $get($url)->assertNotFound()->assertHeaderMissing('Location')
+                    ->assertHeaderMissing('Allow')->assertHeaderMissing('Set-Cookie')
+                    ->assertHeaderMissing('X-RateLimit-Remaining');
+                $this->assertSame($missing->getContent(), $hidden->getContent());
+            }
+        }
+    }
+
+    public function test_recovery_does_not_disclose_membership(): void
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+        $member = User::factory()->create(['role' => 'client']);
+        $first = $this->postJson('/password/email', ['email' => $member->email])->assertOk();
+        $second = $this->postJson('/password/email', ['email' => 'absent@example.invalid'])->assertOk();
+        $this->assertSame($first->json(), $second->json());
+        \Illuminate\Support\Facades\Notification::assertSentTo($member, \Illuminate\Auth\Notifications\ResetPassword::class);
+    }
+
+    public function test_unexpected_error_keeps_diagnostics_out_of_html_and_json(): void
+    {
+        config(['app.debug' => true]);
+        Route::get('/test-error-page', fn () => throw new \RuntimeException('private diagnostic'));
+        $this->get('/test-error-page')->assertStatus(500)->assertSee('Something went wrong')->assertDontSee('private diagnostic');
+        $this->getJson('/test-error-page')->assertStatus(500)->assertExactJson(['message' => 'Something went wrong']);
+    }
+
     public function test_staff_routes_enforce_the_assigned_role(): void
     {
         $adminRoutes = collect(Route::getRoutes()->getRoutes())
@@ -41,7 +88,7 @@ class PageAuthorizationTest extends TestCase
             $this->get('/support/desk/operations/'.$queue)->assertOk()->assertDontSee('Landing ads');
         }
         foreach (['/admin','/admin/users','/admin/manage/billing','/admin/ads'] as $restricted) {
-            $this->get($restricted)->assertForbidden();
+            $this->get($restricted)->assertNotFound();
         }
         auth()->logout();
         $pages = ['/admin', '/admin/support', '/admin/ads', '/admin/projects/missing',
@@ -51,7 +98,7 @@ class PageAuthorizationTest extends TestCase
         }
 
         foreach ($pages as $page) {
-            $this->get($page)->assertRedirect(route('admin.login'));
+            $this->get($page)->assertNotFound();
         }
 
         $unauthorized = [
@@ -62,7 +109,7 @@ class PageAuthorizationTest extends TestCase
         foreach ($unauthorized as $user) {
             $this->actingAs($user);
             foreach ($pages as $page) {
-                $this->get($page)->assertForbidden();
+                $this->get($page)->assertNotFound();
             }
         }
 
@@ -79,18 +126,18 @@ class PageAuthorizationTest extends TestCase
             '/members/missing', '/projects/missing', '/proposals/missing', '/tickets/missing'];
 
         foreach ($privatePages as $page) {
-            $this->get($page)->assertRedirect(route('login'));
+            $this->get($page)->assertNotFound();
         }
 
-        $this->actingAs(User::factory()->create())->get('/my-work')->assertForbidden();
-        $this->get('/my-work/add')->assertForbidden();
-        $this->actingAs(User::factory()->freelancer()->create())->post('/jobs')->assertForbidden();
-        $this->actingAs(User::factory()->admin()->create())->get('/support')->assertForbidden();
-        $this->get('/conversations')->assertForbidden();
+        $this->actingAs(User::factory()->create())->get('/my-work')->assertNotFound();
+        $this->get('/my-work/add')->assertNotFound();
+        $this->actingAs(User::factory()->freelancer()->create())->post('/jobs')->assertNotFound();
+        $this->actingAs(User::factory()->admin()->create())->get('/support')->assertNotFound();
+        $this->get('/conversations')->assertNotFound();
 
         $this->actingAs(User::factory()->create(['is_active' => false]));
         foreach ($privatePages as $page) {
-            $this->get($page)->assertForbidden();
+            $this->get($page)->assertNotFound();
         }
     }
 

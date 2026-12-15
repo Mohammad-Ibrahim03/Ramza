@@ -26,8 +26,8 @@ class AdminJobsTest extends TestCase
         $this->get($list.'&visibility=removed')->assertSee('data-result-count="1"',false);
         $this->get(route('admin.jobs.show',$job))->assertOk()->assertSee('Removed');
         foreach ([$talent,$employer,User::factory()->create(['role'=>'support'])] as $viewer) {
-            $this->actingAs($viewer)->get($list)->assertForbidden();
-            $this->get(route('admin.jobs.show',$job))->assertForbidden();
+            $this->actingAs($viewer)->get($list)->assertNotFound();
+            $this->get(route('admin.jobs.show',$job))->assertNotFound();
         }
     }
 }

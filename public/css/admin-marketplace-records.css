@@ -1,4 +1,7 @@
-.marketplace-records-page { display: grid; gap: 1rem; }
+.marketplace-records-page { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; }
+.marketplace-records-page > *, .marketplace-records-counts > * { min-width: 0; overflow-wrap: anywhere; }
+.marketplace-records-page .section-head { flex-wrap: wrap; gap: .75rem; }
+.marketplace-records-page .admin-surface { padding: clamp(.8rem, 2vw, 1.25rem); }
 .marketplace-records-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: .8rem; }
 .marketplace-records-count { background: radial-gradient(ellipse at top right, #b084ce26, transparent 70%), #24192e; }
 .marketplace-records-page h2 { margin: 0 0 .45rem; font-size: 1.05rem; }
