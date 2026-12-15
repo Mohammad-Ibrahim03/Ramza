@@ -43,12 +43,17 @@
                     <strong>&#9776; {{ ucfirst($block->type) }}</strong>
                     <button type="button" class="btn btn-outline-primary" data-shift="-1" aria-label="Move up">&uarr;</button>
                     <button type="button" class="btn btn-outline-primary" data-shift="1" aria-label="Move down">&darr;</button>
-                    <button class="btn btn-outline-danger" name="remove" value="{{ $block->id }}">Delete</button>
+                    <button class="btn btn-outline-danger" name="remove" value="{{ $block->id }}">@include('layouts.partials.icon', ['icon'=>'delete']) Delete</button>
                 </div>
                 <label>Caption<input class="form-control" name="caption[{{ $block->id }}]" value="{{ $block->metadata['caption'] ?? '' }}" maxlength="180"></label>
                 @if($block->type==='text')
                     <textarea aria-label="Article" dir="auto" class="form-control" name="body[{{ $block->id }}]" rows="5" maxlength="30000" required>{{ $block->content }}</textarea>
                 @else
+                    @if($block->type === 'palette')
+                        <label>Colours in display order (up to 10 HEX codes, separated by commas)
+                            <input class="form-control" name="palette[{{ $block->id }}]" value="{{ old('palette.'.$block->id, $block->content) }}" pattern="#[a-fA-F0-9]{6}(?:\s*,\s*#[a-fA-F0-9]{6}){0,9}" required>
+                        </label>
+                    @endif
                     @include('marketplace.work.block')
                 @endif
             </section>

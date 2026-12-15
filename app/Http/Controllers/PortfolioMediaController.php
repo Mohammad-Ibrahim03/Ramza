@@ -22,13 +22,33 @@ class PortfolioMediaController extends Controller
     {
         $viewer = $request->user();
         $isOwner = $viewer?->is_active && $viewer->id === $item->freelancer_id;
-        abort_unless($item->isDemoReel() && ($item->is_public || $isOwner) &&
+        abort_unless($item->hasLocalVideo() && ($item->is_public || $isOwner) &&
             User::whereKey($item->freelancer_id)->where('is_active', true)->exists(), 404);
 
+        if ($item->storage_path) {
+            $disk = Storage::disk('local');
+            abort_unless($disk->exists($item->storage_path), 404);
+            return response()->file($disk->path($item->storage_path), [
+                'Content-Type' => $disk->mimeType($item->storage_path),
+                'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',
+            ]);
+        }
         $path = public_path(ltrim($item->media_url, '/'));
         abort_unless(is_file($path), 404);
 
         return response()->file($path, ['Content-Type' => 'video/webm', 'Cache-Control' => 'private, no-store']);
+    }
+
+    public function cover(Request $request, PortfolioItem $item)
+    {
+        $path = $item->getRawOriginal('cover_url');
+        abort_unless(str_starts_with($path ?? '', 'portfolio/blocks/') &&
+            ($item->is_public || $request->user()?->id === $item->freelancer_id) &&
+            User::whereKey($item->freelancer_id)->where('is_active', true)->exists(), 404);
+
+        return Storage::disk('local')->response($path, headers: [
+            'Cache-Control'=>'private, no-store', 'X-Content-Type-Options'=>'nosniff',
+        ]);
     }
 
     public function show(Request $request, PortfolioItem $item)

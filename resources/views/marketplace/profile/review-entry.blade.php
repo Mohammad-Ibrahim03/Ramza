@@ -9,8 +9,10 @@
 @if($review->comment && !$review->comment_hidden_at)<blockquote class="profile-review">{{ $review->comment }}</blockquote>@endif
 @include('layouts.partials.local-time', ['value' => $review->created_at, 'format' => 'date'])
 @if($review->comment && !$review->comment_hidden_at)
-    @include('marketplace.partials.reaction', ['record' => $review, 'icon' => 'thumb', 'action' => route('reviews.helpful', $review)])
-@endif
-@if(auth()->id() === $review->reviewee_id && $review->comment && !$review->comment_hidden_at)
-    @include('marketplace.partials.report-review')
+    <div class="review-actions">
+        @include('marketplace.partials.reaction', ['record' => $review, 'icon' => 'thumb', 'action' => route('reviews.helpful', $review)])
+        @if(auth()->id() === $review->reviewee_id)
+            @include('marketplace.partials.report-review')
+        @endif
+    </div>
 @endif

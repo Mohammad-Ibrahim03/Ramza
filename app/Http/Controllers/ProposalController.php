@@ -8,10 +8,10 @@ use App\Models\Invoice;
 use App\Models\Project;
 use App\Models\Proposal;
 use App\Models\Service;
-use App\Services\Ai\AiProvider;
 use App\Services\AgreementPdf;
 use App\Services\MarketplaceEvents;
 use App\Services\ScopePricing;
+use App\Services\ChatScope;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -20,13 +20,14 @@ use Illuminate\Http\Request;
 
 class ProposalController extends Controller
 {
-    public function store(Request $request, Conversation $conversation, AiProvider $ai, ScopePricing $pricing)
+    public function store(Request $request, Conversation $conversation, ScopePricing $pricing)
     {
         abort_unless($request->user()->id === $conversation->freelancer_id, 403);
         $englishScript = 'not_regex:/[^\p{Latin}\p{Common}\p{Inherited}]/u';
         $data = $request->validate([
             'title' => ['nullable', 'string', 'max:150', $englishScript],
             'requirements' => ['required', 'string', 'max:10000', $englishScript],
+            'scope' => 'nullable|string|max:36',
             'service_id' => 'required|integer|exists:services,id',
             'price_cents' => 'required|integer|min:1|max:100000000',
             'deadline_at' => 'required|date',
@@ -36,13 +37,16 @@ class ProposalController extends Controller
             throw ValidationException::withMessages(['deadline_at' => 'Choose a deadline in the future.']);
         }
         $service = Service::where('is_active', true)->findOrFail($data['service_id']);
-        $minimum = $pricing->minimum($service, $ai->understand($data['requirements']));
+        $minimum = $pricing->minimum($service, ScopePricing::quantities($data['requirements']));
         if ($data['price_cents'] < $minimum) {
             throw ValidationException::withMessages(['price_cents' => 'The scope minimum is $'.number_format($minimum / 100, 2).'.']);
         }
         $requirements = collect(preg_split('/\R/u', $data['requirements']))->map('trim')
             ->filter(fn (string $task) => $task !== '')->values()
             ->map(fn (string $task) => ['task' => $task])->all();
+        if (!$requirements) {
+            throw ValidationException::withMessages(['requirements' => 'Describe at least one deliverable.']);
+        }
         $requirements[0]['title'] = $data['title'] ?? $service->name;
         $proposal = new Proposal([
             'service_id' => $data['service_id'], 'price_cents' => $data['price_cents'], 'deadline_at' => $deadline,
@@ -51,7 +55,28 @@ class ProposalController extends Controller
             'ai_min_price_cents' => $minimum,
         ]);
         $proposal->status = 'sent';
-        $proposal->save();
+        DB::transaction(function () use ($conversation, $proposal, $data) {
+            Conversation::whereKey($conversation->id)->lockForUpdate()->firstOrFail();
+            $parent = ChatScope::parent($conversation, $data['scope'] ?? null);
+            if ($parent) {
+                $tasks = fn ($p) => collect($p->requirements)->pluck('task')
+                    ->map(fn ($task) => Str::lower(rtrim(Str::squish($task), ".!? ")));
+                $extra = $tasks($proposal);
+                $related = Proposal::where('parent_proposal_id', $parent->id);
+                if ($extra->intersect($tasks($parent))->isNotEmpty()
+                    || (clone $related)->where('status', 'sent')->where('deadline_at', '>', now())->exists()
+                    || $related->where('status', 'approved')->get(['requirements'])
+                        ->contains(fn ($previous) => $extra->intersect($tasks($previous))->isNotEmpty())) {
+                    throw ValidationException::withMessages(['scope' => 'Only quote additional work. Check existing tasks and pending proposals first.']);
+                }
+                $proposal->parent_proposal_id = $parent->id;
+            }
+            $proposal->through_message_id = DB::table('messages')->where('conversation_id', $conversation->id)->max('id') ?? 0;
+            if (!$parent) {
+                Conversation::whereKey($conversation->id)->update(['brief_after_id' => null]);
+            }
+            $proposal->save();
+        });
 
         return redirect()->route('proposals.show', $proposal)->with('status', 'Proposal sent.');
     }
@@ -128,8 +153,15 @@ class ProposalController extends Controller
             if ($proposal->status === 'approved') {
                 return Project::where('proposal_id', $proposal->id)->firstOrFail();
             }
+            if ($proposal->parent_proposal_id) {
+                ChatScope::parent($conversation, $proposal->parent_proposal_id);
+            }
             if ($proposal->status !== 'sent' || !$proposal->deadline_at->isFuture()) {
                 throw ValidationException::withMessages(['proposal' => 'This proposal is no longer available.']);
+            }
+            if (!$proposal->parent_proposal_id) {
+                Conversation::whereKey($conversation->id)->where('brief_after_id', '<', $proposal->through_message_id ?? 0)
+                    ->update(['brief_after_id' => null]);
             }
             $proposal->forceFill(['status' => 'approved', 'approved_at' => now(), 'no_use_agreement_at' => now()])->save();
             $fees = $this->fees();

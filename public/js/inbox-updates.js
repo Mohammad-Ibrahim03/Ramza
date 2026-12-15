@@ -22,7 +22,8 @@
     function showNextToast() {
         if (!toastRegion || toastTimer || !toastQueue.length || document.hidden) return;
         const notification = toastQueue.shift();
-        const toast = document.createElement('div');
+        const toast = document.createElement('a');
+        toast.href = notification.destination;
         toast.className = 'notification-toast';
 
         const heading = document.createElement('strong');

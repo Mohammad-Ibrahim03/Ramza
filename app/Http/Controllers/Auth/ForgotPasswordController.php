@@ -19,4 +19,9 @@ class ForgotPasswordController extends Controller
     */
 
     use SendsPasswordResetEmails;
+
+    protected function credentials(\Illuminate\Http\Request $request)
+    {
+        return ['email' => $request->input('email'), 'role' => ['client', 'freelancer']];
+    }
 }

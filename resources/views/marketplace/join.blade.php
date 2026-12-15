@@ -20,7 +20,7 @@
             <input type="hidden" name="kind" value="student">
             @include('marketplace.partials.application-fields')
             <label class="join-file">CV <small>Upload a PDF of your CV.</small><input class="form-control" type="file" name="cv" accept=".pdf" required></label>
-            <label>Portfolio URL<input class="form-control" name="portfolio_url" type="url" required></label><button class="btn btn-primary">Submit student application</button>
+            <label>Portfolio URL<input class="form-control" name="portfolio_url" type="url" pattern="https?://.+" maxlength="2048" required></label><button class="btn btn-primary">Submit student application</button>
         </form>
     </section>
     @else

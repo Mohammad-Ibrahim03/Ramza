@@ -39,25 +39,42 @@ class MarketplaceNotification extends Model
 
     public function destination(): string
     {
-        if (auth()->user()?->role === 'support') {
-            if ($this->type === 'application.overdue') return route('admin.applications.review', $this->payload['id']);
-            if (in_array($this->type, ['ticket.overdue','ticket.due_soon'], true)) return route('admin.support.show', $this->payload['id']);
-            if ($this->type === 'application.pending') return route('admin.applications.review', $this->payload['application_id']);
-            if ($this->type === 'review.reported') return route('admin.operations', 'reported-reviews');
-            if ($this->type === 'support.reply') return route('admin.support.show', $this->payload['ticket_id']);
-        }
-        if ($this->type === 'ticket.opened' && in_array(auth()->user()?->role, ['admin', 'support'], true)) {
-            return route('admin.support.show', $this->payload['ticket_id']);
-        }
+        $role = auth()->user()?->role;
+        $staff = in_array($role, ['admin', 'support'], true);
+        $payload = $this->payload ?? [];
+        $type = $this->type;
+        $uuid = static fn ($value) => is_string($value) && \Illuminate\Support\Str::isUuid($value);
+        $legacy = $payload['id'] ?? null;
+        $ticket = $payload['ticket_id'] ?? (str_starts_with($type, 'ticket.') ? $legacy : null);
+        $project = $payload['project_id'] ?? (str_starts_with($type, 'delivery.') ? $legacy : null);
+        $conversation = $payload['conversation_id'] ?? null;
 
-        if ($this->type === 'privacy.deletion_request_updated') {
-            return route('account-data.show');
-        }
+        if ($staff) {
+            $application = $payload['application_id'] ?? (str_starts_with($type, 'application.') ? $legacy : null);
+            if ($uuid($application)) return route('admin.applications.review', $application);
+            if ($uuid($ticket)) return route('admin.support.show', $ticket);
+            if ($uuid($project)) return route('admin.projects.show', $project);
+            if ($type === 'review.reported') {
+                return route($role === 'support' ? 'admin.operations' : 'admin.section', 'reported-reviews');
+            }
+            if ($type === 'privacy.deletion_requested' && $role === 'admin') {
+                return route('admin.section', 'moderation');
+            }
+        } else {
+            if ($type === 'privacy.deletion_request_updated') return route('account-data.show');
+            if ($uuid($ticket)) return route('tickets.show', $ticket);
+            if ($uuid($project) && $type !== 'message.received') return route('projects.show', $project);
+            if ($uuid($conversation)) {
+                $message = $payload['message_id'] ?? null;
+                $params = ['conversation' => $conversation];
+                if (is_scalar($message) && preg_match('/^[1-9][0-9]{0,17}$/D', (string) $message)) {
+                    $params['message'] = $message;
+                }
 
-        foreach (['ticket_id' => 'tickets.show', 'conversation_id' => 'conversations.show', 'project_id' => 'projects.show'] as $key => $route) {
-            $id = data_get($this->payload, $key);
-            if (is_string($id) && \Illuminate\Support\Str::isUuid($id) && auth()->user()?->role !== 'admin') {
-                return route($route, $id);
+                return route('conversations.show', $params);
+            }
+            if ($type === 'review.report_updated') {
+                return route('talent.show', $this->user_id).'#profile-reviews-heading';
             }
         }
 

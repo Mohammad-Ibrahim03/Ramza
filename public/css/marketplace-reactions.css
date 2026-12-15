@@ -50,3 +50,7 @@ html[data-bs-theme="light"] .popular-work-cover { background: #eee5f8; color: #3
 .reaction-total {display:inline-flex;align-items:center;gap:.45rem;font-size:.9rem;opacity:.85}
 .reaction-control .reaction-button[aria-pressed=true] .reaction-icon{color:#cf437a;fill:currentColor}
 .reaction-control .reaction-button[aria-pressed=true][aria-label="Like review"] .reaction-icon{color:#9664e9}
+
+.review-actions { display:flex; align-items:center; gap:.5rem; margin-top:.5rem; }
+.review-actions .reaction-control { padding:0; margin:0; }
+.review-actions > button { display:inline-flex; align-items:center; gap:.4rem; white-space:nowrap; margin:0; }

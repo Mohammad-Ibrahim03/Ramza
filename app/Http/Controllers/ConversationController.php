@@ -12,6 +12,7 @@ use App\Models\Service;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\MarketplaceEvents;
+use App\Services\ChatScope;
 use App\Services\Ai\ConversationBrief;
 use App\Services\UploadScanner;
 use Illuminate\Support\Facades\DB;
@@ -47,7 +48,13 @@ class ConversationController extends Controller
                 MarketplaceNotification::unreadChats($request->user()->id), $conversation);
         }
 
-        $messages = Message::where('conversation_id', $conversation->id)->latest('id')->simplePaginate(30);
+        $history = Message::where('conversation_id', $conversation->id);
+        $target = $request->integer('message');
+        $page = null;
+        if ($target > 0 && !$request->has('page') && (clone $history)->whereKey($target)->exists()) {
+            $page = 1 + intdiv((clone $history)->where('id', '>', $target)->count(), 30);
+        }
+        $messages = $history->latest('id')->simplePaginate(30, page: $page);
         if ($messages->onFirstPage() && ($latest = $messages->getCollection()->first())) {
             $this->markChatRead($conversation, $request->user()->id, $latest);
         }
@@ -56,9 +63,9 @@ class ConversationController extends Controller
         $visibleThread = $conversations->getCollection()->firstWhere('id', $conversation->id);
         $counterpart = $visibleThread?->counterpart($viewer->id)
             ?? User::findOrFail($viewer->id === $conversation->client_id ? $conversation->freelancer_id : $conversation->client_id);
-        $proposals = Proposal::with(['invoice:id,proposal_id,number', 'project:id,proposal_id'])
+        $proposals = Proposal::with(['invoice:id,proposal_id,number,currency', 'project:id,proposal_id'])
             ->where('conversation_id', $conversation->id)->latest()->orderBy('id')
-            ->paginate(8, ['id', 'requirements', 'price_cents', 'status'], 'proposals')->withQueryString();
+            ->paginate(8, ['id', 'parent_proposal_id', 'requirements', 'price_cents', 'status', 'deadline_at'], 'proposals')->withQueryString();
         $services = $viewer->id === $conversation->freelancer_id
             ? Service::where('is_active', true)->orderBy('name')->get(['id', 'name', 'min_price_cents'])
             : collect();
@@ -75,7 +82,13 @@ class ConversationController extends Controller
             || ($viewer->id === $conversation->client_id && $project->canReceiveTip() && $project->proposal->invoice));
 
         $unreadByThread = \App\Models\MarketplaceNotification::unreadChats($viewer->id);
-        return view('marketplace.chat', compact('conversation', 'conversations', 'counterpart', 'messages', 'proposals', 'services', 'canUseBriefAssistant', 'unreadByThread', 'tipProjects', 'tipsByProject'));
+        $topics = ChatScope::active($conversation)->latest()->get(['id', 'requirements']);
+        $needsBoundary = ChatScope::needsBoundary($conversation);
+        $startAfter = $viewer->id === $conversation->freelancer_id
+            ? ChatScope::boundary($conversation) : null;
+        $followUps = $startAfter !== null && $conversation->brief_after_id !== null && $canUseBriefAssistant
+            ? ChatScope::followUps($conversation) : collect();
+        return view('marketplace.chat', compact('followUps', 'startAfter', 'needsBoundary', 'topics', 'conversation', 'conversations', 'counterpart', 'messages', 'proposals', 'services', 'canUseBriefAssistant', 'unreadByThread', 'tipProjects', 'tipsByProject'));
     }
 
     public function message(Request $request, Conversation $conversation, MarketplaceEvents $events, UploadScanner $scanner)
@@ -83,6 +96,7 @@ class ConversationController extends Controller
         $this->authorizeParticipant($request, $conversation);
         $data = $request->validate([
             'body' => 'nullable|required_without:image|string|max:5000',
+            'scope' => 'prohibited',
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048|dimensions:max_width=4096,max_height=4096',
         ]);
         $path = null;
@@ -96,8 +110,10 @@ class ConversationController extends Controller
         try {
             $message = DB::transaction(function () use ($request, $conversation, $data, $events, $path) {
                 Conversation::whereKey($conversation->id)->lockForUpdate()->firstOrFail();
+                $scope = ChatScope::active($conversation)->exists() ? 'general' : 'new';
                 $sender = $request->user();
                 $message = Message::create(['conversation_id' => $conversation->id, 'sender_id' => $sender->id,
+                    'brief_scope' => $scope,
                     'body' => $data['body'] ?? '', 'attachments' => $path ? [['kind' => 'image', 'path' => $path]] : []]);
                 $conversation->update(['last_message_at' => now()]);
                 $recipient = $sender->id === $conversation->client_id ? $conversation->freelancer_id : $conversation->client_id;
@@ -162,6 +178,7 @@ class ConversationController extends Controller
         return [
             'id' => (string) $message->id,
             'sent' => $message->sender_id === $viewer,
+            'scope' => $message->brief_scope,
             'body' => $message->body,
             'image_url' => data_get($message->attachments, '0.kind') === 'image' ? route('conversations.image', [$conversation, $message]) : null,
             'timestamp' => $message->created_at->toIso8601String(),
@@ -186,16 +203,38 @@ class ConversationController extends Controller
         abort_unless(in_array($request->user()->id, [$conversation->client_id, $conversation->freelancer_id], true), 403);
     }
 
+    public function startRequest(Request $request, Conversation $conversation)
+    {
+        abort_unless($request->user()->id === $conversation->freelancer_id, 403);
+        DB::transaction(function () use ($conversation, $request) {
+            $thread = Conversation::whereKey($conversation->id)->lockForUpdate()->firstOrFail();
+            $id = $request->validate(['message_id' => 'required|integer|min:1'])['message_id'];
+            $message = Message::where('conversation_id', $thread->id)
+                ->where('sender_id', $thread->client_id)
+                ->where('id', '>', ChatScope::boundary($thread))
+                ->where(fn ($q) => $q->whereIn('brief_scope', ['new', 'general'])->orWhereNull('brief_scope'))
+                ->findOrFail($id);
+            $thread->brief_after_id = $message->id - 1;
+            $thread->save();
+        });
+
+        return redirect()->route('conversations.show', $conversation)
+            ->with('status', 'The next brief starts with the selected message.');
+    }
+
     public function brief(Request $request, Conversation $conversation, ConversationBrief $brief, \App\Services\Ai\ProposalDraft $draft, \App\Services\Ai\GeminiMarketplace $gemini)
     {
         $this->authorizeParticipant($request, $conversation);
         abort_unless($request->user()->id === $conversation->freelancer_id, 403);
         $plan = Subscription::paidPlan($request->user()->id, 'freelancer');
-        abort_unless($plan, 403, 'Brief assistant requires an active paid plan.');
-        $messages = Message::where('conversation_id', $conversation->id)->where('sender_id', $conversation->client_id)->where('body', '!=', '')
-            ->latest('id')->limit(60)->pluck('body');
+        abort_unless($plan?->briefLimit() > 0, 403, 'Brief assistant is not included in your plan.');
+        $input = $request->validate([
+            'scope' => 'nullable|in:new', 'include' => 'sometimes|array|max:59',
+            'include.*' => 'integer|min:1|distinct',
+        ]);
+        [$messages, $first] = ChatScope::context($conversation, $input['include'] ?? []);
 
-        $limit = (int) ($plan->features['brief_daily'] ?? 10);
+        $limit = $plan->briefLimit();
         $key = 'brief-daily:'.$request->user()->id.':'.today()->toDateString();
         $summary = [];
         if ($messages->isNotEmpty()) {
@@ -212,7 +251,7 @@ class ConversationController extends Controller
         }
         $summary = $summary ?: $brief->explain($messages);
         $summary['aiRemaining'] = max(0, $limit - \Illuminate\Support\Facades\RateLimiter::attempts($key));
-        $summary['draft'] = $draft->build($conversation, $messages, $summary);
+        $summary['draft'] = $draft->build($conversation, $messages, $summary, $first);
 
         return response()->json($summary, headers: ['Cache-Control' => 'private, no-store']);
     }

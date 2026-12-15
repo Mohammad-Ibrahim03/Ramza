@@ -16,15 +16,6 @@
     @include('marketplace.partials.jobs-results')
 </div>
 @if(auth()->user()->role === 'client')
-<dialog class="terms-dialog glass-surface" id="post-job" aria-labelledby="post-job-heading" @if($errors->hasAny(['title','description'])) data-auto-dialog @endif>
-    <div class="terms-dialog-header"><h2 id="post-job-heading">Post an opening</h2><form method="dialog"><button class="round-arrow" aria-label="Close job form">&times;</button></form></div>
-    <div class="terms-dialog-body">
-        <form class="form-grid" method="POST" action="{{ route('jobs.store') }}">@csrf
-            <label>Title<input class="form-control" name="title" maxlength="150" value="{{ old('title') }}" required></label>
-            <label>Description<textarea class="form-control" name="description" maxlength="6000" required>{{ old('description') }}</textarea></label>
-            <button class="btn btn-primary">Post job</button>
-        </form>
-    </div>
-</dialog>
+@include('marketplace.partials.job-form', ['openingJob' => null])
 @endif
 @endsection

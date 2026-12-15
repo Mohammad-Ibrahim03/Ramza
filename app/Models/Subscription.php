@@ -16,20 +16,19 @@ class Subscription extends Model
     public static function paidPlan(string $userId, string $audience): ?Plan
     {
         return Plan::where('audience', $audience)->where('price_cents', '>', 0)
-            ->whereIn('id', self::where('user_id', $userId)->where('status', 'active')
+            ->whereIn('id', self::where('active_user_id', $userId)
                 ->where('current_period_end', '>', now())->select('plan_id'))
             ->orderByDesc('price_cents')->first();
     }
 
     public static function allowsBriefAssistant(string $userId): bool
     {
-        return self::paidPlan($userId, 'freelancer') !== null;
+        return (self::paidPlan($userId, 'freelancer')?->briefLimit() ?? 0) > 0;
     }
 
     public static function hasActivePaidPlan(string $userId): bool
     {
-        return self::where('user_id', $userId)
-            ->where('status', 'active')
+        return self::where('active_user_id', $userId)
             ->where('current_period_end', '>', now())
             ->whereIn('plan_id', Plan::where('price_cents', '>', 0)->select('id'))
             ->exists();

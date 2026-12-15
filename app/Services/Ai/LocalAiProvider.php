@@ -12,16 +12,14 @@ class LocalAiProvider implements AiProvider
     public function understand(string $text): array
     {
         $keywords = $this->words($text);
-        $service = Service::where('is_active', true)->get()
+        $services = Service::where('is_active', true)->get()->keyBy('id');
+        $service = $services
             ->mapWithKeys(fn (Service $service) => [
                 $service->id => count(array_intersect($keywords, $this->words($service->name.' '.$service->category))),
             ])->filter()->sortDesc()->keys()->first();
-        $service = $service ? Service::find($service) : null;
+        $service = $services->get($service);
         $result = ['service_id' => $service?->id, 'service' => $service?->name, 'keywords' => array_slice($keywords, 0, 12)];
-        foreach (['concepts', 'revisions', 'deliverables', 'days'] as $factor) {
-            preg_match('/(\d+)\s*'.$factor.'\b/i', $text, $matches);
-            $result[$factor] = min(100, (int) ($matches[1] ?? ($factor === 'days' ? 0 : 1)));
-        }
+        $result += \App\Services\ScopePricing::quantities($text);
         preg_match('/\b(minimalist|modern|classic|bold|editorial)\b/i', $text, $style);
         $result['style'] = $style[1] ?? null;
         $this->audit('brief', $text, \Illuminate\Support\Arr::except($result, ['keywords']));

@@ -14,9 +14,10 @@ class ProposalDraft
 {
     public function __construct(private AiProvider $ai, private ScopePricing $pricing) {}
 
-    public function build(Conversation $conversation, Collection $messages, array $brief): ?array
+    public function build(Conversation $conversation, Collection $messages, array $brief, bool $includeInitial = true): ?array
     {
-        $saved = Brief::where('client_id', $conversation->client_id)->find($conversation->brief_id);
+        $saved = $includeInitial && $conversation->brief_id
+            ? Brief::where('client_id', $conversation->client_id)->find($conversation->brief_id) : null;
         if (!$saved && $messages->isEmpty()) {
             return null;
         }

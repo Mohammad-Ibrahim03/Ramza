@@ -89,7 +89,7 @@ class FreelancerOverview
             'counts' => $counts, 'timeline' => $timeline, 'payoutPeriods' => $payoutPeriods,
             'payoutPoints' => $payoutPoints, 'payoutTicks' => [$tick * 4, $tick * 3, $tick * 2, $tick, 0],
             'visibility' => $this->visibility($id, $start, $today->addDay(), $days),
-            'hasVisibilityInsights' => Subscription::hasActivePaidPlan($id),
+            'hasVisibilityInsights' => Subscription::paidPlan($id, 'freelancer')?->enables('visibility_insights') ?? false,
             'activity' => $activity, 'hasActivity' => $dwell->isNotEmpty(),
             'rating' => FreelancerProfile::find($id, ['user_id', 'rating_avg', 'rating_count']),
             'pipeline' => $pipeline, 'segments' => $segments,

@@ -55,7 +55,7 @@ class AccountController extends Controller
         $data = $request->validate([
             'full_name' => 'sometimes|required|string|max:150',
             'company_name' => 'nullable|string|max:150',
-            ...ProfileImages::RULES,
+            ...ProfileImages::RULES, ...ProfileImages::REMOVAL_RULES,
         ]);
         $user = $request->user();
         $images->save($user, $data);

@@ -1,8 +1,8 @@
 @extends('layouts.app')
 @section('title','CV Lab')
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/cv-lab.css') }}">
-<script src="{{ asset('js/cv-lab.js') }}" defer></script>
+<link rel="stylesheet" href="{{ asset('css/cv-lab.css') }}?v=type2">
+<script src="{{ asset('js/cv-lab.js') }}?v=type2" defer></script>
 @endpush
 @section('content')
 <header class="panel workspace-banner">
@@ -42,7 +42,7 @@
                     <div><label>Add a project<select class="form-select" data-project>
                         <option value="">Choose a project</option>
                         <optgroup label="Public portfolio">
-                            @foreach($work as $item)<option value="{{ $item->title.($item->description ? ' - '.Str::limit($item->description,220) : '') }}">{{ $item->title }}</option>@endforeach
+                            @foreach($work as $item)<option value="{{ $item->title.($item->description ? "\n".Str::limit(Str::squish($item->description), 220) : '') }}">{{ $item->title }}</option>@endforeach
                         </optgroup>
                         <optgroup label="Completed work">
                             @foreach($completed as $title)<option>{{ $title }}</option>@endforeach
@@ -50,7 +50,7 @@
                     </select></label>
                     </div>
                         @endif
-                        <details><summary>Edit or add projects manually</summary>
+                        <details><summary>Edit or add projects manually</summary><small>Put the title first, then one achievement per line. Leave a blank line between projects.</small>
                     @elseif($key==='skills')
                         <div class="cv-tags"><div data-skills></div>
                             <input data-new-skill placeholder="+ Add skill" aria-label="Add skill" maxlength="100">

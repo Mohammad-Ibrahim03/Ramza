@@ -199,7 +199,7 @@ class AdminController extends Controller
             'boost_weight' => 'required|integer|min:0|max:10', 'gives_badge' => 'nullable|boolean']);
         DB::transaction(function () use ($plan, $data, $request) {
             $model = $plan?->exists ? Plan::available()->lockForUpdate()->findOrFail($plan->id) : new Plan;
-            $model->fill([...$data, 'gives_badge' => $request->boolean('gives_badge')])->save();
+            app(\App\Services\PlanEditor::class)->save($model, $request, $data);
         });
 
         return back()->with('status', 'Plan saved.');
@@ -216,7 +216,13 @@ class AdminController extends Controller
     public function deletePlan(Request $request, Plan $plan)
     {
         $request->validate(['confirmation' => 'accepted']);
-        Plan::available()->whereKey($plan->id)->update(['deleted_at' => now()]);
+        DB::transaction(function () use ($plan) {
+            $current = Plan::available()->lockForUpdate()->findOrFail($plan->id);
+            if (app(\App\Services\PlanEditor::class)->hasSubscribers($current)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['plan' => 'A plan with subscribers cannot be deleted.']);
+            }
+            $current->update(['deleted_at' => now()]);
+        });
 
         return redirect()->route('admin.section', 'billing')->with('status', 'Plan deleted.');
     }
@@ -232,10 +238,14 @@ class AdminController extends Controller
 
     private function metrics($start, $end): array
     {
-        $events = DB::table('analytics_events as events')->leftJoin('client_profiles', 'client_profiles.user_id', '=', 'events.user_id')
-            ->where('events.created_at', '>=', $start)->where('events.created_at', '<', $end)
-            ->selectRaw("AVG(CASE WHEN event = 'page_leave' THEN duration_ms END) AS dwell_ms,
-                COUNT(DISTINCT events.user_id) AS active_users, COUNT(DISTINCT client_profiles.user_id) AS active_clients")->first();
+        $period = DB::table('analytics_events')->where('created_at', '>=', $start)->where('created_at', '<', $end);
+        // Join each visitor once. Anonymous visits still contribute to dwell time.
+        $visitors = (clone $period)->whereNotNull('user_id')->distinct()->select('user_id');
+        $events = DB::query()->fromSub($visitors, 'visitors')
+            ->leftJoin('client_profiles', 'client_profiles.user_id', '=', 'visitors.user_id')
+            ->selectRaw('COUNT(*) AS active_users, COUNT(client_profiles.user_id) AS active_clients')
+            ->selectSub($period->where('event', 'page_leave')->selectRaw('AVG(duration_ms)'), 'dwell_ms')
+            ->first();
         $payments = DB::table('payments')->where('settled_at', '>=', $start)->where('settled_at', '<', $end)->where('status', 'settled')
             ->selectRaw("SUM(CASE WHEN kind = 'commission' THEN amount_cents ELSE 0 END) AS commission,
                 SUM(CASE WHEN kind IN ('deposit', 'final') THEN amount_cents ELSE 0 END) AS volume")->first();

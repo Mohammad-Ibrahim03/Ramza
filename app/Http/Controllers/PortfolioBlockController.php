@@ -15,6 +15,8 @@ class PortfolioBlockController extends Controller
         abort_unless(auth()->id() === $item->freelancer_id, 403);
     }
 
+    private const PALETTE_RULES = ['required','string','regex:/\A#[a-fA-F0-9]{6}(?:\s*,\s*#[a-fA-F0-9]{6}){0,9}\z/'];
+
     public function edit(PortfolioItem $item)
     {
         $this->owner($item);
@@ -30,7 +32,7 @@ class PortfolioBlockController extends Controller
             'caption'=>'nullable|string|max:180',
             'content'=>match ($type) {
                 'text'=>'required|string|max:30000',
-                'palette'=>['required','string','regex:/\A#[a-fA-F0-9]{6}(?:\s*,\s*#[a-fA-F0-9]{6}){0,9}\z/'],
+                'palette'=>self::PALETTE_RULES,
                 default=>'prohibited',
             },
             'file'=> $type==='compare' ? 'required|file|'.$types['image'] : (isset($types[$type]) ? 'required|file|'.$types[$type] : 'prohibited'),
@@ -71,6 +73,7 @@ class PortfolioBlockController extends Controller
         $this->owner($item);
         $data = $request->validate(['order'=>'required|array|max:24','order.*'=>'uuid|distinct',
             'caption'=>'nullable|array|max:24','caption.*'=>'nullable|string|max:180',
+            'palette'=>'nullable|array|max:24','palette.*'=>self::PALETTE_RULES,
             'body'=>'nullable|array|max:24','body.*'=>'required|string|max:30000','remove'=>'nullable|uuid']);
         DB::transaction(function () use ($item,$data) {
             $locked = PortfolioItem::lockForUpdate()->findOrFail($item->id);
@@ -85,6 +88,7 @@ class PortfolioBlockController extends Controller
                 }
                 $block->position = $position++;
                 $block->metadata = [...($block->metadata ?? []),'caption'=>$data['caption'][$id] ?? ''];
+                if ($block->type==='palette') $block->content = $data['palette'][$id] ?? $block->content;
                 if ($block->type==='text') $block->content = $data['body'][$id] ?? $block->content;
                 if ($block->isDirty()) $block->save();
             }

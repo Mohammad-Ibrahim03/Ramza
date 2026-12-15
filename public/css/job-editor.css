@@ -1,0 +1,9 @@
+.terms-dialog.job-editor { width:min(800px,calc(100% - 1.4rem)); overflow:auto; }
+.job-editor .form-grid { grid-template-columns:minmax(0,1fr); gap:22px; }
+.job-editor fieldset { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; min-width:0; border:1px solid #9865c94d; border-radius:18px; margin:0; padding:16px; }
+.job-editor legend { float:none; width:auto; padding:0 8px; font-size:1.08rem; font-weight:700; }
+.job-editor label { display:grid; gap:6px; min-width:0; font-size:.9rem; }
+.job-editor .wide { grid-column:1/-1; }
+.job-editor textarea.form-control { resize:none; min-height:6rem; overflow-y:auto; }
+.job-editor [role=alert] { color:var(--text); font-weight:bold; }
+@media(max-width:600px) { .job-editor fieldset { grid-template-columns:minmax(0,1fr); } }

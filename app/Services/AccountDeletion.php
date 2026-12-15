@@ -27,6 +27,8 @@ class AccountDeletion
                 }
 
                 $files = ['account-avatars/'.$user->id, 'account-covers/'.$user->id, $user->freelancerProfile?->cv_url];
+                $files = [...$files, ...PortfolioItem::withTrashed()->where('freelancer_id', $user->id)
+                    ->where('cover_url', 'like', 'portfolio/blocks/%')->toBase()->pluck('cover_url')->all()];
                 $blocks = \App\Models\PortfolioBlock::withTrashed()->whereIn('portfolio_item_id',
                     PortfolioItem::withTrashed()->where('freelancer_id',$user->id)->select('id'))->get();
                 foreach ($blocks as $block) {
@@ -34,7 +36,7 @@ class AccountDeletion
                     $files[] = $block->metadata['after'] ?? null;
                 }
                 $files = [...$files, ...PortfolioItem::withTrashed()->where('freelancer_id', $user->id)
-                    ->whereNull('project_id')->pluck('storage_path')->all()];
+                    ->where(fn ($q) => $q->whereNull('project_id')->orWhere('storage_path', 'like', 'portfolio/blocks/%'))->pluck('storage_path')->all()];
 
                 AuditLog::where('actor_id', $user->id)->where('action', 'privacy.deletion_requested')->update(['actor_id' => null]);
                 $user->tokens()->delete();

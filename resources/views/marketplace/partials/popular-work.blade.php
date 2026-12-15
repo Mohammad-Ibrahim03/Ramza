@@ -11,7 +11,7 @@
                 @endphp
                 <a class="popular-work-card" href="{{ \App\Support\ProfileUrl::to([$item->freelancer_id, 'section' => 'portfolio', 'work' => $item->id]) }}">
                     @if($preview)<img src="{{ $preview }}" alt="" loading="lazy" decoding="async">
-                    @elseif($item->isDemoReel())<video src="{{ route('portfolio.reel', $item) }}" muted playsinline loop preload="none" aria-hidden="true"></video>
+                    @elseif($item->hasLocalVideo())<video src="{{ route('portfolio.reel', $item) }}" muted playsinline loop preload="none" aria-hidden="true"></video>
                     @endif
                     <span class="popular-work-cover"><strong>{{ $item->title }}</strong><small>{{ $item->reactions_count }} {{ Str::plural('like', $item->reactions_count) }}</small></span>
                 </a>

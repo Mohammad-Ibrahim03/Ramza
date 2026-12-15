@@ -14,10 +14,10 @@
                 @if($isPlan)<p>{{ $entry->code }} · Boost {{ $entry->boost_weight }} @if($entry->gives_badge) · Includes badge @endif</p>@endif
                 <div class="actions">
                     <button type="button" class="btn btn-outline-primary" data-open-dialog="{{ $editorId }}">
-                        @unless($isPlan) @include('layouts.partials.icon', ['icon' => 'edit']) @endunless
+                        @include('layouts.partials.icon', ['icon' => 'edit'])
                         Edit {{ $kind }}
                     </button>
-                    @include('marketplace.partials.delete-entry', ['dialogId' => 'delete-'.$kind.'-'.$entry->id, 'deleteUrl' => route($isPlan ? 'admin.plans.destroy' : 'admin.services.destroy', $entry), 'entryLabel' => $kind, 'withIcon' => !$isPlan])
+                    @include('marketplace.partials.delete-entry', ['dialogId' => 'delete-'.$kind.'-'.$entry->id, 'deleteUrl' => route($isPlan ? 'admin.plans.destroy' : 'admin.services.destroy', $entry), 'entryLabel' => $kind, 'withIcon' => true])
                 </div>
                 @include('marketplace.admin.catalog-editor')
             </article>

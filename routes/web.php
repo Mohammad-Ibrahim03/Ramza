@@ -9,6 +9,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('throttle:auth-write')->group(function () {
     Auth::routes();
+    foreach (['admin', 'support'] as $portal) {
+        Route::get("$portal/login", [\App\Http\Controllers\Auth\LoginController::class, 'staffForm'])->name("$portal.login");
+        Route::post("$portal/login", [\App\Http\Controllers\Auth\LoginController::class, 'login'])->name("$portal.authenticate");
+    }
 });
 
 Route::get('/sitemap.xml', \App\Http\Controllers\SitemapController::class)->name('sitemap');
@@ -32,3 +36,22 @@ Route::post('/analytics', [AnalyticsController::class, 'store'])->middleware('th
 
 require __DIR__.'/marketplace.php';
 require __DIR__.'/admin.php';
+
+// Reuse the public controllers while enforcing a distinct staff namespace.
+foreach (Route::getRoutes()->getRoutes() as $page) {
+    if (in_array($page->getName(), \App\Http\Middleware\StaffPages::DESK, true)) {
+        $desk = clone $page;
+        $desk->setUri('support/desk/'.substr($page->uri(), strlen('admin/')));
+        $desk->setAction([...$page->getAction(), 'as' => 'support.desk.'.$page->getName()]);
+        $desk->middleware('role:support');
+        Route::getRoutes()->add($desk);
+    }
+    if (!in_array($page->getName(), \App\Http\Middleware\StaffPages::PAGES, true)) continue;
+    foreach (['admin', 'support'] as $portal) {
+        $copy = clone $page;
+        $copy->setUri(trim("$portal/site/".$page->uri(), '/'));
+        $copy->setAction([...$page->getAction(), 'as' => "$portal.site.".$page->getName()]);
+        $copy->middleware(['auth', "role:$portal"]);
+        Route::getRoutes()->add($copy);
+    }
+}
