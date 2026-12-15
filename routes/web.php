@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('throttle:auth-write')->group(function () {
+    Route::post('/signup-code', \App\Http\Controllers\Auth\SignupCode::class)
+        ->middleware('throttle:5,10,signup-code')->name('signup.code');
     Auth::routes();
     foreach (['admin', 'support'] as $portal) {
         Route::get("$portal/login", [\App\Http\Controllers\Auth\LoginController::class, 'staffForm'])->name("$portal.login");

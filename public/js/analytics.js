@@ -5,6 +5,7 @@
     const startedAt = Date.now();
     let id;
     let impressionTimer;
+    let observer;
     const impressions = new Set();
 
     function send(event, duration = '', profiles = []) {
@@ -27,11 +28,14 @@
     }
 
     function enable() {
-        id = sessionStorage.getItem('sanaa-visit') || crypto.randomUUID();
-        sessionStorage.setItem('sanaa-visit', id);
+        if (id || !globalThis.crypto?.randomUUID || !navigator.sendBeacon) return;
+        try {
+            id = sessionStorage.getItem('sanaa-visit') || crypto.randomUUID();
+            sessionStorage.setItem('sanaa-visit', id);
+        } catch { id = undefined; return; }
         send('page_view');
         if (!('IntersectionObserver' in window)) return;
-        const observer = new IntersectionObserver((entries) => {
+        observer = new IntersectionObserver((entries) => {
             for (const entry of entries) {
                 if (entry.intersectionRatio < .5) continue;
                 impressions.add(entry.target.dataset.profileImpression);
@@ -46,16 +50,31 @@
         document.querySelectorAll('[data-profile-impression]').forEach((card) => observer.observe(card));
     }
 
-    if (!globalThis.crypto?.randomUUID || !navigator.sendBeacon) return;
-    const choice = localStorage.getItem('sanaa-analytics');
-    panel.hidden = Boolean(choice);
-    if (choice === 'yes') enable();
+    function apply(choice) {
+        panel.hidden = choice === 'yes' || choice === 'no';
+        if (choice === 'yes') return enable();
+        id = undefined;
+        observer?.disconnect();
+        clearTimeout(impressionTimer);
+        impressions.clear();
+        try { sessionStorage.removeItem('sanaa-visit'); } catch {}
+    }
+    let saved;
+    try { saved = localStorage.getItem('sanaa-analytics'); } catch {}
+    apply(saved);
+    const settings = document.querySelector('[data-cookie-settings]');
+    settings?.addEventListener('click', () => {
+        panel.hidden = false;
+        panel.querySelector('button').focus();
+    });
+    addEventListener('storage', event => {
+        if (event.key === 'sanaa-analytics' || event.key === null) apply(event.newValue);
+    });
     panel.addEventListener('click', (event) => {
         const choice = event.target.dataset.choice;
-        if (!choice) return;
-        localStorage.setItem('sanaa-analytics', choice);
-        panel.hidden = true;
-        if (choice === 'yes') enable();
+        if (!['yes','no'].includes(choice)) return;
+        try { localStorage.setItem('sanaa-analytics', choice); } catch { apply('no'); return; }
+        apply(choice);
     });
     document.addEventListener('submit', (event) => {
         if (event.target.dataset.analytics) send(event.target.dataset.analytics);

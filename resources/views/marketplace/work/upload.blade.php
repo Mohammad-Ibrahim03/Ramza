@@ -8,7 +8,7 @@
         <label>Service<select class="form-select" name="service_id"><option value="">Other</option>@foreach($services as $service)<option value="{{ $service->id }}">{{ $service->name }}</option>@endforeach</select></label>
         <label>Media type<select class="form-select" name="media_kind"><option value="image">Image / project cover</option><option value="video">Upload video</option><option value="link">External link</option><option value="video_embed">Video embed</option></select></label>
         <label>HTTPS media URL<input class="form-control" type="url" name="media_url"></label>
-        <label>Or upload an image (up to 8 MB)<input type="file" name="image" accept=".png,.jpg,.jpeg,.webp"></label>
+        <label>Or upload an image (up to 8 MB)<input class="form-control" type="file" name="image" accept=".png,.jpg,.jpeg,.webp"></label>
         <label>Video file (MP4 or WebM, up to 30 MB)<input class="form-control" type="file" name="reel" accept="video/mp4,video/webm"></label>
         <label>Cover for videos or links (required for uploaded video, up to 8 MB)<input class="form-control" type="file" name="thumbnail" accept="image/jpeg,image/png,image/webp"></label>
         <small>For a multi-section project, start with an image and add video, 3D, 360°, audio, documents or process notes on the next screen.</small>

@@ -34,6 +34,7 @@ class RegisterController extends Controller
 
     protected function validator(array $data)
     {
+        SignupCode::verify(request(), 'email');
         return Validator::make($data, [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
@@ -41,7 +42,7 @@ class RegisterController extends Controller
             'country' => ['required', 'regex:/^[a-zA-Z]{2}$/', 'not_regex:/^jo$/i'],
             'account_type' => ['nullable', 'in:individual,company'],
             'company_name' => ['required_if:account_type,company', 'nullable', 'string', 'max:150'],
-        ]);
+        ], ['email.unique' => 'Unable to complete registration. Check your details or try account recovery.']);
     }
 
     protected function create(array $data): User
@@ -51,6 +52,7 @@ class RegisterController extends Controller
                 'password' => $data['password'], 'country' => strtoupper($data['country'])]);
             $user->role = 'client';
             $user->save();
+            SignupCode::forget(request(), $data['email']);
 
             if (!empty($data['company_name'])) {
                 ClientProfile::create(['user_id' => $user->id, 'company_name' => $data['company_name'], 'country' => $user->country]);

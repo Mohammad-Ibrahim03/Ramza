@@ -5,7 +5,11 @@
         @unless(request()->routeIs('home'))<span aria-hidden="true">/</span><span aria-current="page">@yield('title', 'Overview')</span>@endunless
     </div>
     <div class="freelancer-topbar-actions">
-        @include('layouts.partials.messages-button')
+        @if(request()->routeIs('conversations.show'))
+            @include('marketplace.partials.project-pulse')
+        @else
+            @include('layouts.partials.messages-button')
+        @endif
         @include('layouts.partials.notifications')
         <details class="nav-account" data-account-menu>
             <summary class="glass-surface" aria-label="Account menu">

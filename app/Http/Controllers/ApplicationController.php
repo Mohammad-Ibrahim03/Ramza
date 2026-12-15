@@ -26,6 +26,7 @@ class ApplicationController extends Controller
 
     public function store(Request $request, AiProvider $ai, UploadScanner $scanner, MarketplaceEvents $events)
     {
+        \App\Http\Controllers\Auth\SignupCode::verify($request, 'applicant_email');
         $data = $request->validate([
             'applicant_email' => 'required|email|max:255', 'applicant_name' => 'required|string|max:255', 'kind' => 'required|in:student,graduate',
             'cv' => 'required_if:kind,student|nullable|file|mimes:pdf|max:10240', 'portfolio_url' => 'required_if:kind,student|nullable|url:http,https|max:2048',
@@ -38,11 +39,8 @@ class ApplicationController extends Controller
         $paths = [];
         try {
             $prior = Application::where('applicant_email', $email)->where('barred_until', '>', now())->latest('barred_until')->first();
-            if ($prior) {
-                throw ValidationException::withMessages(['applicant_email' => 'You may reapply on '.$prior->barred_until->toDayDateTimeString().' UTC.']);
-            }
-            if (Application::where('applicant_email', $email)->where('status', 'pending')->exists() || User::where('email', $email)->exists()) {
-                throw ValidationException::withMessages(['applicant_email' => 'An application or account already exists for this email.']);
+            if ($prior || Application::where('applicant_email', $email)->where('status', 'pending')->exists() || User::where('email', $email)->exists()) {
+                throw ValidationException::withMessages(['applicant_email' => 'Unable to complete this application. Check your details or contact support.']);
             }
             foreach (array_filter([$data['cv'] ?? null, $data['degree'] ?? null, ...($data['certificates'] ?? [])]) as $upload) {
                 $scanner->check($upload);
@@ -84,6 +82,7 @@ class ApplicationController extends Controller
             DB::selectOne('SELECT RELEASE_LOCK(?)', [$lock]);
         }
 
+        \App\Http\Controllers\Auth\SignupCode::forget($request, $email);
         $response = redirect(URL::temporarySignedRoute('applications.show', now()->addDays(62), $application));
 
         return $user ? $this->sendPasswordSetup($user, 'Graduate account approved. ', $response) : $response;
@@ -132,7 +131,7 @@ class ApplicationController extends Controller
     private function approveAccount(Application $application, ?string $admin, MarketplaceEvents $events): User
     {
         if (User::where('email', $application->applicant_email)->exists()) {
-            throw ValidationException::withMessages(['applicant_email' => 'An account already uses this email.']);
+            throw ValidationException::withMessages(['applicant_email' => 'Unable to complete this application. Check your details or contact support.']);
         }
 
         $user = new User(['full_name' => $application->applicant_name, 'email' => $application->applicant_email,

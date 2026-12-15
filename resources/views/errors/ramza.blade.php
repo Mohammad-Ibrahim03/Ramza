@@ -8,8 +8,8 @@
     <link rel="icon" type="image/png" href="{{ asset('images/ramza-icon.png') }}">
     <link rel="stylesheet" href="{{ asset('css/sanaa.css') }}?v=content-motion">
     <link rel="stylesheet" href="{{ asset('css/marketplace.css') }}?v=transparent-wordmark">
-    <link rel="stylesheet" href="{{ asset('css/error-pages.css') }}">
     <link rel="stylesheet" href="{{ asset('css/theme.css') }}?v=hidden-scrollbars">
+    <link rel="stylesheet" href="{{ asset('css/error-pages.css') }}?v=aligned2">
 </head>
 <body class="ramza-error">
     <main class="panel error-card" id="main" aria-labelledby="error-heading">
@@ -18,7 +18,7 @@
         <h1 id="error-heading">@yield('heading')</h1>
         <p>@yield('explanation')</p>
         <div class="error-links">
-            <a class="page-back" href="{{ route('landing') }}">Back to home</a>
+            <a href="{{ route('landing') }}">Back to home</a>
             <a href="{{ route('talent.index') }}">Find talent &nearr;</a>
         </div>
     </main>

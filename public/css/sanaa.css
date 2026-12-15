@@ -70,7 +70,10 @@ textarea, input { resize: none; }
 .skip-link { position: fixed; z-index: 40; top: .5rem; left: .5rem; padding: .5rem .9rem; background: #fff; color: #180f27; transform: translateY(-150%); }
 .skip-link:focus { transform: none; }
 .consent-panel { position: fixed; z-index: 30; inset: auto 1rem 1rem auto; max-width: calc(100% - 2rem); padding: .85rem 1rem; border: 1px solid #645378; border-radius: 15px; background: #211c30; box-shadow: 0 14px 40px #0009; }
-.consent-panel p { margin-bottom: .5rem; }
+.consent-panel { width: 25rem; max-height: 85dvh; overflow: auto; padding: 1.25rem; color: #faf6ff; }
+.consent-panel p { margin: .5rem 0 1rem; font-size: .94rem; line-height: 1.5; }
+.consent-panel .btn { flex: 1 1 auto; }
+[data-bs-theme="light"] .consent-panel { color: #261935; }
 .feedback { max-width: 1100px; margin: 0 auto 1.25rem; }
 .landing-main > .feedback { margin: .75rem auto; width: min(calc(100% - 2rem), 1100px); }
 @media (max-width: 600px) { .container { width: calc(100% - 2rem); } }

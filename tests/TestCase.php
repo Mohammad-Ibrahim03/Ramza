@@ -6,6 +6,18 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected function signupCode(string $email): string
+    {
+        config(['mail.default' => 'array']);
+        $this->startSession();
+        $this->withCookie(config('session.cookie'), session()->getId());
+        $this->post(route('signup.code'), ['email' => $email], ['Accept' => 'application/json'])->assertNoContent();
+        $mail = app('mailer')->getSymfonyTransport()->messages()->last()->getOriginalMessage();
+        $this->assertSame($email, $mail->getTo()[0]->getAddress());
+        preg_match('/\b\d{6}\b/', $mail->getTextBody(), $matches);
+        return $matches[0];
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

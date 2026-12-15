@@ -1,5 +1,5 @@
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/admin-marketplace-records.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/admin-marketplace-records.css') }}?v=compact2">
     <script src="{{ asset('js/admin-marketplace-records.js') }}?v=record-layout" defer></script>
 @endpush
 

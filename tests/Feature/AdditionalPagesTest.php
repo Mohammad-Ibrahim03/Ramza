@@ -24,7 +24,7 @@ class AdditionalPagesTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
         $this->withToken($admin->createToken('reports', ['ramza:read'])->plainTextToken)
-            ->getJson(route('api.admin.freelancers.index'))->assertForbidden();
+            ->getJson(route('api.admin.freelancers.index'))->assertNotFound();
         app('auth')->forgetGuards();
         $this->withToken($admin->createToken('admin', ['ramza:admin'])->plainTextToken);
         foreach (['freelancers','projects','services','users'] as $resource) {

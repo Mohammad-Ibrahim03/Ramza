@@ -37,6 +37,7 @@ class MarketplacePortalTest extends TestCase
         Notification::fake();
         $email = 'graduate@example.org';
         $this->post(route('applications.store'), [
+            'signup_otp' => $this->signupCode($email),
             'applicant_name' => 'Jordan Graduate', 'applicant_email' => $email, 'kind' => 'graduate',
             'degree' => UploadedFile::fake()->create('degree.pdf', 100, 'application/pdf'),
         ])->assertSessionDoesntHaveErrors()->assertRedirect();
@@ -50,7 +51,7 @@ class MarketplacePortalTest extends TestCase
         $this->assertSame('freelancer', $graduate->role);
         $this->assertFalse($graduate->freelancerProfile->is_verified);
         $this->assertSame($graduate->id, $application->fresh()->user_id);
-        $this->post(route('admin.applications.password-setup', $application))->assertForbidden();
+        $this->post(route('admin.applications.password-setup', $application))->assertNotFound();
         $this->actingAs($this->user('support'))->get(route('support.desk.admin.applications.review', $application))->assertOk()->assertSee($graduate->id)->assertSee('Resend password setup link');
         $resend = route('admin.applications.password-setup', $application);
         $this->post($resend)->assertSessionHasErrors('password_setup');
@@ -58,7 +59,7 @@ class MarketplacePortalTest extends TestCase
         $this->post($resend)->assertSessionHasNoErrors();
         $token = Notification::sent($graduate, ResetPassword::class)->last()->token;
 
-        $this->actingAs($this->user('martin'))->post($resend)->assertForbidden();
+        $this->actingAs($this->user('martin'))->post($resend)->assertNotFound();
         $this->post(route('logout'))->assertRedirect();
         $this->get(route('password.reset', ['token' => $token, 'email' => $email]))->assertOk();
         $password = 'Graduate-Password-2026!';
@@ -114,13 +115,13 @@ class MarketplacePortalTest extends TestCase
         $download = URL::temporarySignedRoute('jobs.download', now()->addMinutes(5), [$job, $application]);
         $this->actingAs($company)->get($download)->assertDownload();
         Subscription::where('user_id', $company->id)->update(['current_period_end' => now()->subDay()]);
-        $this->get(route('jobs.index'))->assertForbidden();
+        $this->get(route('jobs.index'))->assertNotFound();
     }
 
     public function test_account_export_and_deletion_request_stay_with_the_owner(): void
     {
         $client = $this->user('martin');
-        $this->get(route('account-data.download'))->assertRedirect(route('login'));
+        $this->get(route('account-data.download'))->assertNotFound();
         $this->actingAs($client)->get(route('account-data.download'))->assertOk()
             ->assertJsonPath('account.email', $client->email)->assertDontSee('password_hash')->assertDontSee('mohammed@sanaa.test');
         $this->post(route('account-data.delete'), ['confirmation' => '1'])->assertRedirect();
@@ -179,8 +180,8 @@ class MarketplacePortalTest extends TestCase
         $this->get($url)->assertDontSee('edit-profile-overview', false);
         $this->get($url.'?section=portfolio&work='.$public->id)->assertDontSee('edit-work-'.$public->id, false);
         $outsider = User::factory()->freelancer()->create();
-        $this->actingAs($outsider)->patch(route('portfolio.items.update', $private), ['title' => 'Unauthorized'])->assertForbidden();
-        $this->delete(route('portfolio.items.destroy', $private), ['confirmation' => 1])->assertForbidden();
+        $this->actingAs($outsider)->patch(route('portfolio.items.update', $private), ['title' => 'Unauthorized'])->assertNotFound();
+        $this->delete(route('portfolio.items.destroy', $private), ['confirmation' => 1])->assertNotFound();
 
         $this->actingAs($freelancer)->get($url)->assertOk()->assertSee('edit-profile-overview', false)
             ->assertSee('edit-profile-about', false)->assertSee('edit-profile-services', false);
@@ -336,7 +337,7 @@ class MarketplacePortalTest extends TestCase
             && !str_contains($request->body(), 'Typography'));
 
         $this->actingAs($this->user('mohammed'))->get($url)->assertOk()->assertDontSee($label);
-        $this->post(route('jobs.compare', $job))->assertForbidden();
+        $this->post(route('jobs.compare', $job))->assertNotFound();
     }
 
     public function test_account_deletion_protects_linked_history_and_removes_an_unlinked_user(): void
@@ -389,7 +390,7 @@ class MarketplacePortalTest extends TestCase
             ->assertJsonPath('messages.0.id', (string) $messages[1]->id)
             ->assertJsonPath('messages.29.id', (string) $messages[30]->id)
             ->assertJsonPath('has_more', true);
-        $this->actingAs($this->user('lina'))->getJson($older)->assertForbidden();
+        $this->actingAs($this->user('lina'))->getJson($older)->assertNotFound();
     }
 
     public function test_chat_can_send_json_and_link_to_the_other_members_profile(): void
@@ -404,7 +405,7 @@ class MarketplacePortalTest extends TestCase
             ->assertCreated()->assertJsonPath('body', 'Sent without navigation.')->assertJsonStructure(['timestamp', 'time', 'date', 'day']);
         $this->assertDatabaseHas('messages', ['conversation_id' => $conversation->id, 'body' => 'Sent without navigation.']);
         $this->get(route('conversations.show', $conversation))->assertOk()->assertDontSee('Brief assistant');
-        $this->getJson(route('conversations.brief', $conversation))->assertForbidden();
+        $this->getJson(route('conversations.brief', $conversation))->assertNotFound();
         $lastMessage = (string) \App\Models\Message::where('conversation_id', $conversation->id)->max('id');
         $sent = $this->postJson(route('conversations.message', $conversation), ['body' => 'We need a new logo by Friday.'])
             ->assertCreated()->assertJsonPath('sent', true)->json('id');
@@ -415,7 +416,7 @@ class MarketplacePortalTest extends TestCase
             ->assertJsonPath('previews.'.$conversation->id.'.text', 'We need a new logo by Friday.');
         $this->actingAs($freelancer)->getJson($updates)->assertOk()->assertJsonCount(1, 'messages')
             ->assertJsonPath('messages.0.id', $sent)->assertJsonPath('messages.0.sent', false);
-        $this->actingAs($this->user('lina'))->getJson($updates)->assertForbidden();
+        $this->actingAs($this->user('lina'))->getJson($updates)->assertNotFound();
         $this->getJson($summary)->assertOk()->assertJsonMissingPath('previews.'.$conversation->id);
         $this->actingAs($freelancer)->getJson($summary)
             ->assertOk()->assertJsonPath('unread_conversations', 0)->assertJsonMissingPath('threads.'.$conversation->id);
@@ -455,11 +456,11 @@ class MarketplacePortalTest extends TestCase
         $this->getJson(route('conversations.brief', $conversation))->assertOk()->assertJsonPath('aiRemaining', 0);
         \Illuminate\Support\Facades\Http::assertSentCount(1);
         Subscription::where('user_id', $freelancer->id)->update(['current_period_end' => now()->subMinute()]);
-        $this->getJson(route('conversations.brief', $conversation))->assertForbidden();
+        $this->getJson(route('conversations.brief', $conversation))->assertNotFound();
         $this->get(route('conversations.show', $conversation))->assertOk()
             ->assertSee('View membership plans')->assertDontSee('data-brief-url', false);
         $this->get(route('account.member', $client))->assertOk()->assertSee($client->full_name)->assertDontSee($client->email);
-        $this->actingAs($this->user('lina'))->getJson(route('conversations.brief', $conversation))->assertForbidden();
+        $this->actingAs($this->user('lina'))->getJson(route('conversations.brief', $conversation))->assertNotFound();
     }
 
     public function test_admin_pages_show_section_specific_statistics(): void
@@ -598,7 +599,7 @@ class MarketplacePortalTest extends TestCase
         $imageUrl = $response->json('image_url');
         $this->actingAs($freelancer)->get($imageUrl)->assertOk()->assertHeader('Content-Type', 'image/png');
         $this->get(route('conversations.show', $conversation))->assertOk()->assertSee($imageUrl);
-        $this->actingAs($this->user('lina'))->get($imageUrl)->assertForbidden();
+        $this->actingAs($this->user('lina'))->get($imageUrl)->assertNotFound();
     }
 
     public function test_landing_ads_are_admin_managed_and_only_show_during_their_schedule(): void
@@ -612,7 +613,7 @@ class MarketplacePortalTest extends TestCase
             'target_url' => 'https://example.com/workshop', 'sort_order' => 1,
             'starts_at' => now()->addDay()->format('Y-m-d\TH:i'), 'ends_at' => now()->addDays(2)->format('Y-m-d\TH:i'),
         ];
-        $this->actingAs($this->user('martin'))->post(route('admin.ads.save'), $adData)->assertForbidden();
+        $this->actingAs($this->user('martin'))->post(route('admin.ads.save'), $adData)->assertNotFound();
         $this->actingAs($this->user('admin'))->post(route('admin.ads.save'), $adData)->assertSessionHasNoErrors()
             ->assertRedirect(route('admin.ads.index'));
         $ad = \App\Models\LandingAd::where('title', $adData['title'])->firstOrFail();
@@ -710,7 +711,7 @@ class MarketplacePortalTest extends TestCase
         $url = route('blocks.arrange', $item);
         $data = ['order'=>[$block->id], 'palette'=>[$block->id=>'#123456, #abcdef']];
         $other = User::where('role', 'freelancer')->whereKeyNot($owner->id)->firstOrFail();
-        $this->actingAs($other)->patch($url, $data)->assertForbidden();
+        $this->actingAs($other)->patch($url, $data)->assertNotFound();
         $this->actingAs($owner)->get(route('blocks.edit', $item))->assertOk()->assertSee('Colours in display order');
         $this->patch($url, ['palette'=>[$block->id=>'oops']] + $data)->assertSessionHasErrors('palette.'.$block->id);
         $this->patch($url, $data)->assertSessionHasNoErrors();
@@ -755,7 +756,7 @@ class MarketplacePortalTest extends TestCase
         $this->assertTrue($plan->enables('pulse_ai'));
         $this->assertTrue($plan->enables('visibility_insights'));
         $this->assertContains('7 AI briefs a day', $plan->features['benefits']);
-        $this->post($save, $data)->assertForbidden();
+        $this->post($save, $data)->assertNotFound();
     }
 
     public function test_company_plan_limits_existing_company(): void
@@ -768,7 +769,7 @@ class MarketplacePortalTest extends TestCase
         $this->actingAs($admin)->post($save, $data)->assertSessionHasNoErrors();
         $job = JobOpening::factory()->create(['client_id'=>$owner->id]);
         $this->actingAs($owner)->post(route('jobs.store'), ['title'=>'A role','overview'=>'Our goal'])->assertSessionHasErrors('title');
-        $this->post(route('jobs.compare', $job))->assertForbidden();
+        $this->post(route('jobs.compare', $job))->assertNotFound();
         $this->get(route('jobs.show', $job))->assertOk()->assertViewHas('canCompare', false);
         $this->actingAs($admin)->post($save, ['job_limit'=>5,'compare_applicants'=>1,'delivery_ai'=>1]+$data)->assertSessionHasNoErrors();
         $this->actingAs($owner)->get(route('jobs.show', $job))->assertOk()->assertViewHas('canCompare', true);
@@ -790,13 +791,13 @@ class MarketplacePortalTest extends TestCase
         $this->get($video)->assertOk();
         $this->actingAs($this->user('martin'))->get($cover)->assertNotFound();
         $this->get($video)->assertNotFound();
-        $this->actingAs($owner)->patch(route('portfolio.selected'), ['selected'=>[$item->id]])->assertForbidden();
+        $this->actingAs($owner)->patch(route('portfolio.selected'), ['selected'=>[$item->id]])->assertNotFound();
         $item->update(['is_public'=>true]);
         $this->patch(route('portfolio.selected'), ['selected'=>[$item->id,$item->id]])->assertSessionHasErrors('selected.0');
         $this->patch(route('portfolio.selected'), ['selected'=>[$item->id]])->assertSessionHasNoErrors();
         $this->assertSame(-3, $item->refresh()->position);
         $this->get(route('portfolio.edit'))->assertOk()->assertSee('Edit selected work');
-        $this->actingAs(User::where('role','freelancer')->whereKeyNot($owner->id)->firstOrFail())->patch(route('portfolio.selected'), ['selected'=>[$item->id]])->assertForbidden();
+        $this->actingAs(User::where('role','freelancer')->whereKeyNot($owner->id)->firstOrFail())->patch(route('portfolio.selected'), ['selected'=>[$item->id]])->assertNotFound();
     }
 
     public function test_job_filters_are_preserved_on_the_next_page(): void
@@ -860,7 +861,7 @@ class MarketplacePortalTest extends TestCase
         $item = PortfolioItem::factory()->create(['freelancer_id' => $owner->id, 'is_public' => true]);
         $url = route('portfolio.reaction', $item);
 
-        $this->putJson($url, ['active' => true])->assertUnauthorized();
+        $this->putJson($url, ['active' => true])->assertNotFound();
         $this->actingAs($client)->putJson($url, ['active' => true])->assertExactJson(['active' => true, 'count' => 1]);
         $this->putJson($url, ['active' => true])->assertExactJson(['active' => true, 'count' => 1]);
         $this->assertDatabaseHas('reactions', ['portfolio_item_id' => $item->id, 'user_id' => $client->id]);
@@ -906,7 +907,7 @@ class MarketplacePortalTest extends TestCase
         $week = route('workspace.pulse', ['timezone' => 'Asia/Amman']);
         $payments = route('workspace.pulse', ['tab' => 'payments', 'timezone' => 'Asia/Amman']);
 
-        $this->actingAs($this->user('martin'))->getJson($week)->assertForbidden();
+        $this->actingAs($this->user('martin'))->getJson($week)->assertNotFound();
         $this->actingAs($project->freelancer)->getJson($week)->assertOk()
             ->assertJsonFragment(['url' => route('projects.show', $project)]);
         $this->getJson($payments)->assertOk()->assertJsonFragment(['detail' => 'Client deposit paid · USD 123.45']);

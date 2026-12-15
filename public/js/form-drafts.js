@@ -27,13 +27,16 @@
             form.closest('dialog')?.id, form.id, form.elements._method?.value, form.elements.account_type?.value, fields.map(el => el.name)]);
         const get = el => ['checkbox','radio'].includes(el.type) ? el.checked :
             el.multiple ? [...el.selectedOptions].map(o => o.value) : el.value;
-        const old = safe(() => JSON.parse(sessionStorage.getItem(key)));
+        let old = safe(() => JSON.parse(sessionStorage.getItem(key)));
+        const topic = fields.findIndex(el => el.name === 'scope' && el.tagName === 'SELECT');
+        if (old && (!Array.isArray(old.values) || old.values.length !== fields.length ||
+            (topic !== -1 && !Array.from(fields[topic].options).some(o => o.value === old.values[topic])))) {
+            safe(() => sessionStorage.removeItem(key));
+            old = null;
+        }
         const initial = fields.map(get);
         const id = old?.id || Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,'0')).join('');
-        const topic = fields.findIndex(el => el.name === 'scope');
-        const expired = topic !== -1 && old && !Array.from(fields[topic].options).some(o => o.value === old.values[topic]);
-        if (expired) safe(() => sessionStorage.removeItem(key));
-        if (!expired && Array.isArray(old?.values)) {
+        if (old) {
             fields.forEach((el,i) => {
                 const v = old.values[i];
                 if (el.multiple && Array.isArray(v)) {
