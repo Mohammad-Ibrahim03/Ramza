@@ -60,10 +60,23 @@ class Project extends Model
             'in_progress' => 1,
             'delivered' => 2,
             'awaiting_final_payment' => 3,
-            'released', 'disputed' => 4,
+            'released' => 4,
+            'disputed' => $this->final_paid_at ? 4 : ($this->delivered_at ? 3 : 1),
             'completed' => 5,
             default => -1,
         };
+    }
+
+    public function canDispute(): bool
+    {
+        return in_array($this->status, ['in_progress', 'awaiting_final_payment'], true)
+            || ($this->status === 'released' && $this->objection_ends_at?->isFuture());
+    }
+
+    public function canDisputeNonpayment(): bool
+    {
+        return $this->status === 'awaiting_final_payment' && $this->delivered_at
+            && $this->delivered_at->copy()->addHours(72)->lte(now());
     }
 
     public function canReview(): bool

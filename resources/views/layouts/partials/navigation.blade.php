@@ -4,7 +4,9 @@
         <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="main-nav-links" hidden data-nav-toggle>Menu <span aria-hidden="true">&#9776;</span></button>
         <div class="nav-links" id="main-nav-links">
             @auth
-                @if($viewer->role === 'admin')
+                @if($viewer->role === 'support')
+                    <a class="nav-link-item" href="{{ route('admin.support.index') }}">Workspace</a>
+                @elseif($viewer->role === 'admin')
                     @include('layouts.partials.nav-link', ['destination' => 'admin.index', 'activeOn' => ['admin.*'], 'label' => 'Admin overview', 'icon' => '&#9671;'])
                 @else
                     @include('layouts.partials.nav-link', ['destination' => 'home', 'activeOn' => ['home','projects.*','proposals.*','tickets.*'], 'label' => 'Workspace', 'icon' => '&#9671;'])

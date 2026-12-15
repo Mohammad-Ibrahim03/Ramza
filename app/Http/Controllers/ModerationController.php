@@ -18,6 +18,7 @@ class ModerationController extends Controller
     public function decide(Request $request, AuditLog $case, MarketplaceEvents $events, AccountDeletion $deletion)
     {
         $isReview = $case->action === 'review.reported';
+        abort_unless($request->user()->role === ($isReview ? 'support' : 'admin'), 403);
         abort_unless($isReview || $case->action === 'privacy.deletion_requested', 404);
         $actions = $isReview ? ModerationDecision::REVIEW_ACTIONS : ModerationDecision::DELETION_ACTIONS;
         $data = $request->validate([
@@ -38,8 +39,13 @@ class ModerationController extends Controller
             $note = $data['note'] ?? null;
             $visibilityChanged = false;
 
-            if ($isReview && $action !== 'dismissed') {
-                $review = Review::lockForUpdate()->findOrFail($case->entity_id);
+            $review = $isReview ? Review::lockForUpdate()->find($case->entity_id) : null;
+            if ($isReview) {
+                abort_if(AuditLog::where('action', 'review.reported')->where('entity_id', $case->entity_id)
+                    ->where('id', '>', $case->id)->exists(), 409, 'Resolve the latest report instead.');
+                abort_if(!$review && $action !== 'dismissed', 404);
+            }
+            if ($review) {
                 $hiddenAt = $action === 'hide_comment' ? ($review->comment_hidden_at ?? now()) : null;
                 $review->forceFill(['comment_hidden_at' => $hiddenAt]);
                 $visibilityChanged = $review->isDirty('comment_hidden_at');

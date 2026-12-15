@@ -13,9 +13,17 @@ class Subscription extends Model
     protected $guarded = ['id', 'status', 'created_at'];
     const UPDATED_AT = null;
 
+    public static function paidPlan(string $userId, string $audience): ?Plan
+    {
+        return Plan::where('audience', $audience)->where('price_cents', '>', 0)
+            ->whereIn('id', self::where('user_id', $userId)->where('status', 'active')
+                ->where('current_period_end', '>', now())->select('plan_id'))
+            ->orderByDesc('price_cents')->first();
+    }
+
     public static function allowsBriefAssistant(string $userId): bool
     {
-        return self::hasActivePaidPlan($userId);
+        return self::paidPlan($userId, 'freelancer') !== null;
     }
 
     public static function hasActivePaidPlan(string $userId): bool

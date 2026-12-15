@@ -1,4 +1,4 @@
-<header class="panel work-studio-hero"><div><a class="text-link page-back" href="{{ route('admin.section', ['section' => 'applications', 'application_status' => $application->status]) }}">&larr; Application queue</a><h1>{{ $application->applicant_name }}</h1><p>{{ ucfirst($application->kind) }} application</p></div><span class="pill">{{ ucfirst($application->status) }}</span></header>
+<header class="panel work-studio-hero"><div><a class="text-link page-back" href="{{ route(auth()->user()->role === 'support' ? 'admin.operations' : 'admin.section', ['section' => 'applications', 'application_status' => $application->status]) }}">&larr; Application queue</a><h1>{{ $application->applicant_name }}</h1><p>{{ ucfirst($application->kind) }} application</p></div><span class="pill">{{ ucfirst($application->status) }}</span></header>
 <section class="panel section"><h2>Application details</h2>
     <p>{{ $application->applicant_email }} · {{ ucfirst($application->kind) }} · {{ ucfirst($application->status) }}</p>
     <dl class="contract-details">
@@ -18,12 +18,12 @@
         @foreach($application->documents as $index => $document)<a href="{{ URL::temporarySignedRoute('admin.applications.document', now()->addMinutes(10), [$application, $index]) }}">Download {{ $document['type'] }}</a>@endforeach
     </div>
     @foreach($application->ai_result['findings'] ?? [] as $finding)<p>{{ $finding }}</p>@endforeach
-    @if($application->status === 'pending')
+    @if(auth()->user()->role === 'support' && $application->status === 'pending')
     <form method="POST" class="form-grid" action="{{ route('admin.applications.decide', $application) }}">@csrf
         <label>Decision<select class="form-select" name="decision"><option value="approved">Approve</option><option value="rejected">Reject</option></select></label>
         <label>Reason for rejection<textarea class="form-control" name="reason"></textarea></label><button class="btn btn-primary">Record decision</button>
     </form>@endif
-    @if($application->status === 'approved' && $application->user_id)
+    @if(auth()->user()->role === 'support' && $application->status === 'approved' && $application->user_id)
         <h3>Password setup</h3>
         <p>The applicant sets their own password using a time-limited link sent to their application email.</p>
         <form method="POST" action="{{ route('admin.applications.password-setup', $application) }}">@csrf

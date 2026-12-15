@@ -27,6 +27,11 @@ class LandingAdController extends Controller
             ->where('title', 'like', '%'.$search.'%')->orWhere('sponsor_name', 'like', '%'.$search.'%')))
             ->orderBy('sort_order')->orderBy('id')->paginate(12)->withQueryString();
 
+        if ($request->header('X-Ramza-Search') === 'results') {
+            return response()->view('marketplace.partials.ads-results', compact('ads'))
+                ->header('Cache-Control', 'private, no-store')->header('X-Ramza-Search', 'results');
+        }
+
         return view('marketplace.admin', ['section' => 'ads', 'days' => 30, 'ads' => $ads]);
     }
 

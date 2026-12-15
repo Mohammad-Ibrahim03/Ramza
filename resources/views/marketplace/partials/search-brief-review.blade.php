@@ -17,7 +17,7 @@
             <button type="button" class="btn btn-outline-primary" data-brief-skip hidden>Skip</button>
             <button type="button" class="btn btn-primary" data-brief-use hidden>Use brief to find talent</button>
         </div>
-        <small class="text-muted">Project notes are sent to Gemini after contact details are masked.</small>
+        <small class="text-muted">Only selected work keywords are shared with Gemini.</small>
     </form>
 </aside>
-<script src="{{ asset('js/search-brief-review.js') }}?v=full-height-chat" defer></script>
+<script src="{{ asset('js/search-brief-review.js') }}?v=brief-context" defer></script>

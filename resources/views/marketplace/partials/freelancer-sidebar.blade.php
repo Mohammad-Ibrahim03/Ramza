@@ -11,6 +11,7 @@
             ['workspace.projects', 'Projects', 'workspace'],
             ['calendar.index', 'Calendar', 'calendar'],
             ['portfolio.edit', 'My work', 'catalog'],
+            ['cv-lab.index', 'CV Lab', 'document'],
             ['jobs.index', 'Jobs', 'workspace'],
             ['subscriptions.index', 'Membership', 'billing'],
             ['support.index', 'Support', 'shield'],

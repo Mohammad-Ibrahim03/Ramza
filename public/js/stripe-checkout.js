@@ -41,16 +41,19 @@
             event.preventDefault();
             if (button.disabled) return;
             button.disabled = true;
+            form.classList.add('payment-pending');
             status.textContent = 'Confirming with Stripe…';
             try {
                 const confirmation = await actions.confirm({ redirect: 'if_required' });
                 if (confirmation.type === 'error') {
+                    form.classList.remove('payment-pending');
                     status.textContent = confirmation.error.message;
                     button.disabled = false;
                     return;
                 }
                 window.location.assign(root.dataset.return);
             } catch {
+                form.classList.remove('payment-pending');
                 status.textContent = 'Stripe could not confirm the payment. Refresh to check its status before trying again.';
             }
         });

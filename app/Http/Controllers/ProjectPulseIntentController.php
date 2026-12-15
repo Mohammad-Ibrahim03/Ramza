@@ -12,6 +12,11 @@ class ProjectPulseIntentController extends Controller
     {
         $validated = $request->validate(['question' => ['required', 'string', 'max:180']]);
 
+        $plan = \App\Models\Subscription::paidPlan($request->user()->id, 'freelancer');
+        if (! ($plan?->features['pulse_ai'] ?? false)) {
+            return response()->json(['intent' => null], headers: ['Cache-Control' => 'private, no-store']);
+        }
+
         return response()->json(['intent' => $gemini->classify(trim($validated['question'])) ?: null],
             headers: ['Cache-Control' => 'private, no-store']);
     }

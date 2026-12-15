@@ -12,7 +12,7 @@ class AdminUserController extends Controller
 {
     public function index()
     {
-        return $this->page('list', ['users' => User::latest('created_at')->orderByDesc('id')->paginate(15)]);
+        return $this->page('list', ['users' => User::when(request('role') === 'support', fn ($query) => $query->where('role', 'support'))->latest('created_at')->orderByDesc('id')->paginate(15)->withQueryString()]);
     }
 
     public function show(User $user)

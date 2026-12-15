@@ -4,7 +4,7 @@ namespace App\Services\Ai;
 
 use App\Models\JobApplication;
 use App\Models\JobOpening;
-use Illuminate\Support\Facades\Process;
+use App\Services\CvReader;
 use Illuminate\Support\Facades\Storage;
 
 class ApplicantReview
@@ -18,12 +18,12 @@ class ApplicantReview
             return ['criteria' => [], 'ranked' => collect(), 'unreadable' => collect()];
         }
 
-        $binary = config('marketplace.pdftotext') ?: 'pdftotext';
+        $reader = app(CvReader::class);
         $ranked = collect();
         $unreadable = collect();
 
         foreach ($job->applications()->with('freelancer')->orderBy('id')->lazy() as $application) {
-            $text = $this->extract($application, $binary);
+            $text = $this->extract($application, $reader);
             if ($text === '') {
                 $unreadable->push($application);
                 continue;
@@ -48,24 +48,13 @@ class ApplicantReview
         return ['criteria' => $criteria, 'ranked' => $ranked->sortByDesc('score')->values(), 'unreadable' => $unreadable];
     }
 
-    private function extract(JobApplication $application, string $binary): string
+    private function extract(JobApplication $application, CvReader $reader): string
     {
         $disk = Storage::disk('local');
         if (!$application->cv_path || !$disk->exists($application->cv_path)) {
             return '';
         }
 
-        try {
-            $path = $disk->path($application->cv_path);
-            $python = config('marketplace.pdf_python');
-            $command = $python && !config('marketplace.pdftotext')
-                ? [$python, '-X', 'utf8', __DIR__.'/extract_cv.py', $path]
-                : [$binary, '-enc', 'UTF-8', $path, '-'];
-            $result = Process::timeout(5)->run($command);
-
-            return $result->successful() ? trim(preg_replace('/\s+/u', ' ', $result->output()) ?? '') : '';
-        } catch (\Symfony\Component\Process\Exception\RuntimeException | \Illuminate\Process\Exceptions\ProcessTimedOutException) {
-            return '';
-        }
+        return trim(preg_replace('/\s+/u', ' ', $reader->text($disk->path($application->cv_path))) ?? '');
     }
 }

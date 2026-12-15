@@ -4,7 +4,13 @@
 
 @section('content')
 <header class="page-heading"><p class="eyebrow">Membership</p><h1>Membership plans</h1>
-    <p>Paid plans use Stripe Sandbox.</p>
+    @if(auth()->user()->role === 'client')
+        <p>Finding talent and seeing match percentages are always free. Pay only for hiring tools.</p>
+        <a class="text-link" href="{{ route('talent.index') }}">Find talent for free &nearr;</a>
+    @else
+        <p>Start free. Upgrade for CV Lab, AI proposals and more visibility.</p>
+    @endif
+    <small>Paid plans use Stripe Sandbox.</small>
     @if($subscription)
         <p>{{ $currentPlan?->name ?? 'Membership' }} · {{ $stripe && !$stripe->cancel_at_period_end ? 'Next renewal' : 'Access through' }}
             @include('layouts.partials.local-time', ['value' => $subscription->current_period_end, 'format' => 'date'])</p>

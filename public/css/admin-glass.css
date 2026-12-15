@@ -167,24 +167,24 @@ body.admin-glass-page {
 
 @media (min-width: 731px) {
     .admin-stage .admin-console.is-compact { grid-template-columns: 3.75rem minmax(0, 1fr); }
-    .admin-console.is-compact .admin-rail-menu { width: 100%; padding-inline: .45rem; transition: width .18s ease; }
+    .admin-console.is-compact .admin-rail-menu { width: 100%; padding-inline: .45rem; }
     .admin-console.is-compact .admin-brand-icon { display: block; }
     .admin-console.is-compact .admin-brand { flex-direction: row; align-items: center; gap: .45rem; margin-inline-start: .45rem; }
     .admin-console.is-compact .admin-brand small { display: none; }
     .admin-console.is-compact .admin-rail-label { opacity: 0; }
+    .admin-console.is-compact .admin-rail:has(a:focus-visible) { width: clamp(12.5rem, 19vw, 15rem); }
     .admin-console.is-compact .admin-rail-menu:has(a:focus-visible) {
-        width: clamp(12.5rem, 19vw, 15rem);
         box-shadow: 14px 10px 32px #10091b78;
     }
     .admin-console.is-compact .admin-rail-menu:has(a:focus-visible) .admin-rail-label { opacity: 1; }
 }
 
 @media (hover: hover) and (min-width: 731px) {
-    .admin-console.is-compact .admin-rail-menu:hover {
-        width: clamp(12.5rem, 19vw, 15rem);
+    .admin-console.is-compact .admin-rail[data-peek] { width: clamp(12.5rem, 19vw, 15rem); }
+    .admin-console.is-compact .admin-rail[data-peek] .admin-rail-menu {
         box-shadow: 14px 10px 32px #10091b78;
     }
-    .admin-console.is-compact .admin-rail-menu:hover .admin-rail-label { opacity: 1; }
+    .admin-console.is-compact .admin-rail[data-peek] .admin-rail-menu .admin-rail-label { opacity: 1; }
 }
 
 @media (max-width: 730px) {
@@ -251,3 +251,26 @@ body.admin-glass-page {
     text-align: center;
     pointer-events: none;
 }
+
+@media (min-width: 731px) {
+    .admin-rail { width: 100%; }
+}
+
+@media (min-width: 731px) and (prefers-reduced-motion: no-preference) {
+    .admin-console.is-compact .admin-rail { transition: width .18s ease; }
+}
+
+.admin-job-list .admin-job-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    min-width: 10rem;
+    max-width: 24rem;
+    line-height: 1.4;
+}
+.admin-job-list td:is(:nth-child(5),:nth-child(6)) { width: 1%; white-space: nowrap; }
+.admin-job-list td :is(.pill,.btn) { white-space: nowrap; flex-shrink: 0; }
+.table-responsive:has(> .admin-job-list) { max-width: 100%; overflow-x: auto; }

@@ -19,6 +19,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/landing/reels/{reel}', [PortfolioMediaController::class, 'landingReel'])
     ->where('reel', '[a-z-]+')->name('landing.reel');
+Route::get('/portfolio/blocks/{block}/{side?}', [\App\Http\Controllers\PortfolioBlockController::class, 'show'])
+    ->whereUuid('block')->whereIn('side',['main','after'])->middleware('throttle:240,1,portfolio.blocks')->name('blocks.show');
 Route::get('/portfolio/media/{item}', [PortfolioMediaController::class, 'show'])->middleware('throttle:60,1,portfolio.media')->name('portfolio.media');
 Route::get('/portfolio/reels/{item}', [PortfolioMediaController::class, 'reel'])->whereUuid('item')
     ->middleware('throttle:60,1,portfolio.reel')->name('portfolio.reel');
@@ -53,6 +55,7 @@ Route::middleware(['auth', 'role:client,freelancer'])->group(function () {
         ->middleware('throttle:20,1,stripe.return')->name('stripe.return');
     Route::get('/checkout/stripe', [\App\Http\Controllers\StripeCheckoutController::class, 'show'])
         ->middleware('throttle:20,1,stripe.checkout')->name('stripe.checkout');
+    Route::post('/projects/{project}/dispute', [TicketController::class, 'store'])->name('tickets.store');
     Route::get('/jobs', [JobBoardController::class, 'index'])->name('jobs.index');
     Route::get('/jobs/{job}', [JobBoardController::class, 'show'])->name('jobs.show');
 });
@@ -69,7 +72,6 @@ Route::middleware(['auth', 'role:client'])->group(function () {
     Route::post('/projects/{project}/pay', [ProjectController::class, 'pay'])->middleware('throttle:10,1,projects.pay')->name('projects.pay');
     Route::post('/projects/{project}/complete', [ProjectController::class, 'complete'])->name('projects.complete');
     Route::post('/projects/{project}/tip', [ProjectController::class, 'tip'])->middleware('throttle:6,1,projects.tip')->name('projects.tip');
-    Route::post('/projects/{project}/dispute', [TicketController::class, 'store'])->name('tickets.store');
     Route::post('/jobs', [JobBoardController::class, 'store'])->name('jobs.store');
     Route::patch('/jobs/{job}', [JobBoardController::class, 'update'])->name('jobs.update');
     Route::delete('/jobs/{job}', [JobBoardController::class, 'destroy'])->name('jobs.destroy');
@@ -82,12 +84,24 @@ Route::middleware(['auth', 'role:freelancer'])->group(function () {
         ->middleware('throttle:30,1,workspace.pulse')->name('workspace.pulse');
     Route::post('/workspace/pulse/intent', \App\Http\Controllers\ProjectPulseIntentController::class)
         ->middleware('throttle:5,1,workspace.pulse.intent')->name('workspace.pulse.intent');
+    Route::patch('/account/profile-link', [AccountController::class, 'profileLink'])->middleware('throttle:8,1,account.profile-link')->name('account.profile-link');
+    Route::controller(\App\Http\Controllers\CvLabController::class)->middleware(\App\Http\Middleware\PaidCvLab::class)->prefix('workspace/cv-lab')->name('cv-lab.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/read', 'read')->middleware('throttle:5,1,cv.read')->name('read');
+        Route::post('/download/{format}', 'download')->whereIn('format',['docx','pdf'])->middleware('throttle:10,1,cv.download')->name('download');
+        Route::post('/adopt', 'adopt')->middleware('throttle:3,1,cv.adopt')->name('adopt');
+    });
     Route::get('/workspace/calendar', [ProjectCalendarController::class, 'index'])->name('calendar.index');
     Route::get('/workspace/projects', [DashboardController::class, 'projects'])->name('workspace.projects');
     Route::patch('/workspace/calendar/{project}/checklist/{item}', [ProjectCalendarController::class, 'update'])
         ->whereUuid('project')->whereNumber('item')->middleware('throttle:30,1,calendar.checklist')->name('calendar.checklist');
     Route::post('/conversations/{conversation}/proposals', [ProposalController::class, 'store'])->name('proposals.store');
     Route::post('/projects/{project}/deliver', [ProjectController::class, 'deliver'])->middleware('throttle:10,1,projects.deliver')->name('projects.deliver');
+    Route::controller(\App\Http\Controllers\PortfolioBlockController::class)->prefix('/my-work/items/{item}/sections')->group(function () {
+        Route::get('/', 'edit')->name('blocks.edit');
+        Route::post('/', 'store')->middleware('throttle:20,1,blocks.add')->name('blocks.store');
+        Route::patch('/', 'arrange')->middleware('throttle:30,1,blocks.sort')->name('blocks.arrange');
+    });
     Route::get('/my-work', [PortfolioController::class, 'edit'])->name('portfolio.edit');
     Route::get('/my-work/add', [PortfolioController::class, 'create'])->name('portfolio.create');
     Route::patch('/my-work', [PortfolioController::class, 'update'])->middleware('throttle:10,1,portfolio.update')->name('portfolio.update');

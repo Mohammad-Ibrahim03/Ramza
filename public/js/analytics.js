@@ -12,6 +12,8 @@
         const data = new FormData();
         Object.entries({_token: token, consent: 'yes', session_id: id, event, path: location.pathname})
             .forEach(([key, value]) => data.append(key, value));
+        const work = document.querySelector('.portfolio-detail[data-work-id]');
+        if (event === 'page_view' && work) data.append('work_id', work.dataset.workId);
         if (duration !== '') data.append('duration_ms', duration);
         for (const profile of profiles) data.append('profiles[]', profile);
         navigator.sendBeacon(endpoint, data);

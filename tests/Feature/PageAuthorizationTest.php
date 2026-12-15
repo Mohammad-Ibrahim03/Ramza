@@ -14,16 +14,31 @@ class PageAuthorizationTest extends TestCase
 {
     use DatabaseTransactions;
 
-    public function test_all_admin_routes_require_an_active_admin(): void
+    public function test_staff_routes_enforce_the_assigned_role(): void
     {
         $adminRoutes = collect(Route::getRoutes()->getRoutes())
             ->filter(fn ($route) => $route->uri() === 'admin' || str_starts_with($route->uri(), 'admin/'));
         $this->assertNotEmpty($adminRoutes);
         foreach ($adminRoutes as $route) {
             $this->assertContains('auth', $route->gatherMiddleware(), $route->uri());
-            $this->assertContains('role:admin', $route->gatherMiddleware(), $route->uri());
+            $guard = match ($route->getName()) {
+                'admin.support.message','admin.applications.decide','admin.applications.password-setup','admin.tickets.resolve' => 'role:support',
+                'admin.support.index','admin.support.show','admin.applications.review','admin.applications.document',
+                'admin.projects.show','admin.projects.preview','admin.moderation.decide','admin.operations' => 'role:admin,support',
+                default => 'role:admin',
+            };
+            $this->assertContains($guard, $route->gatherMiddleware(), $route->uri());
         }
 
+        $this->actingAs(User::factory()->create(['role'=>'support']));
+        $this->get('/admin/support')->assertOk()->assertSee('Unresolved reports');
+        foreach (['applications','reported-reviews','disputes'] as $queue) {
+            $this->get('/admin/operations/'.$queue)->assertOk()->assertDontSee('Landing ads');
+        }
+        foreach (['/admin','/admin/users','/admin/manage/billing','/admin/ads'] as $restricted) {
+            $this->get($restricted)->assertForbidden();
+        }
+        auth()->logout();
         $pages = ['/admin', '/admin/support', '/admin/ads', '/admin/projects/missing',
             '/admin/applications/missing', '/admin/support/missing'];
         foreach (['applications', 'disputes', 'projects', 'moderation', 'catalog', 'billing'] as $section) {

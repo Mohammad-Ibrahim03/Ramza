@@ -4,9 +4,9 @@
     $isWork = $icon === 'heart';
 @endphp
 <div @class(['reaction-control', 'reaction-control--work' => $isWork && !($alignLeft ?? false)])>
-    <{{ $tag }} class="btn btn-outline-primary btn-sm reaction-button"
+    <{{ $tag }} class="{{ $tag === 'span' ? 'reaction-total' : 'btn btn-outline-primary btn-sm reaction-button' }}"
         @if($canReact)
-            type="button" data-reaction="{{ $action }}" data-token="{{ csrf_token() }}"
+            type="button" data-reaction="{{ parse_url($action, PHP_URL_PATH) }}" aria-label="{{ $isWork ? 'Like project' : 'Like review' }}" data-token="{{ csrf_token() }}"
             aria-pressed="{{ $record->reacted ? 'true' : 'false' }}"
         @elseif(auth()->guest())
             href="{{ route('login') }}"
@@ -21,7 +21,7 @@
                 <path d="M7 10v11m0-11H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3m0-11 5-7c2 0 3 2 2 4l-1 3h6a2 2 0 0 1 2 2.4l-1.5 7a2 2 0 0 1-2 1.6H7"/>
             @endif
         </svg>
-        <span class="reaction-label">Like</span>
+        @if($tag !== 'span')<span class="reaction-label">Like</span>@else<span class="visually-hidden">Likes</span>@endif
         <span data-reaction-count>{{ $record->reactions_count }}</span>
     </{{ $tag }}>
     @if($canReact)<span data-reaction-status role="status"></span>@endif

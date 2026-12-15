@@ -1,7 +1,7 @@
 @php($projectRoute = $projectAudience === 'admin' ? 'admin.projects.show' : 'projects.show')
     <div class="workspace-projects">
         @forelse($projects as $project)
-            <article class="panel workspace-project" data-state="{{ $project->status }}">
+            <article class="panel workspace-project" @if($projectAudience === 'admin') data-local-search="{{ $project->proposal?->displayTitle() }} {{ $project->client?->full_name }} {{ $project->freelancer?->full_name }} {{ $project->id }}" @endif data-state="{{ $project->status }}">
                 <div class="workspace-project-top">
                     <span class="workspace-project-icon">@include('layouts.partials.icon', ['icon' => 'workspace'])</span>
                     @include('marketplace.partials.project-status')

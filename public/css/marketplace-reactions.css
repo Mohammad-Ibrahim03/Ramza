@@ -44,3 +44,9 @@ html[data-bs-theme="light"] .popular-work-cover { background: #eee5f8; color: #3
     clip-path: inset(50%);
     white-space: nowrap;
 }
+
+.profile-preview-item {display:flex;flex-direction:column;min-width:0}
+.profile-preview-item .reaction-control{margin-top:auto;padding:.5rem 0 0}
+.reaction-total {display:inline-flex;align-items:center;gap:.45rem;font-size:.9rem;opacity:.85}
+.reaction-control .reaction-button[aria-pressed=true] .reaction-icon{color:#cf437a;fill:currentColor}
+.reaction-control .reaction-button[aria-pressed=true][aria-label="Like review"] .reaction-icon{color:#9664e9}

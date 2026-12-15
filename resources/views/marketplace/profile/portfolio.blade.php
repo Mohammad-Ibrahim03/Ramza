@@ -2,7 +2,7 @@
     <div><h1 id="profile-section-heading">My work</h1><p>{{ $items->total() }} {{ Str::plural('project', $items->total()) }} in this portfolio</p></div>
     <nav class="profile-layout-picker" aria-label="Portfolio display">
         @foreach(['mosaic', 'grid'] as $layout)
-            <a href="{{ route('talent.show', [$user->id, 'section' => 'portfolio', 'layout' => $layout]) }}"
+            <a href="{{ \App\Support\ProfileUrl::to([$user->id, 'section' => 'portfolio', 'layout' => $layout]) }}"
                 @if($display === $layout) aria-current="true" @endif>{{ ucfirst($layout) }}</a>
         @endforeach
     </nav>
@@ -23,11 +23,11 @@
     @forelse($items as $item)
         @php
             $cover = $item->media_kind === 'image'
-                ? ($item->storage_path ? route('portfolio.media', $item) : $item->media_url)
-                : $item->cover_url;
+                ? ($item->storage_path ? route('portfolio.media', $item) : $item->coverPreview($item->media_url))
+                : $item->coverPreview($item->cover_url);
         @endphp
         <article class="panel portfolio-cover-card">
-        <a class="portfolio-card-link" href="{{ route('talent.show', [$user->id, 'section' => 'portfolio', 'layout' => $display, 'work' => $item->id, 'page' => $items->currentPage()]) }}">
+        <a class="portfolio-card-link" href="{{ \App\Support\ProfileUrl::to([$user->id, 'section' => 'portfolio', 'layout' => $display, 'work' => $item->id, 'page' => $items->currentPage()]) }}">
             <div class="portfolio-cover">
                 @if($cover)<img loading="lazy" src="{{ $cover }}" alt="">@endif
                 @if($item->media_kind === 'video_embed')<span class="portfolio-play" aria-label="Video">&#9654;</span>

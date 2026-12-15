@@ -232,15 +232,4 @@
         }
     });
     more.addEventListener('click', () => load(more.textContent === 'Retry' ? retryPage : page + 1));
-
-    if (pulse.hasAttribute('data-auto-open')) {
-        try {
-            if (!sessionStorage.getItem('ramza-project-pulse-shown')) {
-                sessionStorage.setItem('ramza-project-pulse-shown', '1');
-                open();
-            }
-        } catch {
-            // The launcher remains available when session storage is disabled.
-        }
-    }
 })();

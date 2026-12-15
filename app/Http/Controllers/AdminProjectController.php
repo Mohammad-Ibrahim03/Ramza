@@ -12,6 +12,7 @@ class AdminProjectController extends Controller
 {
     public function show(Project $project)
     {
+        abort_if(auth()->user()->role === 'support' && !Ticket::where('project_id', $project->id)->exists(), 403);
         $project->load(['proposal.invoice', 'client', 'freelancer']);
         $payments = Payment::where('project_id', $project->id)->latest()->orderBy('id')->paginate(12, pageName: 'payments_page')->withQueryString();
         $ticket = Ticket::where('project_id', $project->id)->first();
@@ -25,6 +26,7 @@ class AdminProjectController extends Controller
 
     public function preview(Project $project, Deliverable $deliverable)
     {
+        abort_if(auth()->user()->role === 'support' && !Ticket::where('project_id', $project->id)->exists(), 403);
         $disk = Storage::disk('local');
         abort_unless($deliverable->project_id === $project->id && $deliverable->preview_url
             && $disk->exists($deliverable->preview_url), 404);

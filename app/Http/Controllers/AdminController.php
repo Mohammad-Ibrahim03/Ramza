@@ -60,6 +60,11 @@ class AdminController extends Controller
             return response()->view('marketplace.admin.overview', compact('section', 'days') + $payload)
                 ->header('Cache-Control', 'private, no-store')->header('X-Ramza-Workspace', 'fragment');
         }
+        if ($section === 'projects' && $request->header('X-Ramza-Search') === 'results') {
+            return response()->view('marketplace.partials.projects-results', $payload)
+                ->header('Cache-Control', 'private, no-store')->header('X-Ramza-Search', 'results');
+        }
+
         if ($section === 'projects' && WorkspaceFragment::requested($request)) {
             return response()->view('marketplace.admin.project-data', compact('section', 'days') + $payload)
                 ->header('Cache-Control', 'private, no-store')->header('X-Ramza-Workspace', 'fragment');
@@ -76,7 +81,9 @@ class AdminController extends Controller
         $comparison = $this->metrics($previous, $start);
         $metrics['Projects in escrow'] = Project::whereIn('status', ['in_progress', 'awaiting_final_payment', 'released', 'disputed'])->count();
         $metrics['Open disputes'] = Ticket::where('status', '!=', 'resolved')->count();
-        $metrics['Applications due within 48h'] = Application::where('status', 'pending')->where('due_at', '<=', now()->addHours(48))->count();
+        $pending = Application::where('status', 'pending')
+            ->selectRaw('COUNT(*) AS total, COUNT(CASE WHEN due_at <= ? THEN 1 END) AS due', [now()->addHours(48)])->toBase()->first();
+        $metrics['Applications due within 48h'] = (int) $pending->due;
         $commission = Payment::where('kind', 'commission')->where('status', 'settled')->where('settled_at', '>=', $start)
             ->selectRaw('YEARWEEK(settled_at, 3) AS period, SUM(amount_cents) AS total')->groupBy('period')->orderBy('period')->pluck('total', 'period');
         $dwellStart = now()->startOfDay()->subDays(29);
@@ -98,10 +105,12 @@ class AdminController extends Controller
         }
 
 
-        $pendingApplications = Application::where('status', 'pending')->count();
+        $pendingApplications = (int) $pending->total;
         $openDisputes = $metrics['Open disputes'];
-        $reviewReportCount = AuditLog::where('action', 'review.reported')->count();
-        $deletionRequestCount = AuditLog::where('action', 'privacy.deletion_requested')->count();
+        $cases = AuditLog::whereIn('action',['review.reported','privacy.deletion_requested'])
+            ->groupBy('action')->selectRaw('action, COUNT(*) AS total')->pluck('total','action');
+        $reviewReportCount = (int) $cases->get('review.reported',0);
+        $deletionRequestCount = (int) $cases->get('privacy.deletion_requested',0);
 
         return compact('metrics', 'comparison', 'weeklyTotals', 'dwell', 'serviceShare', 'funnel',
             'pendingApplications', 'openDisputes', 'reviewReportCount', 'deletionRequestCount');
@@ -169,7 +178,9 @@ class AdminController extends Controller
     private function reportedReviews(): array
     {
         $reviewReports = AuditLog::with(['moderationDecision', 'actor:id,full_name'])
-            ->where('action', 'review.reported')->latest('id')->paginate(10, pageName: 'reviewReports')->withQueryString();
+            ->where('action', 'review.reported')
+            ->when(request()->boolean('pending'), fn ($query)=>$query->doesntHave('moderationDecision'))
+            ->latest('id')->paginate(10, pageName: 'reviewReports')->withQueryString();
         $reportedReviews = Review::whereIn('id', $reviewReports->pluck('entity_id'))->get(['id', 'comment', 'comment_hidden_at'])->keyBy('id');
 
         return compact('reviewReports', 'reportedReviews');

@@ -9,6 +9,7 @@
 
 @section('content')
 <section class="landing-hero">
+    @include('marketplace.partials.star-work')
     <canvas class="hero-pointer-trail" aria-hidden="true" hidden></canvas>
     <div class="container landing-intro">
         <h1>Good work starts<br>with <em>good people.</em></h1>
@@ -78,7 +79,7 @@
 </section>
 
 <section class="landing-section container" id="plans" data-scroll-reveal>
-    <div class="section-head"><div><p class="eyebrow">Membership</p><h2>Plans for talent and teams.</h2></div></div>
+    <div class="section-head"><div><p class="eyebrow">Membership</p><h2>Plans for talent and teams.</h2><p>Talent search and match percentages are always free.</p></div></div>
     @foreach(['freelancer' => 'For freelancers', 'company' => 'For companies'] as $audience => $label)
         @if(($group = $plans->where('audience', $audience))->isNotEmpty())
             <section class="membership-group" aria-labelledby="membership-{{ $audience }}">

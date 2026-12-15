@@ -7,6 +7,8 @@
     const threadRows = () => Array.from(threadList?.querySelectorAll('[data-chat-thread]') ?? []);
     const activeId = document.querySelector('[data-active-thread]')?.dataset.activeThread;
     const interval = 6000;
+    let retryDelay = interval;
+    let notificationRevision;
 
     const toastRegion = document.querySelector('[data-notification-toasts]');
     const initialList = document.querySelector('[data-live-notifications]');
@@ -59,8 +61,10 @@
         element.hidden = count === 0;
     }
 
+    let orderChanged = false;
     function updatePreview(row, preview) {
         if (!preview || BigInt(preview.id) <= BigInt(row.dataset.previewId)) return false;
+        orderChanged = true;
         row.dataset.previewId = preview.id;
         row.querySelector('[data-thread-preview]').textContent = preview.text;
         row.classList.toggle('awaiting-reply', !preview.sent);
@@ -74,7 +78,8 @@
     }
 
     function sortRows() {
-        if (!threadList.hasAttribute('data-sort-threads') || threadList.contains(document.activeElement)) return;
+        if (!orderChanged || !threadList.hasAttribute('data-sort-threads') || threadList.contains(document.activeElement)) return;
+        orderChanged = false;
         const sorted = threadRows().sort((left, right) => {
             const a = BigInt(left.dataset.previewId);
             const b = BigInt(right.dataset.previewId);
@@ -104,23 +109,33 @@
         let stopped = false;
         try {
             const url = new URL(endpoint);
+            if (notificationRevision) url.searchParams.set('notification_revision', notificationRevision);
             threadRows().slice(0, 20).forEach(row => url.searchParams.append('preview[]', row.dataset.chatThread));
-            const response = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+            const response = await fetch(url, {
+                headers: { Accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10000),
+            });
             stopped = response.status === 401 || response.status === 403;
             if (response.ok) {
                 const data = await response.json();
+                retryDelay = interval;
                 notifyNewItems(data.recent_notifications);
+                let deferNotificationUpdate = false;
                 document.querySelectorAll('[data-notification-menu]').forEach((menu) => {
                     badge(menu.querySelector('[data-unread-notifications]'), data.unread);
                     menu.querySelector('summary').setAttribute('aria-label', `Notifications, ${data.unread} unread`);
                     menu.querySelector('[data-mark-notifications]').hidden = !data.unread;
                     const list = menu.querySelector('[data-live-notifications]');
-                    if (previousLists.get(list) !== data.notification_list && !list.contains(document.activeElement)) {
-                        list.innerHTML = data.notification_list;
-                        previousLists.set(list, data.notification_list);
-                        document.dispatchEvent(new CustomEvent('ramza:localize-times', { detail: list }));
+                    if (typeof data.notification_list === 'string' && previousLists.get(list) !== data.notification_list) {
+                        if (list.contains(document.activeElement)) {
+                            deferNotificationUpdate = true;
+                        } else {
+                            list.innerHTML = data.notification_list;
+                            previousLists.set(list, data.notification_list);
+                            document.dispatchEvent(new CustomEvent('ramza:localize-times', { detail: list }));
+                        }
                     }
                 });
+                if (!deferNotificationUpdate) notificationRevision = data.notification_revision;
                 document.querySelectorAll('[data-message-shortcut]').forEach((link) => {
                     const count = data.unread_conversations - Number(Boolean(activeId && data.threads[activeId]));
                     badge(link.querySelector('[data-unread-conversations]'), count);
@@ -135,12 +150,15 @@
                     updatePreview(thread, data.previews?.[thread.dataset.chatThread]);
                 });
                 if (threadList) sortRows();
+            } else if (!stopped) {
+                const retryAfter = Number(response.headers.get('Retry-After')) * 1000;
+                retryDelay = Math.min(300000, Math.max(retryDelay * 2, Number.isFinite(retryAfter) ? retryAfter : 0));
             }
         } catch {
-            // Keep the current inbox visible during a temporary connection issue.
+            retryDelay = Math.min(60000, retryDelay * 2);
         } finally {
             refreshing = false;
-            if (!stopped && !document.hidden) timer = setTimeout(refresh, interval);
+            if (!stopped && !document.hidden) timer = setTimeout(refresh, retryDelay);
         }
     }
 

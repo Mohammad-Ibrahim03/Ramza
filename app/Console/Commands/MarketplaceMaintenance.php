@@ -22,7 +22,7 @@ class MarketplaceMaintenance extends Command
         Subscription::where('status', 'active')->where('current_period_end', '<=', now())->update(['status' => 'expired']);
         Project::where('status', 'released')->where('objection_ends_at', '<=', now())->chunkById(100,
             fn ($projects) => $projects->each(fn ($project) => $workflow->expireObjection($project->id)));
-        $admins = User::where('role', 'admin')->where('is_active', true)->pluck('id');
+        $admins = User::where('role', 'support')->where('is_active', true)->pluck('id');
         Application::where('status', 'pending')->where('due_at', '<=', now())->chunkById(100, function ($applications) use ($admins, $events) {
             foreach ($applications as $application) {
                 $this->remind($events, $admins, 'application.overdue', $application->id);

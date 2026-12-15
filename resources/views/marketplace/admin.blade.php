@@ -10,7 +10,11 @@
         @if($deferWorkspace ?? false)
             @include('marketplace.partials.workspace-skeleton')
         @else
-            @include('marketplace.admin.page-stats')
+            @if(!empty($workload))
+                @include('marketplace.admin.support-workload')
+            @else
+                @include('marketplace.admin.page-stats')
+            @endif
             @include('marketplace.admin.'.(in_array($section, ['applications','disputes','projects'], true) ? 'queues' : $section))
         @endif
     </div>

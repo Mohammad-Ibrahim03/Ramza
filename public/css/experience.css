@@ -75,9 +75,10 @@
     .membership-card:focus-within { transform: none; }
 }
 .membership-price strong { color: #faebff; font: 750 2.05rem/1.1 var(--heading); }
-.membership-features { color: var(--muted); padding-inline-start: 1.2rem; }
-.membership-features li { margin-bottom: .3rem; }
-.membership-features li::marker { color: #edafff; }
+.membership-features { display: grid; gap: .7rem; color: var(--muted); padding: 0; list-style: none; }
+.membership-features li { display: flex; align-items: flex-start; gap: .65rem; line-height: 1.5; }
+.membership-features li > svg { flex: none; width: 1.15em; height: 1.15em; margin-top: .175em; color: #d8b7ff; stroke-width: 1.9; }
+html[data-bs-theme="light"] .membership-features li > svg { color: #69369e; }
 .membership-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: auto; }
 .signup-card { text-decoration: none; color: var(--text); border-color: #9b71b96b; background: radial-gradient(ellipse at right top,#8b53ad4a,transparent 70%),#21192c; }
 .signup-card h2 { font-size: 1.3rem; margin-block: .8rem .3rem; }

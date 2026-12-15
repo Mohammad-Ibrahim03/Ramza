@@ -8,7 +8,7 @@
     <p>{{ $user->email }} · {{ ucfirst($user->role) }} · {{ $user->country }}</p>
     @if($user->freelancerProfile)
         <p>{{ $user->freelancerProfile->headline }} · {{ $user->freelancerProfile->city }}</p>
-        <a class="text-link" href="{{ route('talent.show', $user->id) }}">Freelancer profile</a>
+        <a class="text-link" href="{{ \App\Support\ProfileUrl::to($user->id) }}">Freelancer profile</a>
     @endif
     @if($user->role !== 'admin')
         @include('marketplace.partials.delete-entry', ['dialogId' => 'delete-admin-user', 'entryLabel' => 'account',

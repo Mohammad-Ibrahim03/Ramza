@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\User;
 use App\Models\Deliverable;
 use App\Models\Invoice;
 use App\Models\PointsEntry;
@@ -15,11 +16,11 @@ class ProjectWorkflow
 {
     private const TRANSITIONS = [
         'awaiting_deposit' => ['in_progress', 'cancelled'],
-        'in_progress' => ['delivered', 'cancelled'],
+        'in_progress' => ['delivered', 'cancelled', 'disputed'],
         'delivered' => ['awaiting_final_payment'],
-        'awaiting_final_payment' => ['released'],
+        'awaiting_final_payment' => ['released', 'disputed'],
         'released' => ['disputed', 'completed'],
-        'disputed' => ['completed'],
+        'disputed' => ['completed', 'in_progress', 'awaiting_final_payment', 'released'],
     ];
 
     public function __construct(private PaymentLedger $ledger, private MarketplaceEvents $events) {}
@@ -41,6 +42,7 @@ class ProjectWorkflow
                 if ($project->deposit_paid_at) {
                     return;
                 }
+                $this->requireState($project->status === 'awaiting_deposit', 'Deposit is unavailable at this stage.');
                 $this->move($project, 'in_progress', $actor, ['deposit_paid_at' => now()]);
                 $this->ledger->record($project, 'deposit', $deposit, $actor, $receipt);
 
@@ -50,6 +52,7 @@ class ProjectWorkflow
             if ($project->final_paid_at) {
                 return;
             }
+            $this->requireState($project->status === 'awaiting_final_payment', 'Final payment is unavailable at this stage.');
             $this->move($project, 'released', $actor, [
                 'final_paid_at' => now(), 'released_at' => now(), 'objection_ends_at' => now()->addHours(24),
             ]);
@@ -84,38 +87,92 @@ class ProjectWorkflow
         });
     }
 
-    public function dispute(string $id, string $actor, string $reason): void
+    public function dispute(string $id, string $actor, string $reason, string $category = 'scope'): void
     {
-        DB::transaction(function () use ($id, $actor, $reason) {
+        DB::transaction(function () use ($id, $actor, $reason, $category) {
             $project = Project::lockForUpdate()->findOrFail($id);
-            abort_unless($project->client_id === $actor, 403);
-            $this->requireState($project->objection_ends_at?->isFuture() === true, 'The objection window has closed.');
+            abort_unless(in_array($actor, [$project->client_id, $project->freelancer_id], true), 403);
+            $this->requireState($project->canDispute(), 'Disputes are closed for this project.');
+            if ($category === 'nonpayment') {
+                $this->requireState($actor === $project->freelancer_id && $project->canDisputeNonpayment(),
+                    'Unpaid balances can be disputed by the freelancer 72 hours after delivery.');
+            }
+            $this->requireState(!StripeCheckout::where('project_id', $id)->whereNotNull('active_scope')
+                ->where('kind', 'final')->exists(), 'Finish or expire the open payment session before disputing.');
+            $ticket = Ticket::where('project_id', $id)->lockForUpdate()->first() ?? new Ticket();
+            if ($ticket->exists) {
+                $this->requireState($ticket->status === 'resolved', 'Use the open support conversation.');
+                $this->events->record($ticket->opened_by, 'ticket.archived', 'ticket', $ticket->id, [
+                    'reason' => $ticket->reason, 'opened_at' => $ticket->opened_at, 'resolved_at' => $ticket->resolved_at,
+                    'against' => $ticket->opened_by === $project->client_id ? $project->freelancer_id : $project->client_id,
+                ]);
+            }
+            $stage = $project->status;
             $this->move($project, 'disputed', $actor);
-            Ticket::create([
-                'project_id' => $id, 'opened_by' => $actor, 'reason' => $reason,
-                'resolve_by' => $project->objection_ends_at->copy()->addHours(48),
-            ]);
+            $ticket->forceFill([
+                'project_id' => $id, 'opened_by' => $actor, 'reason' => $reason, 'status' => 'open',
+                'opened_at' => now(), 'resolve_by' => now()->addHours(48), 'resolved_at' => null,
+                'resolved_by' => null, 'freelancer_share_cents' => null, 'client_refund_cents' => null,
+                'platform_cut_cents' => null,
+            ])->save();
+            $this->events->record($actor, 'ticket.opened', 'ticket', $ticket->id, compact('category', 'stage'));
+            foreach (User::where('role', 'support')->where('is_active', true)->pluck('id') as $admin) {
+                $this->events->notify($admin, 'ticket.opened', ['ticket_id' => $ticket->id, 'title' => $project->proposal->displayTitle()]);
+            }
         });
     }
 
-    public function resolve(string $id, string $actor, int $payout, int $refund, int $commission): void
+    public const RESPONSIBILITY = [
+        'freelancer' => -100,
+        'shared' => -60,
+        'client' => 0,
+        'none' => 0,
+    ];
+
+    public function resolve(string $id, string $actor, string $decision, string $responsibility,
+        int $revision, int $payout, int $refund, int $commission): void
     {
-        DB::transaction(function () use ($id, $actor, $payout, $refund, $commission) {
+        DB::transaction(function () use ($id, $actor, $decision, $responsibility, $revision, $payout, $refund, $commission) {
             $project = Project::lockForUpdate()->findOrFail($id);
             $ticket = Ticket::where('project_id', $id)->lockForUpdate()->firstOrFail();
+            abort_unless(User::whereKey($actor)->where('role', 'support')->where('is_active', true)->exists(), 403);
+            $this->requireState($project->status === 'disputed' && $ticket->status !== 'resolved', 'This case is closed.');
+            $opening = $ticket->latestOpening();
+            $this->requireState($revision === (int) $opening?->id, 'This case has changed. Refresh the ticket.');
+            if ($decision === 'resume') {
+                $stage = $opening?->details['stage'] ?? ($project->final_paid_at ? 'released'
+                    : ($project->delivered_at ? 'awaiting_final_payment' : 'in_progress'));
+                $fields = [];
+                if ($stage === 'released') {
+                    $remaining = max(0, $project->objection_ends_at->timestamp - $ticket->opened_at->timestamp);
+                    $fields['objection_ends_at'] = now()->addSeconds($remaining);
+                }
+                $ticket->forceFill([
+                    'status' => 'resolved', 'resolved_by' => $actor, 'resolved_at' => now(),
+                    'freelancer_share_cents' => 0, 'client_refund_cents' => 0, 'platform_cut_cents' => 0,
+                ])->save();
+                $this->events->record($actor, 'ticket.resumed', 'ticket', $ticket->id, compact('stage', 'revision'));
+                $this->move($project, $stage, $actor, $fields);
+                return;
+            }
+            $this->requireState($decision === 'close' && isset(self::RESPONSIBILITY[$responsibility]),
+                'Choose a valid resolution and responsibility.');
             $this->requireState(min($payout, $refund, $commission) >= 0 &&
                 $payout + $refund + $commission === $this->ledger->held($project), 'The split must equal the held balance.');
-            $this->requireState($project->status === 'disputed', 'This project has no open dispute.');
             $this->requireState($refund === 0 || !$this->ledger->hasStripePayment($project),
                 'Stripe refunds must be handled by support. No refund was recorded.');
             foreach (['payout' => $payout, 'refund' => $refund, 'commission' => $commission] as $kind => $amount) {
                 $this->ledger->record($project, $kind, $amount, $actor);
             }
+            $this->requireState($this->ledger->held($project) === 0, 'The settlement could not be reconciled.');
             $ticket->forceFill([
                 'status' => 'resolved', 'resolved_by' => $actor, 'resolved_at' => now(),
                 'freelancer_share_cents' => $payout, 'client_refund_cents' => $refund, 'platform_cut_cents' => $commission,
             ])->save();
-            $this->complete($project, $actor, $refund > 0 ? -25 : 0);
+            $points = self::RESPONSIBILITY[$responsibility];
+            $this->events->record($actor, 'ticket.settled', 'ticket', $ticket->id,
+                compact('responsibility', 'points', 'revision', 'payout', 'refund', 'commission'));
+            $this->complete($project, $actor, $points);
         });
     }
 
@@ -130,7 +187,8 @@ class ProjectWorkflow
             $payout = $invoice->subtotal_cents - (int) round($invoice->subtotal_cents * $invoice->freelancer_fee_bps / 10000);
             $this->ledger->record($project, 'commission', $this->ledger->held($project) - $payout);
             $this->ledger->record($project, 'payout', $payout);
-            $this->complete($project, null, $project->delivered_at->lte($project->deadline_at) ? 100 : -25);
+            $this->complete($project, null, $project->delivered_at->lte($project->deadline_at) ? 50 : -60);
+            $this->syncRating($project);
         });
     }
 
@@ -147,7 +205,7 @@ class ProjectWorkflow
                 $this->ledger->record($project, 'refund', $amount, $actor);
             }
             if ($actor === $project->freelancer_id) {
-                $this->points($project, -25, 'freelancer_cancelled');
+                $this->points($project, -100, 'freelancer_cancelled');
             }
         });
     }
@@ -157,6 +215,21 @@ class ProjectWorkflow
         $this->move($project, 'completed', $actor, ['completed_at' => now()]);
         if ($points !== 0) {
             $this->points($project, $points, $actor ? 'dispute_resolution' : 'project_delivery');
+        }
+    }
+
+    public function syncRating(Project $project): void
+    {
+        // Caller holds the project lock. Only new on-time deliveries earn bonuses.
+        $entries = PointsEntry::where('project_id', $project->id);
+        if (!(clone $entries)->where('reason', 'project_delivery')->where('delta', 50)->exists()) {
+            return;
+        }
+        $rating = \App\Models\Review::where('project_id', $project->id)
+            ->where('reviewer_id', $project->client_id)->where('reviewee_id', $project->freelancer_id)->value('rating');
+        $difference = max(0, ((int) $rating - 1) * 5) - $entries->where('reason', 'rating_adjustment')->sum('delta');
+        if ($difference) {
+            $this->points($project, $difference, 'rating_adjustment');
         }
     }
 

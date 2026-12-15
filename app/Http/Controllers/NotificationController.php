@@ -36,7 +36,7 @@ class NotificationController extends Controller
             })->latest('created_at')->orderByDesc('id')->paginate(12)->withQueryString();
         $data = compact('notifications', 'unread', 'categories', 'category', 'filter');
 
-        if ($request->user()->role === 'admin') {
+        if (in_array($request->user()->role, ['admin', 'support'], true)) {
             return view('marketplace.admin', ['section' => 'notifications', 'days' => 30,
                 'notificationTotal' => MarketplaceNotification::where('user_id', $request->user()->id)->count(), ...$data]);
         }
@@ -57,8 +57,11 @@ class NotificationController extends Controller
         $viewer = $request->user();
         $inbox = MarketplaceNotification::where('user_id', $viewer->id);
         $notifications = (clone $inbox)->latest('id')->limit(5)->get();
-        $threads = $viewer->role === 'admin' ? collect() : MarketplaceNotification::unreadChats($viewer->id);
-        $validated = $request->validate(['preview' => 'sometimes|array|max:21', 'preview.*' => 'uuid']);
+        $threads = in_array($viewer->role, ['admin','support'], true) ? collect() : MarketplaceNotification::unreadChats($viewer->id);
+        $validated = $request->validate(['preview' => 'sometimes|array|max:21', 'preview.*' => 'uuid',
+            'notification_revision' => 'sometimes|string|size:64']);
+        $revision = hash('sha256', serialize($notifications->map->getRawOriginal()->all()));
+        $unchanged = ($validated['notification_revision'] ?? null) === $revision;
         $previews = collect();
         if (!empty($validated['preview']) && in_array($viewer->role, ['client', 'freelancer'], true)) {
             $column = $viewer->role === 'client' ? 'client_id' : 'freelancer_id';
@@ -80,14 +83,15 @@ class NotificationController extends Controller
             'unread_conversations' => $threads->count(),
             'threads' => (object) $threads->all(),
             'previews' => (object) $previews->all(),
-            'recent_notifications' => $notifications->map(fn (MarketplaceNotification $notification) => [
+            'notification_revision' => $revision,
+            'recent_notifications' => $unchanged ? [] : $notifications->map(fn (MarketplaceNotification $notification) => [
                 'id' => (string) $notification->id,
                 'type' => $notification->type,
                 'title' => Str::headline(str_replace('.', ' ', $notification->type)),
                 'message' => is_string($title = data_get($notification->payload, 'title')) ? Str::limit($title, 140) : null,
                 'unread' => $notification->read_at === null,
             ])->values(),
-            'notification_list' => view('marketplace.partials.notification-list', compact('notifications'))->render(),
+            'notification_list' => $unchanged ? null : view('marketplace.partials.notification-list', compact('notifications'))->render(),
         ])->header('Cache-Control', 'private, no-store');
     }
 }

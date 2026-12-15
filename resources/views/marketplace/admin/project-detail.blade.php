@@ -1,4 +1,4 @@
-<a class="text-link page-back" href="{{ route('admin.section', 'projects') }}">&larr; All projects</a>
+<a class="text-link page-back" href="{{ auth()->user()->role === 'support' ? route('admin.support.index') : route('admin.section', 'projects') }}">&larr; Back</a>
 <section class="panel section">
     <div class="section-head"><h2>Project details</h2>@include('marketplace.partials.project-status')</div>
     <dl class="contract-details">

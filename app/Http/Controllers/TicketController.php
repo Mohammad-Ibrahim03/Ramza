@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Message;
+use Illuminate\Validation\Rule;
 use App\Models\Payment;
 use App\Models\Project;
 use App\Models\Service;
@@ -17,8 +19,8 @@ class TicketController extends Controller
 {
     public function store(Request $request, Project $project, ProjectWorkflow $workflow)
     {
-        $data = $request->validate(['reason' => 'required|string|max:5000']);
-        $workflow->dispute($project->id, $request->user()->id, $data['reason']);
+        $data = $request->validate(['reason' => 'required|string|max:5000', 'category' => 'sometimes|in:scope,nonpayment']);
+        $workflow->dispute($project->id, $request->user()->id, $data['reason'], $data['category'] ?? 'scope');
 
         return redirect()->route('tickets.show', Ticket::where('project_id', $project->id)->firstOrFail())
             ->with('status', 'Support ticket opened.');
@@ -40,7 +42,16 @@ class TicketController extends Controller
         $held = $ledger->held($project);
 
         $data = compact('ticket', 'project', 'proposal', 'invoice', 'service', 'participants', 'payments', 'messages', 'held');
+        $data['resumed'] = $ticket->wasResumed();
+        $data['opening'] = $ticket->latestOpening();
+        $data['settlement'] = AuditLog::where('entity', 'ticket')->where('entity_id', $ticket->id)
+            ->where('action', 'ticket.settled')->latest('id')->first();
         if ($request->routeIs('admin.support.show')) {
+            $data['stripePaid'] = $ledger->hasStripePayment($project);
+            $data['history'] = [
+                'Client' => $this->participantHistory($project->client_id),
+                'Freelancer' => $this->participantHistory($project->freelancer_id),
+            ];
             $data['deliveryRecords'] = \App\Models\Deliverable::where('project_id', $project->id)->count();
             $data['caseHighlights'] = Message::where('ticket_id', $ticket->id)->whereNotNull('body')
                 ->with('sender')->latest('id')->limit(3)->get();
@@ -60,6 +71,9 @@ class TicketController extends Controller
             abort_if($ticket->status === 'resolved', 403);
             Message::create(['ticket_id' => $ticket->id, 'sender_id' => $sender, ...$data]);
 
+            if (in_array($sender, [$project->client_id, $project->freelancer_id], true)) {
+                $events->notifySupport('support.reply', ['ticket_id'=>$ticket->id, 'title'=>$project->proposal->displayTitle()]);
+            }
             foreach ([$project->client_id, $project->freelancer_id] as $participant) {
                 if ($participant !== $sender) {
                     $events->notify($participant, 'support.reply', ['ticket_id' => $ticket->id, 'title' => $project->proposal->displayTitle()]);
@@ -74,16 +88,53 @@ class TicketController extends Controller
 
     public function resolve(Request $request, Ticket $ticket, ProjectWorkflow $workflow)
     {
-        $amount = ['required', 'numeric', 'between:0,2000000', 'regex:/\A[0-9]{1,7}(?:\.[0-9]{1,2})?\z/'];
-        $data = $request->validate(['payout_usd' => $amount, 'refund_usd' => $amount, 'commission_usd' => $amount]);
+        $amount = ['exclude_unless:decision,close', 'required', 'numeric', 'between:0,2000000', 'regex:/\A[0-9]{1,7}(?:\.[0-9]{1,2})?\z/'];
+        $data = $request->validate([
+            'decision' => 'required|in:resume,close',
+            'revision' => 'required|integer|min:0',
+            'responsibility' => ['exclude_unless:decision,close', 'required', Rule::in(array_keys(ProjectWorkflow::RESPONSIBILITY))],
+            'payout_usd' => $amount, 'refund_usd' => $amount, 'commission_usd' => $amount,
+        ]);
         $toCents = static function (string $dollars): int {
             [$whole, $fraction] = array_pad(explode('.', $dollars, 2), 2, '');
             return (int) $whole * 100 + (int) str_pad($fraction, 2, '0');
         };
         $workflow->resolve($ticket->project_id, $request->user()->id,
-            $toCents($data['payout_usd']), $toCents($data['refund_usd']), $toCents($data['commission_usd']));
+            $data['decision'], $data['responsibility'] ?? 'none', (int) $data['revision'],
+            $toCents($data['payout_usd'] ?? '0'), $toCents($data['refund_usd'] ?? '0'), $toCents($data['commission_usd'] ?? '0'));
 
         return back()->with('status', 'Support ticket resolved.');
+    }
+
+    private function participantHistory(string $userId): object
+    {
+        $stats = Project::forParticipant($userId)
+            ->leftJoin('tickets', 'tickets.project_id', '=', 'projects.id')
+            ->selectRaw('COUNT(*) AS projects_count')
+            ->selectRaw('COUNT(CASE WHEN tickets.opened_by = ? THEN 1 END) AS filed', [$userId])
+            ->selectRaw('COUNT(CASE WHEN tickets.opened_by <> ? AND tickets.opened_by IN
+                (projects.client_id, projects.freelancer_id) THEN 1 END) AS received', [$userId])
+            ->toBase()->first();
+
+        $archived = AuditLog::where('action', 'ticket.archived')->where('entity', 'ticket');
+        $stats->filed += (clone $archived)->where('actor_id', $userId)->count();
+        $stats->received += $archived->where('details->against', $userId)->count();
+
+        $reports = AuditLog::where('audit_logs.action', 'review.reported')
+            ->where('audit_logs.entity', 'review')
+            ->leftJoin('reviews', 'reviews.id', '=', 'audit_logs.entity_id')
+            ->where(fn ($query) => $query->where('audit_logs.actor_id', $userId)->orWhere('reviews.reviewer_id', $userId));
+        $counts = (clone $reports)->leftJoin('moderation_decisions as md', 'md.audit_log_id', '=', 'audit_logs.id')
+            ->selectRaw('COUNT(DISTINCT CASE WHEN audit_logs.actor_id = ? THEN audit_logs.entity_id END) AS reported', [$userId])
+            ->selectRaw('COUNT(DISTINCT CASE WHEN reviews.reviewer_id = ? THEN reviews.id END) AS flagged', [$userId])
+            ->selectRaw("COUNT(CASE WHEN md.decision = 'hide_comment' THEN 1 END) AS upheld")
+            ->selectRaw("COUNT(CASE WHEN md.decision = 'dismissed' THEN 1 END) AS dismissed")
+            ->selectRaw("COUNT(CASE WHEN md.decision = 'restore_comment' THEN 1 END) AS restored")
+            ->selectRaw('COUNT(CASE WHEN md.decision IS NULL THEN 1 END) AS pending')->toBase()->first();
+        $stats->reports = $reports->leftJoin('users as authors', 'authors.id', '=', 'reviews.reviewer_id')
+            ->with(['actor', 'moderationDecision'])->latest('audit_logs.id')
+            ->paginate(6, ['audit_logs.*', 'authors.full_name as author_name', 'reviews.project_id'], 'reports_'.$userId);
+        return (object) array_merge((array) $stats, (array) $counts);
     }
 
     private function authorizeTicket(Request $request, Ticket $ticket): Project

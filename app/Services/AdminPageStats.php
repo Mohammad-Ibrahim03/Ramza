@@ -21,6 +21,7 @@ class AdminPageStats
             'disputes', 'support' => $this->byStatus(Ticket::query(), 'Support tickets', [
                 'open' => ['Open', 'message'], 'in_review' => ['In review', 'clock'], 'resolved' => ['Resolved', 'checklist'],
             ], 'shield'),
+            'jobs' => $this->jobCounts(),
             'projects' => $this->projectCounts(Project::query()),
             'queues' => [
                 ['Pending applications', Application::where('status', 'pending')->count(), 'profile'],
@@ -83,6 +84,19 @@ class AdminPageStats
         }
 
         return $stats;
+    }
+
+    private function jobCounts(): array
+    {
+        $counts = \App\Models\JobOpening::withTrashed()
+            ->selectRaw('COUNT(*) AS total, COUNT(deleted_at) AS removed')->first();
+        $active = \App\Models\JobOpening::query();
+        return [
+            ['Open jobs', $counts->total - $counts->removed, 'briefcase'],
+            ['Awaiting applicants', $active->doesntHave('applications')->count(), 'clock'],
+            ['Applications to open jobs', \App\Models\JobApplication::whereIn('job_opening_id', \App\Models\JobOpening::select('id'))->count(), 'profile'],
+            ['Removed jobs', $counts->removed, 'catalog'],
+        ];
     }
 
     private function projectCounts(Builder $projects): array

@@ -1,6 +1,10 @@
 const profileWorkspace = document.querySelector('[data-profile-workspace]');
 
 if (profileWorkspace) {
+    const path = profileWorkspace.dataset.profilePath;
+    if (path && path !== location.pathname) {
+        history.replaceState(history.state, '', path + location.search + location.hash);
+    }
     startReviews(profileWorkspace);
 }
 
@@ -53,8 +57,9 @@ if (allReviews) {
     const filter = allReviews.querySelector('[data-review-rating]');
     const endpoint = allReviews.dataset.reviewListUrl;
     const sentinel = allReviews.querySelector('[data-review-sentinel]');
+    let trigger = sentinel;
     const observer = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
-        if (allReviews.open && entries.some((entry) => entry.isIntersecting)) loadReviews();
+        if (allReviews.open && entries.some((entry) => entry.target === trigger && entry.isIntersecting)) loadReviews();
     }, { root: allReviews, rootMargin: '0px 0px 80px 0px' }) : null;
     let next = endpoint;
     let loaded = 0;
@@ -64,7 +69,7 @@ if (allReviews) {
         if (!next || pending) return;
         const request = new AbortController();
         pending = request;
-        observer?.unobserve(sentinel);
+        observer?.disconnect();
         more.disabled = true;
         status.textContent = 'Loading reviews…';
         try {
@@ -73,7 +78,9 @@ if (allReviews) {
             const batch = await response.json();
             if (pending !== request) return;
             const scrollPosition = allReviews.scrollTop;
+            const start = list.children.length;
             list.insertAdjacentHTML('beforeend', batch.html);
+            trigger = navigator.connection?.saveData ? sentinel : list.children[start] ?? sentinel;
             document.dispatchEvent(new CustomEvent('ramza:localize-times', { detail: list }));
             loaded += batch.count;
             next = batch.next;
@@ -81,7 +88,7 @@ if (allReviews) {
             more.hidden = !next || Boolean(observer);
             more.textContent = 'Show more';
             allReviews.scrollTop = scrollPosition;
-            if (next && allReviews.open) observer?.observe(sentinel);
+            if (next && allReviews.open) observer?.observe(trigger);
         } catch {
             if (pending !== request) return;
             status.textContent = 'Could not load reviews. Please try again.';
@@ -98,11 +105,12 @@ if (allReviews) {
     filter.addEventListener('change', () => {
         pending?.abort();
         pending = undefined;
-        observer?.unobserve(sentinel);
+        observer?.disconnect();
         const url = new URL(endpoint);
         if (filter.value) url.searchParams.set('rating', filter.value);
         next = url.href;
         loaded = 0;
+        trigger = sentinel;
         list.replaceChildren();
         allReviews.scrollTop = 0;
         more.hidden = true;
@@ -110,8 +118,8 @@ if (allReviews) {
     });
     document.querySelector('[data-open-dialog="profile-all-reviews"]').addEventListener('click', () => {
         if (!loaded) loadReviews();
-        else if (next && more.hidden) observer?.observe(sentinel);
+        else if (next && more.hidden) observer?.observe(trigger);
     });
-    allReviews.addEventListener('close', () => observer?.unobserve(sentinel));
+    allReviews.addEventListener('close', () => observer?.disconnect());
     more.addEventListener('click', loadReviews);
 }
