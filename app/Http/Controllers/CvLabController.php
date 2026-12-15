@@ -31,7 +31,7 @@ class CvLabController extends Controller
             'city' => $profile->city, 'website' => $profile->profile_slug ? route('talent.short', $profile->profile_slug) : route('talent.show', $user),
             'skills' => implode(', ', $profile->skills ?? []), 'summary' => $profile->bio,
             'education' => $profile->university,
-            'projects' => $work->take(3)->map(fn ($item) => $item->title.($item->description ? ' - '.Str::limit($item->description, 220) : ''))->implode("\n\n"),
+            'projects' => $work->take(3)->map(fn ($item) => $item->title.($item->description ? "\n".Str::limit(Str::squish($item->description), 220) : ''))->implode("\n\n"),
         ];
 
         return response()->view('marketplace.cv-lab', compact('profile', 'values', 'work', 'completed') + ['fields' => CvDocument::FIELDS])

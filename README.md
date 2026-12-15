@@ -2,7 +2,7 @@
 
 Laravel 12 marketplace for creative professionals in Jordan. It uses Blade, Bootstrap and MySQL-compatible MariaDB. The layout follows the Sanaa prototype. The rules in the project specification govern payment, deadlines and disputes.
 
-The [membership catalogue](MEMBERSHIPS.md) documents the plan prices, eligibility and publishing limits.
+The [membership catalogue](MEMBERSHIPS.md) describes the default plans. The live catalogue and permissions are managed in **Admin → Billing**.
 
 The [RAMZA assessment and Postman guide](POSTMAN-COMMERCE-GUIDE.md) explains how the assignment maps to our existing accounts, freelancers, services, projects, invoices and deliverables. The web dashboard is at `/admin` and the Sanctum API is under `/api/admin`.
 
@@ -44,6 +44,26 @@ The [RAMZA assessment and Postman guide](POSTMAN-COMMERCE-GUIDE.md) explains how
 
 The Blade layout can use Bootstrap from the CDN when Vite assets are absent. To serve Bootstrap through the regular Vite build, run `npm install` then `npm run build`.
 
+## Marketplace walkthrough
+
+After pulling an update, run `php artisan migrate` against the intended local database before starting the server. The standard development URL is `http://127.0.0.1:8000`. The local serve command checks PHP file timestamps so edits are picked up during development.
+
+- **Sign-in**. Clients and freelancers use `/login`, administrators use `/admin/login`, and support agents use `/support/login`. Staff pages have separate routes and role checks.
+- **Portfolio**. In **My Work → Add work**, start with a cover or a video, then add up to 24 sections. Preview privately before publishing. **Edit selected work** orders the first three public projects. The available layouts are Mosaic and Grid. See the [portfolio guide in Arabic](docs/maryam-portfolio-guide.md) for formats, limits and 16 examples.
+- **Jobs**. Companies can enter deliverables, requirements, schedule, budget and application steps separately. Existing plain descriptions remain readable. Applicants can update or withdraw their own application. Removing a profile CV leaves previously submitted copies intact.
+- **Plans**. Access settings control CV Lab, daily AI briefs, Project Pulse, visibility insights, hiring limits, applicant comparison and delivery review. Changes are checked on subsequent requests. Extra marketing text does not grant access. Codes and audiences are fixed after creation. Pricing changes and deletion are blocked for plans with current subscribers.
+- **Notifications**. The inbox and live alerts link to the relevant resource. A message ID opens the matching page of the conversation and highlights the message. Older alerts without a message ID open the conversation.
+- **Performance**. See the [review](docs/performance-review.md) and [query benchmarks](docs/query-benchmark.md) for local measurements.
+
+### Starting a separate project in an existing conversation
+
+1. Open the same conversation in two separate browser sessions, one for Martin and one for Mohammed. Keep an existing project active.
+2. Send a new request from Martin. On Mohammed's side, open **••• → Start project from here** on that incoming message. The menu should appear live and after reload. Martin does not see this freelancer control.
+3. Verify the selected message and include only relevant follow-ups for the new brief. The assistant requires a plan with a positive daily allowance. A change to existing work uses a linked proposal.
+4. Sending a new standalone proposal closes that message range. Earlier messages remain readable and cannot start another brief. Project completion is not required to start a separate request.
+
+Run `php artisan test --filter=test_chat_context_isolated_for_parallel_projects_and_extra_scope` on the isolated test database to check these boundaries.
+
 ## Demo accounts
 
 The local database seeder includes a fictional marketplace history. To add it to an existing demo database, use:
@@ -57,6 +77,7 @@ The same command can be run again without duplicating the seeded records. Open F
 | Role | Email |
 | --- | --- |
 | Administrator | `admin@sanaa.test` |
+| Support | `support@sanaa.test` |
 | Client company, Martin Reyes | `martin@sanaa.test` |
 | Freelancer, Mohammed Al-Khatib | `mohammed@sanaa.test` |
 
@@ -71,7 +92,7 @@ Log in as Martin and open **Messages** to find Mohammed's seeded **PR-1042** pro
 - MySQL adaptations use JSON embeddings and application-side cosine similarity with `v_find_talent`. Analytics use indexed event rows and live dashboard queries. PostgreSQL pgvector/HNSW, monthly partitions and the materialized view are not used by this version.
 - Uploads are private by default. Project downloads have signed, expiring links plus ownership and payment checks. Enable the PHP GD extension for automatic watermarked previews. The delivery form also accepts a separate low-resolution preview.
 - AI-assisted applicant review uses Gemini for criteria from the job description and reads CV text locally. Install `pdftotext` or configure `SANAA_PDF_PYTHON_PATH` with an absolute path to Python with `pypdf` installed. Image-only CVs are listed for manual review.
-- Optional `SANAA_PDFTOTEXT_PATH` and `SANAA_TESSERACT_PATH` enable local text extraction and credential checks. `SANAA_OCR_LANGUAGES` configures the installed languages. The administrator makes the final verification decision. Without those tools, the document queue uses manual review. The local brief provider uses keywords and hashed vectors.
+- Optional `SANAA_PDFTOTEXT_PATH` and `SANAA_TESSERACT_PATH` enable local text extraction and credential checks. `SANAA_OCR_LANGUAGES` configures the installed languages. Support handles applications that need manual review. Without those tools, the document queue uses manual review. The local brief provider uses keywords and hashed vectors.
 - `SANAA_CLAMSCAN_PATH` enables malware scanning when a compatible ClamAV executable is installed.
 - Stripe, real payout rails, automatic subscription billing and OCR binaries are deployment integrations. The local demo uses simulated payments and subscriptions and local private storage.
 

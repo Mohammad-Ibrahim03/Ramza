@@ -1,41 +1,103 @@
 @extends('layouts.app')
 
 @section('title', 'Job opening')
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/job-opening.css') }}?v=3">
+@endpush
 
 @section('content')
-<article class="job-paper job-detail">
-    <a class="paper-link page-back" href="{{ route('jobs.index') }}">&larr; Back to job board</a>
-    <header class="job-masthead">
+@php
+    $fields = \App\Support\JobBrief::fields($job);
+    $groups = \App\Support\JobBrief::groups($fields);
+    $timing = $groups['Schedule and budget'] ?? [];
+    $highlights = array_filter([
+        isset($fields['budget']) ? 'Fixed budget USD '.$fields['budget'] : null,
+        $fields['arrangement'] ?? null, $fields['delivery'] ?? null, $timing['Revisions'] ?? null,
+    ], fn ($item) => filled($item));
+    $freelancer = auth()->user()->role === 'freelancer';
+@endphp
+<article class="opening">
+    <a class="text-link page-back" href="{{ route('jobs.index') }}">&larr; Back to job board</a>
+    <header class="opening-card opening-hero">
         @include('marketplace.partials.job-company')
-        <h1>{{ $job->title }}</h1>
-    </header>
-@include('marketplace.partials.freelancer-page-stats')
-    <p class="message">{{ $job->description }}</p>
-    @if($job->client_id === auth()->id())
-        <button class="btn btn-outline-primary" type="button" data-open-dialog="edit-opening">Edit opening</button>
-        <dialog class="operation-dialog" id="edit-opening" aria-labelledby="edit-opening-heading" @if($errors->hasAny(['title','description'])) data-auto-dialog @endif>
-            <form method="dialog" class="dialog-close"><button class="btn btn-outline-primary" aria-label="Close">&times;</button></form>
-            <h2 id="edit-opening-heading">Edit opening</h2>
-            <form class="form-grid" method="POST" action="{{ route('jobs.update', $job) }}">@csrf @method('PATCH')
-                <label>Title<input class="form-control" name="title" maxlength="150" value="{{ old('title', $job->title) }}" required></label>
-                <label>Description<textarea class="form-control" name="description" maxlength="6000" rows="6" required>{{ old('description', $job->description) }}</textarea></label>
-                <button class="btn btn-primary">Save changes</button>
-            </form>
-        </dialog>
-        @include('marketplace.partials.delete-entry', ['dialogId' => 'delete-opening', 'deleteUrl' => route('jobs.destroy', $job), 'entryLabel' => 'opening'])
-    @endif
-    @if(auth()->user()->role === 'freelancer')
-        @if($hasApplied)
-            <p><span class="paper-badge">Application submitted</span></p>
-        @else
-            <form class="form-grid" method="POST" action="{{ route('jobs.apply', $job) }}" enctype="multipart/form-data">@csrf
-                <label>Cover letter<textarea class="form-control" name="cover_letter" maxlength="4000" required>{{ old('cover_letter') }}</textarea></label>
-                <label>CV (PDF, up to 10 MB)<input class="form-control" type="file" name="cv" accept="application/pdf,.pdf" aria-describedby="job-cv-help"></label>
-                <small id="job-cv-help">If you leave this empty, we use the CV saved in My Work.</small>
-                <button class="btn paper-action">Submit application</button>
-            </form>
+        <h1>{{ $fields['title'] }}@if(filled($fields['location'] ?? null)) <span>|</span> {{ $fields['location'] }}@endif</h1>
+        @if($highlights)
+            <div class="opening-tags">@foreach($highlights as $tag)<span>{{ $tag }}</span>@endforeach</div>
         @endif
+    </header>
+    <div @class(['opening-layout', 'with-application'=>$freelancer])>
+        <div class="opening-card opening-copy">
+            @if(filled($fields['overview'] ?? null))
+                <section><h2>Overview</h2><p class="opening-lead" dir="auto">{{ $fields['overview'] }}</p></section>
+            @endif
+            @isset($groups['Deliverables'])
+                <section><h2>Deliverables</h2>
+                    <ul class="opening-checks">
+                        @foreach($groups['Deliverables'] as $line)<li>{{ $line }}</li>@endforeach
+                    </ul>
+                </section>
+            @endisset
+            @isset($groups['Requirements'])
+                <section><h2>Requirements</h2>
+                    <div class="opening-tiles">
+                        @foreach($groups['Requirements'] as $label => $text)
+                            <div><strong>{{ $label }}</strong>{{ $text }}</div>
+                        @endforeach
+                    </div>
+                </section>
+            @endisset
+            @if($timing)
+                <section><h2>Schedule and budget</h2>
+                    <div class="opening-tiles opening-timing">
+                        @foreach($timing as $label => $text)
+                            <div><small>{{ $label }}</small><strong>{{ $text }}</strong></div>
+                        @endforeach
+                    </div>
+                </section>
+            @endif
+            @if(isset($groups['How to apply']) || isset($groups['Application note']))
+                <section><h2>How to apply</h2>
+                    @isset($groups['How to apply'])
+                        <ol class="opening-steps">
+                            @foreach($groups['How to apply'] as $line)<li>{{ $line }}</li>@endforeach
+                        </ol>
+                    @endisset
+                    @isset($groups['Application note'])<p>{{ $fields['note'] }}</p>@endisset
+                </section>
+            @endif
+    @if($job->client_id === auth()->id())
+        <button class="btn btn-outline-primary" type="button" data-open-dialog="edit-opening">@include('layouts.partials.icon', ['icon'=>'edit']) Edit opening</button>
+        @include('marketplace.partials.job-form', ['openingJob' => $job])
+        @include('marketplace.partials.delete-entry', ['dialogId' => 'delete-opening', 'deleteUrl' => route('jobs.destroy', $job), 'entryLabel' => 'opening', 'withIcon'=>true])
     @endif
+        </div>
+        @if($freelancer)
+        <aside class="opening-side">
+            @include('marketplace.partials.freelancer-page-stats')
+            <section class="opening-card opening-apply">
+            @if($hasApplied)
+                <h2>Application submitted</h2>
+                <details @if($errors->any()) open @endif>
+                    <summary class="btn btn-outline-primary">@include('layouts.partials.icon', ['icon'=>'edit']) Edit application</summary>
+            @else
+                <h2>Apply for this job</h2>
+                @isset($groups['How to apply'])<p>{{ Str::limit(implode(' · ', $groups['How to apply']), 130) }}</p>@endisset
+            @endif
+            <form class="form-grid" method="POST" action="{{ $hasApplied ? route('jobs.application.update', [$job, $myApplication]) : route('jobs.apply', $job) }}" enctype="multipart/form-data">@csrf
+                @if($hasApplied) @method('PATCH') @endif
+                <label>Cover letter<textarea class="form-control" name="cover_letter" rows="5" placeholder="Introduce yourself and share relevant work…" maxlength="4000" required>{{ old('cover_letter', $myApplication?->cover_letter) }}</textarea></label>
+                <label>CV (PDF, up to 10 MB)<input class="form-control" type="file" name="cv" accept="application/pdf,.pdf" aria-describedby="job-cv-help"></label>
+                <small id="job-cv-help">{{ $hasApplied ? 'Leave empty to keep your submitted CV.' : 'If you leave this empty, we use the CV saved in My Work.' }}</small>
+                <button class="btn btn-primary">{{ $hasApplied ? 'Save changes' : 'Submit application' }}</button>
+            </form>
+            @if($hasApplied)
+                </details>
+                @include('marketplace.partials.delete-entry', ['dialogId'=>'withdraw-application', 'entryLabel'=>'application', 'deleteUrl'=>route('jobs.application.destroy', [$job, $myApplication]), 'withIcon'=>true, 'deleteHint'=>'This withdraws your application and removes its CV from the applicant list. Your profile CV stays unchanged.'])
+            @endif
+            </section>
+        </aside>
+        @endif
+    </div>
     @if($applications)
         <section id="job-applicants" class="job-applicants">
             <h2>Applicants <small>{{ $applications->total() }}</small></h2>

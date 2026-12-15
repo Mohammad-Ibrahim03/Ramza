@@ -12,7 +12,13 @@
     const value = name => field(name).value.trim();
     const csrf = field('_token').value;
 
+    function projectParts(text) {
+        if (text.includes('\n')) return text.split('\n').map(line => line.trim());
+        const split = text.indexOf(' - ');
+        return split < 0 ? [text] : [text.slice(0, split), text.slice(split + 3)];
+    }
     function preview() {
+        form.dispatchEvent(new Event('draft-change', { bubbles: true }));
         const missing = inputs.filter(el => !el.value.trim());
         get('count').textContent = (inputs.length - missing.length) + ' / ' + inputs.length + ' fields filled';
         get('ring').style.strokeDasharray = (100*(inputs.length-missing.length)/inputs.length)+' 100';
@@ -43,7 +49,22 @@
         for (const el of inputs.slice(6)) {
             if (!el.value.trim()) continue;
             add(el.dataset.field, '', 'h3');
-            add(el.value.trim());
+            if (el.name === 'projects') {
+                for (const project of items('projects')) {
+                    const [title, ...details] = projectParts(project);
+                    add(title, 'cv-entry');
+                    for (const detail of details) {
+                        const text = detail.trim().replace(/^[-*•]\s+/u, '');
+                        if (text) add('• ' + text, 'cv-detail');
+                    }
+                }
+            } else if (el.name === 'skills') {
+                for (const group of value('skills').split(/[;\n]+|[,،][ \t]*(?=[^:,،;\n]{1,45}:)/u)) {
+                    const match = group.trim().match(/^([^:,،]{1,45}:)\s*(.+)$/u);
+                    if (match) add(match[1], 'cv-entry');
+                    add(match ? match[2] : group.trim());
+                }
+            } else add(el.value.trim());
         }
     }
     form.onsubmit = event => event.preventDefault();
@@ -79,9 +100,9 @@
             if(skill) return remove;
             const card=document.createElement('div');
             const title=document.createElement('strong');
-            const [name,...rest]=text.split(' - ');
+            const [name,...rest]=projectParts(text);
             title.textContent=name;
-            card.append(remove,title,rest.join(' - '));
+            card.append(remove,title,rest.join(' '));
             return card;
         }));
     }

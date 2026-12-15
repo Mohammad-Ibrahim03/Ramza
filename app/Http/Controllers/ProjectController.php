@@ -117,7 +117,7 @@ class ProjectController extends Controller
     {
         abort_unless($project->client_id === $request->user()->id, 403);
         $plan = \App\Models\Subscription::paidPlan($request->user()->id, 'company');
-        $canAnalyze = $plan?->features['delivery_ai'] ?? false;
+        $canAnalyze = $plan?->enables('delivery_ai') ?? false;
         abort_if($request->isMethod('POST') && !$canAnalyze, 403);
         $delivery = Deliverable::where('project_id', $project->id)->latest('version')->firstOrFail();
         $proposal = Proposal::findOrFail($project->proposal_id);

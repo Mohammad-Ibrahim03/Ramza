@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <script defer src="{{ asset('js/form-drafts.js') }}" data-session="{{ hash_hmac('sha256', session()->getId().'|'.auth()->id(), config('app.key')) }}" data-confirmed="{{ session('confirmed_draft') }}"></script>
     <meta name="theme-color" content="#11101b">
     <script src="{{ asset('js/theme.js') }}"></script>
     @include('layouts.partials.seo')
@@ -15,10 +16,10 @@
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
     @endif
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Bricolage+Grotesque:wght@500;600;700;800&amp;display=swap">
-    <link rel="stylesheet" href="{{ asset('css/sanaa.css') }}?v=content-motion">
+    <link rel="stylesheet" href="{{ asset('css/sanaa.css') }}?v=fixed-fields1">
     <link rel="stylesheet" href="{{ asset('css/marketplace.css') }}?v=transparent-wordmark">
     <link rel="stylesheet" href="{{ asset('css/experience.css') }}?v=membership-icons">
-    <link rel="stylesheet" href="{{ asset('css/operations.css') }}?v=mobile-nav2">
+    <link rel="stylesheet" href="{{ asset('css/operations.css') }}?v=notice-links1">
     <link rel="stylesheet" href="{{ asset('css/scroll-reveal.css') }}">
     @hasSection('admin-glass')
         <link rel="stylesheet" href="{{ asset('css/admin-glass.css') }}?v=job-title2">
@@ -47,7 +48,7 @@
     <script src="{{ asset('js/return-position.js') }}" defer></script>
     <script src="{{ asset('js/money-inputs.js') }}" defer></script>
     @auth
-        <script src="{{ asset('js/inbox-updates.js') }}?v=inbox-order" defer data-inbox-url="{{ route('notifications.summary') }}"></script>
+        <script src="{{ asset('js/inbox-updates.js') }}?v=inbox-links1" defer data-inbox-url="{{ route('notifications.summary') }}"></script>
     @endauth
     @if(request()->routeIs('conversations.index', 'conversations.show'))
         <script src="{{ asset('js/chat-threads.js') }}?v=restore1" defer></script>

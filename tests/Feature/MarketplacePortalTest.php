@@ -51,7 +51,7 @@ class MarketplacePortalTest extends TestCase
         $this->assertFalse($graduate->freelancerProfile->is_verified);
         $this->assertSame($graduate->id, $application->fresh()->user_id);
         $this->post(route('admin.applications.password-setup', $application))->assertForbidden();
-        $this->actingAs($this->user('support'))->get($review)->assertOk()->assertSee($graduate->id)->assertSee('Resend password setup link');
+        $this->actingAs($this->user('support'))->get(route('support.desk.admin.applications.review', $application))->assertOk()->assertSee($graduate->id)->assertSee('Resend password setup link');
         $resend = route('admin.applications.password-setup', $application);
         $this->post($resend)->assertSessionHasErrors('password_setup');
         $this->travel(61)->seconds();
@@ -85,7 +85,7 @@ class MarketplacePortalTest extends TestCase
         $this->actingAs($freelancer);
         $this->patch(route('portfolio.visibility', $item))->assertRedirect();
         $this->get(route('portfolio.media', $item))->assertOk();
-        $this->get(route('talent.show', ['id' => $freelancer->id, 'layout' => 'reel']))->assertOk()->assertSee('Coffee label');
+        $this->get(route('talent.show', ['id' => $freelancer->id, 'layout' => 'grid']))->assertOk()->assertSee('Coffee label');
     }
 
     public function test_company_job_access_and_applicant_cv_snapshot(): void
@@ -218,6 +218,44 @@ class MarketplacePortalTest extends TestCase
         $this->from(route('talent.index', ['sort' => 'invalid']))->get(route('talent.index', ['sort' => 'invalid']))
             ->assertRedirect(route('talent.index'));
         $this->get(route('talent.index'))->assertOk();
+    }
+
+    public function test_notification_links_and_older_message_window(): void
+    {
+        $viewer = $this->user('martin');
+        $this->actingAs($viewer);
+        $thread = \App\Models\Conversation::firstOrCreate(['client_id'=>$viewer->id, 'freelancer_id'=>$this->user('mohammed')->id]);
+        $message = ['conversation_id'=>$thread->id, 'sender_id'=>$thread->freelancer_id];
+        $first = \App\Models\Message::create($message + ['body'=>'Earlier request for a brochure']);
+        \App\Models\Message::insert(array_fill(0, 35, $message + ['body'=>'Newer reply']));
+        $notice = MarketplaceNotification::create(['type'=>'message.received', 'user_id'=>$viewer->id,
+            'payload'=>['conversation_id'=>$thread->id, 'message_id'=>$first->id]]);
+        $url = route('conversations.show', ['conversation'=>$thread, 'message'=>$first->id]);
+        $this->assertSame($url, $notice->destination());
+        $this->get(route('notifications.index'))->assertOk()->assertSee($url);
+        $this->getJson(route('notifications.summary'))->assertOk()->assertJsonFragment(['destination'=>$url]);
+        $this->get($url)->assertOk()->assertSee('Earlier request for a brochure')->assertSee('Jump to latest messages');
+        $notice->payload = ['conversation_id'=>$thread->id];
+        $this->assertSame(route('conversations.show',$thread), $notice->destination());
+        $id = (string) \Illuminate\Support\Str::uuid();
+        $notice->type = 'delivery.overdue';
+        $notice->payload = ['id'=>$id];
+        $this->assertSame(route('projects.show',$id), $notice->destination());
+        $notice->type = 'payment.tip_received';
+        $notice->payload = ['project_id'=>$id,'conversation_id'=>$thread->id];
+        $this->assertSame(route('projects.show',$id), $notice->destination());
+        $this->actingAs($this->user('admin'));
+        $notice->type = 'ticket.overdue';
+        $notice->payload = ['id'=>$id];
+        $this->assertSame(route('admin.support.show',$id), $notice->destination());
+    }
+
+    public function test_retired_layouts_cannot_be_saved(): void
+    {
+        $this->actingAs($this->user('mohammed'));
+        foreach (['story','reel'] as $layout) {
+            $this->patch(route('portfolio.update'), ['portfolio_layout'=>$layout])->assertSessionHasErrors('portfolio_layout');
+        }
     }
 
     public function test_profile_notifications_belong_to_the_viewer_and_mark_read_is_scoped(): void
@@ -439,7 +477,7 @@ class MarketplacePortalTest extends TestCase
         $this->get(route('admin.users.index'))->assertOk()->assertSee('Active accounts')
             ->assertSeeInOrder(['aria-label="Admin sections"', 'Back to home'], false);
         $this->get(route('admin.support.index'))->assertOk()->assertSee('aria-label="Section statistics"', false)->assertSee('Resolved');
-        $this->get(route('notifications.index'))->assertOk()->assertSee('aria-label="Section statistics"', false)->assertSee('Unread');
+        $this->get(route('admin.site.notifications.index'))->assertOk()->assertSee('aria-label="Section statistics"', false)->assertSee('Unread');
 
         \App\Models\LandingAd::create(['title' => 'Stats test', 'sponsor_name' => 'Studio', 'category' => 'Workshop',
             'target_url' => 'https://example.org/workshop', 'sort_order' => 1]);
@@ -514,8 +552,8 @@ class MarketplacePortalTest extends TestCase
         $this->get(route('admin.section', 'reported-reviews'))->assertOk()->assertSee('Reported reviews')
             ->assertDontSee('No account deletion requests.');
         $this->get(route('admin.support.index'))->assertOk()->assertSee('Admin sections')->assertSee('Support conversations');
-        $this->get(route('notifications.index'))->assertOk()->assertSee('Admin sections')->assertSee('Notification history');
-        $this->get(route('landing'))->assertOk()->assertSee(route('admin.index'));
+        $this->get(route('admin.site.notifications.index'))->assertOk()->assertSee('Admin sections')->assertSee('Notification history');
+        $this->get(route('admin.site.landing'))->assertOk()->assertSee(route('admin.index'));
         $this->get(route('admin.index'))->assertOk()->assertSee('Back to home')->assertSee('Account settings');
         $this->actingAs($this->user('mohammed'))->get(route('landing'))->assertOk()->assertDontSee(route('admin.index'));
     }
@@ -579,6 +617,7 @@ class MarketplacePortalTest extends TestCase
             ->assertRedirect(route('admin.ads.index'));
         $ad = \App\Models\LandingAd::where('title', $adData['title'])->firstOrFail();
         $this->get(route('admin.ads.index'))->assertOk()->assertSee('Scheduled')->assertSee($ad->title);
+        $url = route('admin.site.landing');
         $this->get($url)->assertOk()->assertDontSee($ad->title);
         $this->post(route('ads.impression', $ad))->assertNotFound();
         $this->get(route('ads.visit', $ad))->assertNotFound();
@@ -594,6 +633,170 @@ class MarketplacePortalTest extends TestCase
         $this->delete(route('admin.ads.destroy', $ad), ['confirmation' => 1])->assertRedirect(route('admin.ads.index'));
         $this->assertSoftDeleted($ad);
         $this->get($url)->assertOk()->assertDontSee($ad->title);
+    }
+
+    public function test_job_opening_sections_and_plain_description(): void
+    {
+        $job = JobOpening::factory()->create([
+            'client_id' => $this->user('martin')->id,
+            'description' => "Product launch\nDeliverables\n- Photos\nRequirements\nStudio experience. We provide props.\nSchedule and budget\nFixed budget USD 850 including editing.\nHow to apply\nShare two shoots, a reel and your availability.",
+        ]);
+        $this->actingAs($this->user('mohammed'))->get(route('jobs.show', $job))->assertOk()
+            ->assertSeeInOrder(['Fixed budget USD 850','Overview','Photos','You bring','We provide','Schedule and budget','How to apply','Add a reel','Submit application']);
+        $job->update(['description' => 'One short description.']);
+        $this->get(route('jobs.show', $job))->assertOk()->assertSee('One short description.')->assertDontSee('You bring');
+    }
+
+    public function test_job_sections_round_trip(): void
+    {
+        $this->actingAs($this->user('martin'))->get(route('jobs.index'))->assertOk()->assertSee('name="deliverables"', false);
+        $data = [
+            'title' => 'Ceramics shoot', 'overview' => 'Launch a collection', 'location' => 'Aqaba',
+            'deliverables' => "Studio photos\nTwo reels", 'requirements' => 'Studio lighting',
+            'provided' => 'Ceramic cups', 'budget' => '750.50', 'revisions' => '0',
+            'steps' => "Share a reel\nConfirm dates", 'note' => 'No sample needed',
+        ];
+        $long = array_fill_keys(['overview', 'deliverables', 'requirements', 'provided', 'schedule', 'steps'], str_repeat("\u{0627}", 6000));
+        $this->post(route('jobs.store'), $long + $data)->assertSessionHasErrors('overview');
+        $this->post(route('jobs.store'), ['budget' => '-2'] + $data)->assertSessionHasErrors('budget');
+        $this->post(route('jobs.store'), $data)->assertSessionHasNoErrors();
+        $job = JobOpening::whereTitle($data['title'])->firstOrFail();
+        $this->get(route('jobs.show', $job))->assertOk()->assertSee('value="750.50"', false);
+        $this->patch(route('jobs.update', $job), ['provided' => '', 'delivery' => 'Next Friday'] + $data)->assertSessionHasNoErrors();
+        $this->assertStringContainsString('Next Friday', $job->refresh()->description);
+        $this->actingAs($this->user('mohammed'))->get(route('jobs.show', $job))->assertOk()
+            ->assertSeeInOrder(['Aqaba', 'Fixed budget USD 750.50', '0 revision rounds', 'Studio photos', 'Two reels', 'Studio lighting', 'Next Friday', 'Confirm dates'])
+            ->assertDontSee('Ceramic cups')->assertDontSee('Edit opening');
+    }
+
+    public function test_job_application_owner_controls_and_cv_isolation(): void
+    {
+        $owner = $this->user('mohammed');
+        $other = User::where('role', 'freelancer')->whereKeyNot($owner->id)->firstOrFail();
+        $job = JobOpening::factory()->create(['client_id' => $this->user('martin')->id]);
+        $disk = Storage::disk('local');
+        $disk->put('profile-cvs/original.pdf', 'Original CV');
+        FreelancerProfile::findOrFail($owner->id)->update(['cv_url'=>'profile-cvs/original.pdf','public_cv'=>true]);
+        $this->actingAs($owner)->post(route('jobs.apply', $job), ['cover_letter'=>'First letter'])->assertSessionHasNoErrors();
+        $app = $job->applications()->firstOrFail();
+        $snapshot = $app->cv_path;
+        $update = route('jobs.application.update', [$job, $app]);
+        $delete = route('jobs.application.destroy', [$job, $app]);
+        $this->get(route('jobs.show', $job))->assertOk()->assertSee('Edit application')->assertSee('First letter');
+        $this->actingAs($other)->patch($update, ['cover_letter'=>'Wrong author'])->assertNotFound();
+        $this->delete($delete, ['confirmation'=>1])->assertNotFound();
+        $this->actingAs($owner)->delete(route('portfolio.cv.remove'))->assertSessionHasErrors('confirmation');
+        $this->delete(route('portfolio.cv.remove'), ['confirmation'=>1])->assertSessionHasNoErrors();
+        $this->assertNull(FreelancerProfile::findOrFail($owner->id)->cv_url);
+        $disk->assertMissing('profile-cvs/original.pdf');
+        $disk->assertExists($snapshot);
+        $this->patch($update, ['cover_letter'=>'Updated letter'])->assertSessionHasNoErrors();
+        $this->assertSame('Updated letter', $app->refresh()->cover_letter);
+        $this->assertSame($snapshot, $app->cv_path);
+        $this->patch($update, ['cover_letter'=>'New letter','cv'=>UploadedFile::fake()->create('new.pdf',25,'application/pdf')])->assertSessionHasNoErrors();
+        $disk->assertMissing($snapshot);
+        $disk->assertExists($app->refresh()->cv_path);
+        $this->delete($delete)->assertSessionHasErrors('confirmation');
+        $this->delete($delete, ['confirmation'=>1])->assertSessionHasNoErrors();
+        $this->assertModelMissing($app);
+        $disk->assertMissing($app->cv_path);
+    }
+
+    public function test_portfolio_palette_editing(): void
+    {
+        $owner = $this->user('mohammed');
+        $item = PortfolioItem::create(['freelancer_id'=>$owner->id,'title'=>'My palette','media_kind'=>'link','media_url'=>'https://example.org']);
+        $block = $item->blocks()->create(['type'=>'palette','content'=>'#000000','position'=>0]);
+        $url = route('blocks.arrange', $item);
+        $data = ['order'=>[$block->id], 'palette'=>[$block->id=>'#123456, #abcdef']];
+        $other = User::where('role', 'freelancer')->whereKeyNot($owner->id)->firstOrFail();
+        $this->actingAs($other)->patch($url, $data)->assertForbidden();
+        $this->actingAs($owner)->get(route('blocks.edit', $item))->assertOk()->assertSee('Colours in display order');
+        $this->patch($url, ['palette'=>[$block->id=>'oops']] + $data)->assertSessionHasErrors('palette.'.$block->id);
+        $this->patch($url, $data)->assertSessionHasNoErrors();
+        $this->assertSame('#123456, #abcdef', $block->refresh()->content);
+    }
+
+    public function test_owner_removes_only_the_selected_profile_images(): void
+    {
+        $disk = Storage::disk('local');
+        $company = $this->user('martin');
+        $owner = $this->user('mohammed');
+        $disk->put('account-avatars/'.$company->id, 'Company');
+        $disk->put('account-avatars/'.$owner->id, 'Owner');
+        $disk->put('account-covers/'.$owner->id, 'Cover');
+        $this->actingAs($owner)->patch(route('portfolio.update'), ['remove_cover'=>1])->assertSessionHasNoErrors();
+        $disk->assertMissing('account-covers/'.$owner->id);
+        $disk->assertExists('account-avatars/'.$owner->id);
+        $this->actingAs($company)->patch(route('account.update'), ['remove_avatar'=>1])->assertSessionHasNoErrors();
+        $disk->assertMissing('account-avatars/'.$company->id);
+        $disk->assertExists('account-avatars/'.$owner->id);
+    }
+
+    public function test_admin_plan_permissions_follow_existing_subscription(): void
+    {
+        $admin = $this->user('admin');
+        $owner = $this->user('mohammed');
+        $plan = Plan::whereCode('freelancer-studio')->firstOrFail();
+        Subscription::where('active_user_id', $owner->id)->update(['plan_id'=>$plan->id, 'current_period_end'=>now()->addMonth()]);
+        $save = route('admin.plans.save', $plan);
+        $data = $plan->only(['name','code','audience','price_cents','boost_weight']) + ['edit_features'=>1,'brief_daily'=>0,'headline'=>'Flexible tools'];
+        $this->actingAs($admin)->post($save, $data)->assertSessionHasNoErrors()->assertSessionHas('status');
+        $this->actingAs($owner)->get(route('cv-lab.index'))->assertRedirect(route('subscriptions.index'));
+        $this->assertFalse(Subscription::allowsBriefAssistant($owner->id));
+        $this->assertFalse($plan->refresh()->enables('visibility_insights'));
+        $this->actingAs($admin)->post($save, ['price_cents'=>2500]+$data)->assertSessionHasErrors('price_cents');
+        $this->delete(route('admin.plans.destroy', $plan), ['confirmation'=>1])->assertSessionHasErrors('plan');
+        $this->post($save, ['cv_lab'=>1,'brief_daily'=>7,'pulse_ai'=>1,'visibility_insights'=>1]+$data)->assertSessionHasNoErrors();
+        $this->actingAs($owner)->get(route('cv-lab.index'))->assertOk();
+        $this->assertTrue(Subscription::allowsBriefAssistant($owner->id));
+        $this->seed(\Database\Seeders\MembershipPlanSeeder::class);
+        $this->assertSame(7, $plan->refresh()->briefLimit());
+        $this->assertTrue($plan->enables('pulse_ai'));
+        $this->assertTrue($plan->enables('visibility_insights'));
+        $this->assertContains('7 AI briefs a day', $plan->features['benefits']);
+        $this->post($save, $data)->assertForbidden();
+    }
+
+    public function test_company_plan_limits_existing_company(): void
+    {
+        $owner = $this->user('martin');
+        $admin = $this->user('admin');
+        $plan = Subscription::paidPlan($owner->id, 'company');
+        $data = $plan->only(['name','code','audience','price_cents','boost_weight']) + ['edit_features'=>1,'job_limit'=>0];
+        $save = route('admin.plans.save', $plan);
+        $this->actingAs($admin)->post($save, $data)->assertSessionHasNoErrors();
+        $job = JobOpening::factory()->create(['client_id'=>$owner->id]);
+        $this->actingAs($owner)->post(route('jobs.store'), ['title'=>'A role','overview'=>'Our goal'])->assertSessionHasErrors('title');
+        $this->post(route('jobs.compare', $job))->assertForbidden();
+        $this->get(route('jobs.show', $job))->assertOk()->assertViewHas('canCompare', false);
+        $this->actingAs($admin)->post($save, ['job_limit'=>5,'compare_applicants'=>1,'delivery_ai'=>1]+$data)->assertSessionHasNoErrors();
+        $this->actingAs($owner)->get(route('jobs.show', $job))->assertOk()->assertViewHas('canCompare', true);
+        $this->assertTrue(Subscription::paidPlan($owner->id, 'company')->enables('delivery_ai'));
+        $this->post(route('jobs.store'), ['title'=>'A role','overview'=>'Our goal'])->assertSessionHasNoErrors();
+    }
+
+    public function test_selected_work_and_private_reel(): void
+    {
+        $owner = $this->user('mohammed');
+        $this->actingAs($owner)->post(route('portfolio.store'), [
+            'title'=>'Short movie','media_kind'=>'video','thumbnail'=>UploadedFile::fake()->image('poster.png'),
+            'reel'=>UploadedFile::fake()->create('clip.mp4', 120, 'video/mp4'),
+        ])->assertSessionHasNoErrors();
+        $item = PortfolioItem::whereTitle('Short movie')->firstOrFail();
+        $cover = $item->cover_url;
+        $video = route('portfolio.reel', $item);
+        $this->get($cover)->assertOk();
+        $this->get($video)->assertOk();
+        $this->actingAs($this->user('martin'))->get($cover)->assertNotFound();
+        $this->get($video)->assertNotFound();
+        $this->actingAs($owner)->patch(route('portfolio.selected'), ['selected'=>[$item->id]])->assertForbidden();
+        $item->update(['is_public'=>true]);
+        $this->patch(route('portfolio.selected'), ['selected'=>[$item->id,$item->id]])->assertSessionHasErrors('selected.0');
+        $this->patch(route('portfolio.selected'), ['selected'=>[$item->id]])->assertSessionHasNoErrors();
+        $this->assertSame(-3, $item->refresh()->position);
+        $this->get(route('portfolio.edit'))->assertOk()->assertSee('Edit selected work');
+        $this->actingAs(User::where('role','freelancer')->whereKeyNot($owner->id)->firstOrFail())->patch(route('portfolio.selected'), ['selected'=>[$item->id]])->assertForbidden();
     }
 
     public function test_job_filters_are_preserved_on_the_next_page(): void

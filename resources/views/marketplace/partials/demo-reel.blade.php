@@ -2,6 +2,6 @@
 <video class="demo-reel" @if($ambient ?? false) muted loop @else controls @endif playsinline preload="{{ ($ambient ?? false) ? 'none' : 'metadata' }}"
     @if($item->cover_url) poster="{{ $item->coverPreview($item->cover_url) }}" @endif
     aria-label="{{ $item->title }}">
-    <source src="{{ $reelUrl }}" type="video/webm">
+    <source src="{{ $reelUrl }}">
     <a href="{{ $reelUrl }}">Download this reel</a>
 </video>

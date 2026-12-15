@@ -13,10 +13,10 @@
             @forelse($notifications as $notification)
                 <li @class(['is-unread' => !$notification->read_at])>
                     <span class="notice-dot" aria-hidden="true"></span>
-                    <div><strong>{{ str($notification->type)->replace('.', ' ')->headline() }}</strong>
+                    <a class="notice-destination" href="{{ $notification->destination() }}"><strong>{{ str($notification->type)->replace('.', ' ')->headline() }}</strong>
                         @if(is_string(data_get($notification->payload, 'title')))<small>{{ data_get($notification->payload, 'title') }}</small>@endif
                         <time datetime="{{ $notification->created_at->toIso8601String() }}">{{ $notification->created_at->diffForHumans() }}</time>
-                    </div>
+                    </a>
                 </li>
             @empty
                 <li>Your notifications will appear here.</li>

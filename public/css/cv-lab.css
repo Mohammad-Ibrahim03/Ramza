@@ -41,11 +41,13 @@ html[data-bs-theme=light] .cv-lab{--box:white;--fill:#faf7ff;--edge:#e4d8f3;--so
 .cv-notice{border-top:1px solid var(--edge);padding-top:18px}
 .cv-tools .choice{font-size:14px;flex-wrap:nowrap}
 .cv-tools input{width:18px;height:18px;flex:none}
-.cv-paper{background:white;color:#232337;border-radius:20px;padding:clamp(22px,3.6vw,48px);font:14px/1.55 Arial,sans-serif;overflow-wrap:anywhere;min-width:0}
+.cv-paper{background:white;color:#232337;border-radius:20px;padding:clamp(22px,3.6vw,48px);font:11pt/1.5 Arial,sans-serif;overflow-wrap:anywhere;min-width:0}
 .cv-paper div{white-space:pre-line;margin-bottom:5px;color:#232337}
 .cv-paper .cv-name{font:bold 28px/1.25 Arial,sans-serif;color:#392359}
 .cv-paper .cv-role,.cv-paper h3{font:bold 16px/1.45 Arial,sans-serif;color:#392359;letter-spacing:normal}
-.cv-paper h3{border-bottom:1px solid #eeeaf5;margin:22px 0 9px;padding-bottom:6px}
+.cv-paper .cv-entry{font-size:11.5pt;font-weight:700;color:#191529;margin:10px 0 3px}
+.cv-paper .cv-detail{padding-inline-start:1em;text-indent:-1em}
+.cv-paper h3{font-size:13pt;border-bottom:1px solid #eeeaf5;margin:22px 0 9px;padding-bottom:6px}
 @media(max-width:1000px){.cv-columns{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:580px){.cv-grid,.cv-suggestion{grid-template-columns:minmax(0,1fr)}.cv-progress strong{font-size:18px}.cv-progress svg{width:46px}.cv-lab .panel{border-radius:17px}}
 html .freelancer-workspace-main .cv-lab .panel{background:var(--box);border-radius:22px;border-color:var(--edge);box-shadow:none}

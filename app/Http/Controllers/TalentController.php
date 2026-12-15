@@ -14,7 +14,7 @@ use App\Models\User;
 use App\Services\Ai\AiProvider;
 use App\Services\ScopePricing;
 use App\Services\TalentRanking;
-use Illuminate\Support\Facades\Cache;
+use App\Services\LandingHighlights;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Http\Request;
@@ -22,7 +22,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 class TalentController extends Controller
 {
-    public function home()
+    public function home(LandingHighlights $highlights)
     {
         $talent = DB::table('v_find_talent')->orderByDesc('rank_score')->limit(3)->get([
             'user_id', 'full_name', 'headline', 'city', 'rank', 'rating_avg', 'boost', 'has_badge',
@@ -34,66 +34,10 @@ class TalentController extends Controller
             'talent' => $talent,
             'plans' => Plan::available()->orderBy('price_cents')->get(),
             'reels' => config('landing-reels'),
-            'stars' => $this->starWork(),
-            'popularWork' => $this->popularWork(),
+            'stars' => $highlights->starWork(),
+            'popularWork' => $highlights->popularWork(),
             'ads' => LandingAd::live()->orderBy('sort_order')->orderBy('id')->get(['id', 'title', 'sponsor_name', 'category', 'image_path']),
         ]);
-    }
-
-    private function starWork(): \Illuminate\Support\Collection
-    {
-        $public = PortfolioItem::where('is_public', true)->where('media_kind', 'image')
-            ->whereIn('freelancer_id', User::where('role','freelancer')->where('is_active', true)->select('id'));
-        $ids = Cache::remember('landing:star-work:v2', 300, function () use ($public) {
-            $views = DB::table('analytics_events')->where('event', 'page_view')->whereNotNull('props->work_id')
-                ->selectRaw("JSON_UNQUOTE(JSON_EXTRACT(props, '$.work_id')) AS work_id, COUNT(DISTINCT session_id) AS opens")->groupBy('work_id');
-            $likes = DB::table('reactions')->whereNotNull('portfolio_item_id')
-                ->selectRaw('portfolio_item_id, COUNT(*) as likes')->groupBy('portfolio_item_id');
-            // Weight engagement by reach and damp very small samples.
-            return (clone $public)->joinSub($likes,'l','portfolio_items.id','=','l.portfolio_item_id')
-                ->leftJoinSub($views,'v','portfolio_items.id','=','v.work_id')
-                ->orderByRaw('COALESCE(opens,0) * likes / (COALESCE(opens,0) + likes + 10) DESC')
-                ->orderByDesc('likes')->orderBy('portfolio_items.id')->limit(3)
-                ->get(['portfolio_items.id','opens','likes'])->keyBy('id')->toArray();
-        });
-        $items = $public->whereKey(array_keys($ids))->get()->keyBy('id');
-        return collect($ids)->map(function ($stats,$id) use ($items) {
-            $item = $items->get($id);
-            if ($item) {
-                $item->opens = $stats['opens'];
-                $item->likes = $stats['likes'];
-            }
-            return $item;
-        })->filter()->values();
-    }
-
-    private function popularWork(): \Illuminate\Support\Collection
-    {
-        $week = now('UTC')->startOfWeek(\Carbon\CarbonInterface::MONDAY);
-        $key = 'landing:popular-work:'.$week->toDateString();
-        $publicWork = PortfolioItem::query()->where('is_public', true)
-            ->whereIn('freelancer_id', User::where('role', 'freelancer')->where('is_active', true)->select('id'));
-        $ranking = Cache::get($key);
-
-        if ($ranking === null) {
-            $ranking = (clone $publicWork)->whereHas('reactions')->withCount('reactions')
-                ->orderByDesc('reactions_count')->latest()->orderBy('id')->limit(10)
-                ->get(['id', 'created_at'])->pluck('reactions_count', 'id')->all();
-
-            if ($ranking !== [] && !Cache::add($key, $ranking, $week->copy()->addWeek())) {
-                $ranking = Cache::get($key, $ranking);
-            }
-        }
-
-        // Apply current visibility even when the order came from the weekly snapshot.
-        $items = $publicWork->whereKey(array_keys($ranking))->get()->keyBy('id');
-
-        return collect($ranking)->map(function ($count, $id) use ($items) {
-            $item = $items->get($id);
-            $item?->setAttribute('reactions_count', $count);
-
-            return $item;
-        })->filter()->values();
     }
 
     public function index(Request $request, AiProvider $ai, ScopePricing $pricing, TalentRanking $ranking)
@@ -190,7 +134,9 @@ class TalentController extends Controller
 
     private function attachPortraits(\Illuminate\Support\Collection $talent): void
     {
-        $accounts = User::whereIn('id', $talent->pluck('user_id'))->get(['id', 'email'])->keyBy('id');
+        $accounts = User::join('freelancer_profiles as fp', 'fp.user_id', '=', 'users.id')
+            ->whereIn('users.id', $talent->pluck('user_id'))->get(['users.id', 'users.email', 'fp.profile_slug'])->keyBy('id');
+        \App\Support\ProfileUrl::remember($accounts->pluck('profile_slug', 'id')->all());
 
         foreach ($talent as $person) {
             $person->avatar = $accounts->get($person->user_id)?->portraitUrl();
@@ -199,27 +145,38 @@ class TalentController extends Controller
 
     public function bySlug(Request $request, string $slug)
     {
-        $profile = DB::table('profile_links')->where('slug', $slug)->first(['user_id']);
-        abort_unless($profile, 404);
-
-        return $this->show($request, $profile->user_id);
+        $user = User::join('profile_links as links', 'links.user_id', '=', 'users.id')
+            ->where('links.slug', $slug)->where('users.role', 'freelancer')->where('users.is_active', true)
+            ->firstOrFail(['users.*']);
+        return $this->renderProfile($request, $user);
     }
 
     public function show(Request $request, string $id)
     {
         $user = User::where('role', 'freelancer')->where('is_active', true)->findOrFail($id);
-        $profile = FreelancerProfile::findOrFail($id);
+        return $this->renderProfile($request, $user);
+    }
+
+    private function renderProfile(Request $request, User $user)
+    {
+        $id = $user->id;
         $options = $request->validate([
             'section' => 'nullable|in:overview,portfolio,services,reviews,about',
-            'layout' => 'nullable|in:mosaic,grid,story,reel',
+            'layout' => 'nullable|in:mosaic,grid',
         ]);
         $section = $options['section'] ?? (isset($options['layout']) ? 'portfolio' : 'overview');
         $section = $section === 'portfolio' ? 'portfolio' : 'overview';
+        $profile = FreelancerProfile::select('user_id', 'profile_slug', 'portfolio_layout', 'headline')
+            ->when($section === 'overview', fn ($q) => $q->addSelect(['kind','bio','city','university','skills',
+                'cv_url','is_verified','verified_at','points','rank','rating_avg','rating_count','public_cv'])
+                ->selectSub(DB::table('v_find_talent')->where('user_id', $id)->select('has_badge'), 'badge'))
+            ->findOrFail($id);
+        \App\Support\ProfileUrl::remember([$id => $profile->profile_slug]);
         $layout = $options['layout'] ?? $profile->portfolio_layout;
         $display = $layout === 'mosaic' ? 'mosaic' : 'grid';
         $work = PortfolioItem::where('freelancer_id', $id)->where('is_public', true)->orderBy('position')->orderBy('id');
         $isOwner = $request->user()?->is_active && $request->user()->id === $id;
-        $badge = DB::table('v_find_talent')->where('user_id', $id)->value('has_badge');
+        $badge = $profile->getAttributes()['badge'] ?? false;
 
         $workId = $request->validate(['work' => 'nullable|uuid'])['work'] ?? null;
         if ($isOwner && $section === 'portfolio') {
@@ -233,8 +190,9 @@ class TalentController extends Controller
         } elseif ($section === 'portfolio') {
             $data = ['items' => $work->paginate(12)->withQueryString()];
         } else {
-            $data = $this->profileOverview($profile, $work);
-            $data['customCover'] = \Illuminate\Support\Facades\Storage::disk('local')->exists('account-covers/'.$id)
+            $hasCover = \Illuminate\Support\Facades\Storage::disk('local')->exists('account-covers/'.$id);
+            $data = $this->profileOverview($profile, $work, $hasCover);
+            $data['customCover'] = $hasCover
                 ? route('account.portfolio-cover', $user) : null;
             if ($isOwner) {
                 $data['serviceOffers'] = $data['services'];
@@ -280,7 +238,7 @@ class TalentController extends Controller
             ->orderByDesc('reactions_count')->latest()->orderByDesc('id');
     }
 
-    private function profileOverview(FreelancerProfile $profile, \Illuminate\Database\Eloquent\Builder $work): array
+    private function profileOverview(FreelancerProfile $profile, \Illuminate\Database\Eloquent\Builder $work, bool $hasCover): array
     {
         $projects = Project::where('freelancer_id', $profile->user_id)->where('status', 'completed')
             ->selectRaw('COUNT(*) AS total, COUNT(CASE WHEN delivered_at <= deadline_at THEN 1 END) AS on_time')->toBase()->first();
@@ -295,7 +253,7 @@ class TalentController extends Controller
         return [
             'completed' => (int) $projects->total,
             'onTime' => (int) $projects->on_time,
-            'cover' => PortfolioItem::where('freelancer_id',$profile->user_id)->where('is_public',true)
+            'cover' => $hasCover ? null : PortfolioItem::where('freelancer_id',$profile->user_id)->where('is_public',true)
                 ->where('media_kind','image')->orderBy('position')->orderBy('id')->first(['id','storage_path','media_url']),
             'reviewCriteria' => $criteria,
             'featuredWork' => (clone $work)->limit(3)->get(),

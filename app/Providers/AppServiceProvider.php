@@ -23,6 +23,18 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if (!$this->app->runningInConsole()) {
+            \Illuminate\Support\Facades\DB::listen(static function (\Illuminate\Database\Events\QueryExecuted $query) {
+                if ($query->time >= 150) {
+                    // Never log bindings, raw SQL, user identifiers or request URLs.
+                    logger()->warning('Slow database query', [
+                        'route' => request()->route()?->getName(),
+                        'fingerprint' => hash('sha256', $query->sql),
+                        'duration_ms' => round($query->time, 1),
+                    ]);
+                }
+            });
+        }
         Paginator::useBootstrapFive();
         Paginator::defaultView('layouts.partials.pagination');
         RateLimiter::for('site-ip', fn (Request $request) => [

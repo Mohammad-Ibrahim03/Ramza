@@ -5,7 +5,7 @@
 @section('main-class', 'container page-content profile-page')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/marketplace-reactions.css') }}?v=3">
+    <link rel="stylesheet" href="{{ asset('css/marketplace-reactions.css') }}?v=6">
 @endpush
 
 @section('content')

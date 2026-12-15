@@ -18,7 +18,12 @@ class ResetPasswordController extends Controller
     |
     */
 
-    use ResetsPasswords;
+    use ResetsPasswords { credentials as private resetCredentials; }
+
+    protected function credentials(\Illuminate\Http\Request $request)
+    {
+        return [...$this->resetCredentials($request), 'role' => ['client', 'freelancer']];
+    }
 
     /**
      * Where to redirect users after resetting their password.

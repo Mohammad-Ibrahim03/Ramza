@@ -18,6 +18,9 @@ class MembershipPlanSeeder extends Seeder
                 ['company-team', 'Hire', 'company', 2900, 0, ['delivery_ai' => true, 'job_limit' => 1]],
                 ['company-agency', 'Agency', 'company', 5900, 0, ['delivery_ai' => true, 'job_limit' => 5, 'compare_applicants' => true]],
             ] as [$code, $name, $audience, $price, $boost, $limits]) {
+                if (Plan::where('code', $code)->where('features->managed', true)->exists()) {
+                    continue;
+                }
                 Plan::updateOrCreate(['code' => $code], [
                     'name' => $name,
                     'audience' => $audience,

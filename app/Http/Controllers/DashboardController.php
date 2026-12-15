@@ -13,7 +13,7 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         if ($user->role === 'support') {
-            return redirect()->route('admin.support.index');
+            return redirect()->route('support.desk.admin.support.index');
         }
         if ($user->role === 'admin') {
             return redirect()->route('admin.index');
@@ -60,7 +60,8 @@ class DashboardController extends Controller
         $projects = $projectQuery->with('proposal:id,requirements,conversation_id')
             ->when($participant === 'freelancer_id', fn ($query) => $query->with('client:id,full_name'))
             ->when($filter, fn ($query) => $query->where('status', $filter))
-            ->newestApproved()->paginate(12)->withQueryString();
+            ->newestApproved()->paginate(12, total: (int) ($filter ? $counts->get($filter) : $counts->sum()))
+            ->withQueryString();
         return compact('projects', 'counts', 'filter');
     }
 }

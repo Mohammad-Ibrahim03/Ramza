@@ -209,6 +209,7 @@ class MarketplaceFlowTest extends TestCase
         $download = URL::temporarySignedRoute('projects.download', now()->addMinutes(10), [$project, $file]);
         $this->actingAs($client)->get($download)->assertForbidden();
         $this->get(route('projects.download', [$project, $file]))->assertForbidden();
+        $this->get(route('projects.delivery-review', $project))->assertOk();
         $this->post(route('projects.pay', $project), ['kind' => 'final'])->assertRedirect();
         $archive = $this->get($download)->assertDownload('RAMZA-delivery-v'.$file->version.'.zip');
         $zip = new \ZipArchive;
@@ -276,10 +277,10 @@ class MarketplaceFlowTest extends TestCase
         $this->assertNull($review->fresh()->comment_hidden_at);
         $this->post($decision, ['decision' => 'hide_comment'])->assertSessionHas('status', 'Moderation decision saved.');
         $this->assertEquals(5, $review->fresh()->rating);
-        $this->getJson(route('talent.reviews', $freelancer->id))->assertOk()->assertDontSee('Updated review');
+        $this->getJson(route('support.site.talent.reviews', $freelancer->id))->assertOk()->assertDontSee('Updated review');
         $this->post($decision, ['decision' => 'restore_comment'])->assertSessionHas('status', 'Moderation decision saved.');
         $this->actingAs($this->user('admin'));
-        $this->getJson(route('talent.reviews', $freelancer->id))->assertOk()->assertSee('Updated review');
+        $this->getJson(route('admin.site.talent.reviews', $freelancer->id))->assertOk()->assertSee('Updated review');
         $this->get(route('admin.section', ['section' => 'projects', 'project_search' => $client->full_name]))
             ->assertOk()->assertSee(route('admin.projects.show', $project));
         $this->get(route('admin.projects.show', $project))->assertOk()->assertSee('Scope and agreement')->assertSee('Payment history');
@@ -383,7 +384,7 @@ class MarketplaceFlowTest extends TestCase
         $this->actingAs($project->client)->postJson(route('projects.pay', $project), ['kind' => 'final'])->assertUnprocessable();
         $this->get(route('projects.show', $project))->assertOk()->assertViewHas('canDownload', false);
         $this->actingAs($this->user('support'));
-        $history = $this->get(route('admin.support.show', $ticket))->assertOk()->viewData('history');
+        $history = $this->get(route('support.desk.admin.support.show', $ticket))->assertOk()->viewData('history');
         $this->assertGreaterThanOrEqual(2, $history['Freelancer']->filed);
         $data = ['decision' => 'close', 'revision' => $ticket->latestOpening()->id, 'responsibility' => 'shared',
             'payout_usd' => '190', 'refund_usd' => '20', 'commission_usd' => '10'];
@@ -434,7 +435,7 @@ class MarketplaceFlowTest extends TestCase
         $this->get(route('admin.section', 'disputes'))->assertOk()->assertSee('<h2>Dispute</h2>', false)
             ->assertDontSee('Lifetime dispute history');
         $this->actingAs($this->user('support'))->post(route('admin.support.message', $ticket), ['body' => 'Support will review the files.'])
-            ->assertRedirect(route('admin.support.show', $ticket).'#support-conversation');
+            ->assertRedirect(route('support.desk.admin.support.show', $ticket).'#support-conversation');
         $this->actingAs($project->freelancer)->get($thread)->assertOk()
             ->assertDontSee('Lifetime dispute history')->assertSee('Support team')->assertSee('Support will review the files.');
         $this->actingAs($client);
@@ -455,12 +456,12 @@ class MarketplaceFlowTest extends TestCase
         $this->assertDatabaseHas('tickets', ['id' => $ticket->id, 'status' => 'resolved',
             'freelancer_share_cents' => 23999, 'client_refund_cents' => 15001, 'platform_cut_cents' => 5000]);
         $this->assertDatabaseMissing('points_ledger', ['project_id' => $project->id, 'reason' => 'dispute_resolution']);
-        $history = $this->get(route('admin.support.show', $ticket))->assertOk()
+        $history = $this->get(route('support.desk.admin.support.show', $ticket))->assertOk()
             ->assertSee('$239.99')->assertSee('$150.01')->viewData('history');
         $this->assertGreaterThanOrEqual(1, $history['Client']->filed);
         $this->assertGreaterThanOrEqual(1, $history['Freelancer']->received);
         $ticket->update(['opened_by' => $project->freelancer_id]);
-        $reversed = $this->get(route('admin.support.show', $ticket))->assertOk()->viewData('history');
+        $reversed = $this->get(route('support.desk.admin.support.show', $ticket))->assertOk()->viewData('history');
         $this->assertEquals($history['Client']->received + 1, $reversed['Client']->received);
         $this->assertEquals($history['Freelancer']->filed + 1, $reversed['Freelancer']->filed);
         $this->assertEquals($history['Client']->filed - 1, $reversed['Client']->filed);
@@ -751,6 +752,118 @@ class MarketplaceFlowTest extends TestCase
     private function user(string $account): User
     {
         return User::where('email', $account.'@sanaa.test')->firstOrFail();
+    }
+
+    public function test_chat_context_isolated_for_parallel_projects_and_extra_scope(): void
+    {
+        config(['services.gemini.key' => null, 'services.gemini.fallback_key' => null]);
+        \Illuminate\Support\Facades\Http::preventStrayRequests();
+        $a = $this->approve();
+        $first = $this->proposal();
+        $second = $first->replicate();
+        $second->save();
+        $b = $a->replicate();
+        $b->proposal_id = $second->id;
+        $b->save();
+        $thread = $first->conversation_id;
+        $send = route('conversations.message', $thread);
+        $brief = route('conversations.brief', $thread);
+        $this->actingAs($this->user('martin'));
+        $reset = route('conversations.start-request', $thread);
+        $this->postJson($reset)->assertForbidden();
+        $this->postJson($send, ['body'=>'Design a violet logo'])->assertCreated();
+        $this->actingAs($this->user('mohammed'));
+        $this->postJson($reset)->assertUnprocessable();
+        $this->getJson($brief)->assertForbidden();
+        $this->getJson($brief.'?scope='.$first->id)->assertUnprocessable();
+        $extra = ['scope'=>$first->id,'service_id'=>$first->service_id,'title'=>'Extra design',
+            'requirements'=>'Design a violet logo','price_cents'=>999999,'deadline_at'=>now()->addDays(7)->format('Y-m-d\TH:i')];
+        $extra['_draft_id'] = str_repeat('a',32);
+        $this->post(route('proposals.store',$thread),['requirements'=>' ', ...array_diff_key($extra,['requirements'=>true])])
+            ->assertSessionHasErrors('requirements')->assertSessionMissing('confirmed_draft');
+        $this->get(route('conversations.show', $thread))->assertOk()->assertDontSee('Message about')->assertSee('Brief assistant')->assertDontSee('data-brief-url', false)->assertSee('Related to');
+        $this->post(route('proposals.store',$thread),$extra)->assertSessionDoesntHaveErrors()->assertRedirect()
+            ->assertSessionHas('confirmed_draft',$extra['_draft_id']);
+        $this->assertDatabaseHas('proposals',['parent_proposal_id'=>$first->id,'status'=>'sent']);
+        $this->postJson(route('proposals.store',$thread),$extra)->assertUnprocessable();
+        $this->getJson($brief)->assertForbidden();
+        $start = $this->actingAs($this->user('martin'))->postJson($send, ['body'=>'Create a silver poster'])->assertCreated()->json('id');
+        \App\Models\Message::whereKey($start)->update(['brief_scope'=>null]);
+        $this->postJson($send, ['body'=>'Design a violet logo'])->assertCreated();
+        $follow = $this->postJson($send, ['body'=>'Design a blue logo'])->assertCreated()->json('id');
+        $this->actingAs($this->user('mohammed'))->get(route('conversations.show', $thread))->assertSee('data-startable')->assertSee('chat-project-menu');
+        $this->post($reset, ['message_id'=>$start])->assertRedirect();
+        $this->get(route('conversations.show', $thread))->assertSee('Brief assistant')->assertSee('data-brief-include');
+        $this->getJson($brief)->assertOk()->assertSee('silver')->assertDontSee('violet')->assertDontSee('blue');
+        $this->getJson($brief.'?include[]='.$follow)->assertOk()->assertSee('silver')->assertSee('blue')->assertDontSee('violet');
+        $this->getJson($brief.'?scope='.$first->id)->assertUnprocessable();
+        $this->post(route('proposals.store',$thread), array_replace($extra, ['scope'=>'new','requirements'=>'Create a silver poster']))
+            ->assertSessionDoesntHaveErrors()->assertRedirect();
+        $this->assertSame(2, \App\Services\ChatScope::active(\App\Models\Conversation::findOrFail($thread))->count());
+        // A sent proposal closes the previous request even with two active projects.
+        $this->get(route('conversations.show', $thread))->assertOk()
+            ->assertDontSee('data-startable', false)->assertDontSee('data-manual-start', false);
+        $this->postJson($reset, ['message_id'=>$follow])->assertNotFound();
+        $next = $this->actingAs($this->user('martin'))->postJson($send, ['body'=>'A separate campaign poster'])->assertCreated()->json('id');
+        $this->get(route('conversations.show', $thread))->assertDontSee('chat-project-menu');
+        $page = $this->actingAs($this->user('mohammed'))->get(route('conversations.show', $thread))->assertOk();
+        $this->assertSame(1, substr_count($page->getContent(), 'class="chat-project-menu"'));
+        $this->assertMatchesRegularExpression('/data-startable\s+data-message-id="'.$next.'"/', $page->getContent());
+        $b->forceFill(['status'=>'completed'])->save();
+        $this->postJson($reset)->assertUnprocessable();
+        $a->forceFill(['status'=>'completed'])->save();
+        $this->getJson($brief)->assertForbidden();
+        $this->actingAs($this->user('martin'))->postJson($send, ['body'=>'Old orange video'])->assertCreated();
+        $id = $this->postJson($send, ['body'=>'Design a green logo'])->assertCreated()->json('id');
+        $this->get(route('conversations.show', $thread))->assertDontSee('Start project from here')
+            ->assertSee('data-tool="chat-invoices"', false)->assertDontSee('data-proposal-form', false);
+        $this->actingAs($this->user('mohammed'))->get(route('conversations.show', $thread))
+            ->assertSee('data-tool="chat-proposal"', false)->assertSee('data-proposal-form', false)
+            ->assertDontSee('data-open-dialog="chat-proposal"', false)
+            ->assertSee('Start project from here')->assertSee('data-startable')->assertDontSee('<summary>New request', false);
+        $this->postJson($reset, [ 'message_id' => 999999999 ])->assertNotFound();
+        // Legacy reset saved the latest message itself as an exclusive cutoff.
+        \App\Models\Conversation::whereKey($thread)->update(['brief_after_id'=>$id]);
+        \App\Models\Message::whereKey($id)->update(['brief_scope'=>null]);
+        $this->get(route('conversations.show', $thread))->assertOk();
+        $this->assertMatchesRegularExpression('/data-startable\s+data-message-id="'.$id.'"/', $this->get(route('conversations.show', $thread))->getContent());
+        $this->post($reset, ['message_id'=>$id])->assertRedirect();
+        $this->actingAs($this->user('mohammed'))->getJson($brief)->assertOk()
+            ->assertSee('green')->assertDontSee('orange')->assertDontSee('violet');
+    }
+
+    public function test_staff_portals_are_separate(): void
+    {
+        foreach (['admin', 'support'] as $role) {
+            $other = $role === 'admin' ? 'support' : 'admin';
+            $user = $this->user($role);
+            $user->forceFill(['password'=>'PortalCheck123!'])->save();
+            $data = ['email'=>$user->email,'password'=>'PortalCheck123!'];
+            $this->get("/$role/login")->assertOk()->assertDontSee('/register')->assertDontSee("/$other/login");
+            $this->postJson('/login', $data)->assertUnprocessable()
+                ->assertJsonPath('errors.email.0', 'Incorrect email or password.');
+            $this->postJson("/$other/login", $data)->assertUnprocessable()
+                ->assertJsonPath('errors.email.0', 'Incorrect email or password.');
+            $this->assertGuest();
+            $this->post("/$role/login", $data)->assertRedirect();
+            $this->assertAuthenticatedAs($user);
+            $this->get("/$other/site/about")->assertForbidden();
+            $this->get('/about')->assertRedirect("/$role/site/about");
+            $this->get("/$role/site/about")->assertOk()->assertSee("/$role/site/talent");
+            $this->get("/$role/site")->assertOk();
+            $this->post('/logout')->assertRedirect("/$role/login");
+        }
+        $client = $this->user('martin');
+        $client->forceFill(['password'=>'PortalCheck123!'])->save();
+        $data = ['email'=>$client->email,'password'=>'PortalCheck123!'];
+        $this->get('/login')->assertOk()->assertDontSee('/admin/login')->assertDontSee('/support/login');
+        $this->postJson('/admin/login', $data)->assertUnprocessable();
+        $this->postJson('/support/login', $data)->assertUnprocessable();
+        $this->assertGuest();
+        $this->post('/login', $data)->assertRedirect();
+        $this->assertAuthenticatedAs($client);
+        $this->get('/admin/site')->assertForbidden();
+        $this->get('/support/site')->assertForbidden();
     }
 
     private function proposal(): Proposal

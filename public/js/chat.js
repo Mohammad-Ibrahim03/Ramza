@@ -1,6 +1,130 @@
 const composer = document.querySelector('[data-chat-send]');
 const chatTranscript = document.querySelector('[data-chat-transcript]');
+const targetMessage = new URLSearchParams(location.search).get('message');
+if (chatTranscript && /^[1-9]\d{0,17}$/.test(targetMessage)) {
+    const target = chatTranscript.querySelector('[data-message-id="' + targetMessage + '"]');
+    if (target) {
+        target.classList.add('notice-message');
+        requestAnimationFrame(() => {
+            const rect = target.getBoundingClientRect();
+            chatTranscript.scrollTop += rect.top - chatTranscript.getBoundingClientRect().top
+                - Math.max(0, (chatTranscript.clientHeight - rect.height) / 2);
+        });
+    }
+}
 const feedback = document.querySelector('[data-chat-feedback]');
+
+const chatTools = document.getElementById('chat-tools');
+const toolsToggle = document.querySelector('.chat-tools-toggle');
+function setToolsOpen(open) {
+    if (chatTools.hidden !== open) return;
+    const atBottom = chatTranscript.scrollHeight - chatTranscript.clientHeight - chatTranscript.scrollTop < 24;
+    chatTools.hidden = !open;
+    if (!atBottom) return;
+    const pin = () => { chatTranscript.scrollTop = chatTranscript.scrollHeight; };
+    pin();
+    const observer = new ResizeObserver(pin);
+    observer.observe(chatTranscript);
+    const stop = () => observer.disconnect();
+    chatTranscript.addEventListener('wheel', stop, { once:true, passive:true });
+    chatTranscript.addEventListener('touchstart', stop, { once:true, passive:true });
+    setTimeout(() => {
+        stop();
+        chatTranscript.removeEventListener('wheel', stop);
+        chatTranscript.removeEventListener('touchstart', stop);
+    }, 320);
+}
+function openChatTools(id = '') {
+    const panel = id && document.getElementById(id);
+    setToolsOpen(true);
+    toolsToggle.setAttribute('aria-expanded', 'true');
+    chatTools.querySelector('[data-tools-back]').hidden = !panel;
+    chatTools.querySelector('[data-tools-label]').hidden = !!panel;
+    chatTools.querySelector('[data-tools-list]').hidden = !!panel;
+    chatTools.querySelectorAll('.chat-tools-content > section').forEach(section => {
+        section.hidden = section !== panel;
+    });
+    chatTools.querySelector('.chat-tools-content').scrollTop = 0;
+    (panel || chatTools).querySelector(panel ? 'h2' : '[data-tool]').focus({ preventScroll: true });
+}
+if (chatTools && toolsToggle) {
+    const close = () => {
+        setToolsOpen(false);
+        toolsToggle.setAttribute('aria-expanded', 'false');
+        toolsToggle.focus({ preventScroll: true });
+    };
+    toolsToggle.addEventListener('click', () => chatTools.hidden ? openChatTools() : close());
+    chatTools.querySelector('.chat-tools-close').addEventListener('click', close);
+    chatTools.querySelector('[data-tools-back]').addEventListener('click', () => openChatTools());
+    chatTools.querySelectorAll('[data-tool]').forEach(button =>
+        button.addEventListener('click', () => openChatTools(button.dataset.tool)));
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !chatTools.hidden && !document.querySelector('dialog[open]')) close();
+    });
+    if (chatTools.dataset.initialTool) openChatTools(chatTools.dataset.initialTool);
+}
+
+const startForm = document.querySelector('[data-project-start]');
+if (startForm && chatTranscript) {
+    let selected;
+    const layered = typeof startForm.showPopover === 'function';
+    if (layered) startForm.popover = 'manual';
+    else document.body.append(startForm);
+
+    function positionStart() {
+        if (!selected) return;
+        const box = selected.getBoundingClientRect();
+        const trigger = selected.querySelector('.chat-project-menu').getBoundingClientRect();
+        const { width, height } = startForm.getBoundingClientRect();
+        const left = Math.max(8, Math.min(trigger.right - width, window.innerWidth - width - 8));
+        const above = box.top - height - 8;
+        const top = above >= 8 ? above : box.bottom + 8;
+        if (top + height > window.innerHeight - 8) {
+            toggleStart(null);
+            return;
+        }
+        startForm.style.left = left + 'px';
+        startForm.style.top = top + 'px';
+    }
+
+    function toggleStart(bubble) {
+        selected?.querySelector('.chat-project-menu')?.setAttribute('aria-expanded', 'false');
+        selected = selected === bubble ? null : bubble;
+        if (!selected) {
+            if (layered) startForm.hidePopover();
+            startForm.hidden = true;
+            return;
+        }
+        selected.querySelector('.chat-project-menu').setAttribute('aria-expanded', 'true');
+        startForm.elements.message_id.value = selected.dataset.messageId;
+        startForm.hidden = false;
+        if (layered && !startForm.matches(':popover-open')) startForm.showPopover();
+        positionStart();
+        if (selected) startForm.querySelector('button').focus({ preventScroll: true });
+    }
+    window.addEventListener('resize', positionStart);
+    window.addEventListener('scroll', () => {
+        if (!selected) return;
+        const bounds = chatTranscript.getBoundingClientRect();
+        const trigger = selected.querySelector('.chat-project-menu').getBoundingClientRect();
+        if (trigger.bottom < bounds.top || trigger.top > bounds.bottom) toggleStart(null);
+        else positionStart();
+    }, { capture: true, passive: true });
+    document.addEventListener('click', event => {
+        if (startForm.contains(event.target)) return;
+        const bubble = event.target.closest('[data-startable]');
+        if (bubble && !event.target.closest('a') && (event.target.closest('.chat-project-menu') || !window.getSelection()?.toString())) {
+            toggleStart(bubble);
+        } else if (selected) toggleStart(null);
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && selected) {
+            selected.querySelector('.chat-project-menu').focus({ preventScroll: true });
+            toggleStart(null);
+
+        }
+    });
+}
 
 if (composer && chatTranscript && feedback) {
     const attachment = composer.elements.image;
@@ -33,6 +157,10 @@ if (composer && chatTranscript && feedback) {
         bubble.className = message.sent ? 'chat-bubble is-sent' : 'chat-bubble';
         bubble.dataset.messageId = message.id;
         bubble.dataset.messageDate = message.date;
+        if (startForm && !message.sent && ['general', 'new', null].includes(message.scope ?? null) && BigInt(message.id) > BigInt(startForm.dataset.after)) {
+            bubble.dataset.startable = '';
+
+        }
         if (message.image_url) {
             const link = document.createElement('a');
             link.className = 'chat-image';
@@ -67,6 +195,16 @@ if (composer && chatTranscript && feedback) {
         status.title = 'Sent';
         status.textContent = String.fromCharCode(10003);
         metadata.append(time);
+        if (bubble.hasAttribute('data-startable')) {
+            const menu = document.createElement('button');
+            menu.type = 'button';
+            menu.className = 'chat-project-menu';
+            menu.title = 'Start project from here';
+            menu.setAttribute('aria-label', menu.title);
+            menu.setAttribute('aria-expanded', 'false');
+            menu.textContent = '\u2022\u2022\u2022';
+            metadata.append(menu);
+        }
         if (message.sent) metadata.append(status);
         bubble.append(metadata);
         const next = Array.from(chatTranscript.querySelectorAll('[data-message-id]'))
@@ -218,13 +356,14 @@ if (composer && chatTranscript && feedback) {
                 if ([401, 419].includes(response.status)) {
                     throw new Error('Session expired. Sign in again in another tab, then reload before sending. Copy your draft first.');
                 }
-                throw new Error(error.errors?.image?.[0] ?? error.errors?.file?.[0] ?? error.errors?.body?.[0] ?? 'Could not send. Please try again.');
+                throw new Error(error.errors?.scope?.[0] ?? error.errors?.image?.[0] ?? error.errors?.file?.[0] ?? error.errors?.body?.[0] ?? 'Could not send. Please try again.');
             }
             const message = await response.json();
             appendMessage(message);
             scheduleUpdates(0);
             if (input.value === data.get('body')) {
                 input.value = '';
+                input.dispatchEvent(new Event('input', { bubbles: true }));
                 input.rows = 1;
             }
             if (attachment.files[0] === selectedImage) {
@@ -250,7 +389,6 @@ if (briefDialog) {
     const result = briefDialog.querySelector('[data-brief-result]');
     const useDraft = briefDialog.querySelector('[data-brief-draft]');
     let draft;
-
     useDraft?.addEventListener('click', () => {
         const dialog = document.getElementById('chat-proposal');
         const form = dialog?.querySelector('[data-proposal-form]');
@@ -260,14 +398,16 @@ if (briefDialog) {
         const service = form.elements.namedItem('service_id');
         if (requirements.value.trim() && requirements.value !== draft.requirements &&
             !window.confirm('Replace the current proposal requirements with the brief?')) return;
+        if (form.elements.scope) form.elements.scope.value = 'new';
         title.value = draft.title || title.value;
         requirements.value = draft.requirements;
         if (draft.service_id && Array.from(service.options).some((option) => Number(option.value) === draft.service_id)) {
             service.value = String(draft.service_id);
             service.dispatchEvent(new Event('change', { bubbles: true }));
         }
+        requirements.dispatchEvent(new Event('input', { bubbles: true }));
         briefDialog.close();
-        dialog.showModal();
+        openChatTools('chat-proposal');
     });
 
     function addBriefSection(title, items, quotations = false) {
@@ -291,7 +431,11 @@ if (briefDialog) {
         if (useDraft) useDraft.hidden = true;
 
         try {
-            const response = await fetch(briefDialog.dataset.briefUrl, {
+            const url = new URL(briefDialog.dataset.briefUrl);
+            briefDialog.querySelectorAll('[data-brief-include]:checked').forEach(input => {
+                url.searchParams.append('include[]', input.value);
+            });
+            const response = await fetch(url, {
                 headers: { Accept: 'application/json' },
                 cache: 'no-store',
             });

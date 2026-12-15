@@ -82,6 +82,29 @@ class CvLabTest extends TestCase
         $this->assertSame('test-link-two',$users['two']->freelancerProfile->profile_slug);
     }
 
+    public function test_cv_separates_project_headings_and_skill_categories(): void
+    {
+        $cv = new \App\Services\CvDocument;
+        $fields = ['name'=>'Test Person', 'skills'=>'Design: Figma, Sketch, Backend: PHP, Laravel',
+            'projects'=>"Store - Redesign\nBuilt the checkout\nReduced steps\n\nPortfolio\nCreated a gallery"];
+        $this->assertSame([
+            ['Name','Test Person'], ['Heading','Skills'], ['SkillLabel','Design:'], ['Text','Figma, Sketch'],
+            ['SkillLabel','Backend:'], ['Text','PHP, Laravel'], ['Heading','Selected projects'],
+            ['Project','Store - Redesign'], ['Bullet','• Built the checkout'], ['Bullet','• Reduced steps'],
+            ['Project','Portfolio'], ['Bullet','• Created a gallery'],
+        ], $cv->lines($fields));
+        $this->assertStringStartsWith('%PDF-', $cv->pdf($fields));
+        $disk = Storage::fake('local');
+        $disk->put('layout.docx', $cv->word($fields));
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($disk->path('layout.docx')));
+        $xml = new \DOMDocument;
+        $this->assertTrue($xml->loadXML($zip->getFromName('word/document.xml')));
+        $zip->close();
+        $xpath = new \DOMXPath($xml);
+        $this->assertSame(2, $xpath->query('//w:p[w:r/w:t="Store - Redesign" or w:r/w:t="Portfolio"]/w:r/w:rPr/w:b')->length);
+    }
+
     public function test_import_export_and_explicit_adoption(): void
     {
         $disk = Storage::fake('local');

@@ -48,7 +48,7 @@
                 <a href="{{ $cover }}" target="_blank" rel="noopener noreferrer" @class(['case-picture', 'case-wide' => $pieces->isNotEmpty()]) aria-label="Open full image of {{ $item->title }} in a new tab">
                     <img loading="eager" fetchpriority="high" src="{{ $cover }}" alt="{{ $item->title }}">
                 </a>
-            @elseif($item->isDemoReel())
+            @elseif($item->hasLocalVideo())
                 <div class="film-stage">
                     @include('marketplace.partials.demo-reel')
                     <button hidden type="button" aria-label="Play video">&#9654;</button>

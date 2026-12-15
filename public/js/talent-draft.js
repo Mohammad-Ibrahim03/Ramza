@@ -61,6 +61,8 @@
             const field = composer.elements.body;
             if (!draft || draft.peer !== composer.dataset.chatPeer || field.value) return;
             field.value = draft.body;
+            if (composer.elements.scope) composer.elements.scope.value = 'new';
+            field.dispatchEvent(new Event('input', {bubbles:true}));
             const size = () => {
                 field.rows = Math.min(5, field.value.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 65)), 0));
             };

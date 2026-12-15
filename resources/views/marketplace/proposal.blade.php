@@ -4,6 +4,9 @@
 
 @section('content')
 <header class="panel workspace-banner">
+    @if($proposal->parent_proposal_id)
+        <a class="text-link" href="{{ route('proposals.show', $proposal->parent_proposal_id) }}">Additional work · View original proposal</a>
+    @endif
     <p class="eyebrow">RAMZA · Project proposal</p><h1>{{ $proposal->displayTitle() }}</h1>
     <div class="actions">
         <span class="pill">{{ ucfirst($proposal->status) }}</span>

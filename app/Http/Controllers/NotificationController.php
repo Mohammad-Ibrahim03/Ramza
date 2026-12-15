@@ -38,7 +38,9 @@ class NotificationController extends Controller
 
         if (in_array($request->user()->role, ['admin', 'support'], true)) {
             return view('marketplace.admin', ['section' => 'notifications', 'days' => 30,
-                'notificationTotal' => MarketplaceNotification::where('user_id', $request->user()->id)->count(), ...$data]);
+                'notificationTotal' => $filter || $category
+                    ? MarketplaceNotification::where('user_id', $request->user()->id)->count()
+                    : $notifications->total(), ...$data]);
         }
 
         return view('marketplace.notifications', $data);
@@ -87,6 +89,7 @@ class NotificationController extends Controller
             'recent_notifications' => $unchanged ? [] : $notifications->map(fn (MarketplaceNotification $notification) => [
                 'id' => (string) $notification->id,
                 'type' => $notification->type,
+                'destination' => $notification->destination(),
                 'title' => Str::headline(str_replace('.', ' ', $notification->type)),
                 'message' => is_string($title = data_get($notification->payload, 'title')) ? Str::limit($title, 140) : null,
                 'unread' => $notification->read_at === null,

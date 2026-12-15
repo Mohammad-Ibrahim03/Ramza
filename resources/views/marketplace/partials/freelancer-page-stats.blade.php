@@ -29,7 +29,9 @@
         @foreach($workspaceStats as [$statLabel, $statValue, $statIcon])
             <article class="studio-stat">
                 <span class="studio-stat-icon">@include('layouts.partials.icon', ['icon' => $statIcon])</span>
-                <div><h2>{{ $statLabel }}</h2><strong>{{ is_numeric($statValue) ? number_format($statValue) : $statValue }}</strong></div>
+                <div><h2>{{ $statLabel }}</h2><strong>{{ is_numeric($statValue) ? number_format($statValue) : $statValue }}</strong>
+                    @if(request()->routeIs('jobs.show') && $loop->first)<small>Across all jobs</small>@endif
+                </div>
             </article>
         @endforeach
     </section>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\JobBrief;
 use App\Models\ClientProfile;
 use App\Models\FreelancerProfile;
 use App\Models\JobApplication;
@@ -29,7 +30,7 @@ class JobBoardController extends Controller
             ->when($jobSearch !== '', fn ($query) => $query->where(fn ($records) => $records
                 ->where('title', 'like', '%'.$jobSearch.'%')
                 ->orWhereHas('company', fn ($company) => $company->where('company_name', 'like', '%'.$jobSearch.'%'))))
-            ->latest()->orderBy('id')->paginate(15)->withQueryString();
+            ->latest()->orderByDesc('id')->paginate(15)->withQueryString();
 
         if ($request->header('X-Ramza-Search') === 'results') {
             return response()->view('marketplace.partials.jobs-results', compact('jobs'))
@@ -41,7 +42,7 @@ class JobBoardController extends Controller
 
     public function store(Request $request)
     {
-        $data = $request->validate(['title' => 'required|string|max:150', 'description' => 'required|string|max:6000']);
+        $data = JobBrief::validated($request);
         $job = DB::transaction(function () use ($request, $data) {
             $client = ClientProfile::whereKey($request->user()->id)->lockForUpdate()->first();
             abort_unless($client, 403);
@@ -63,7 +64,7 @@ class JobBoardController extends Controller
     {
         $this->requireCompanyPlan($request);
         abort_unless($job->client_id === $request->user()->id, 403);
-        $job->update($request->validate(['title' => 'required|string|max:150', 'description' => 'required|string|max:6000']));
+        $job->update(JobBrief::validated($request));
 
         return back()->with('status', 'Job updated.');
     }
@@ -83,13 +84,13 @@ class JobBoardController extends Controller
         $plan = $request->user()->role === 'client' ? $this->requireCompanyPlan($request) : null;
         $job->load(['company', 'employer']);
         $applications = $job->client_id === $request->user()->id
-            ? $job->applications()->with('freelancer')->latest()->paginate(20) : null;
-        $hasApplied = $request->user()->role === 'freelancer'
-            && $job->applications()->where('freelancer_id', $request->user()->id)->exists();
+            ? $job->applications()->with('freelancer')->latest()->orderByDesc('id')->paginate(20) : null;
+        $myApplication = $request->user()->role === 'freelancer'
+            ? $job->applications()->where('freelancer_id', $request->user()->id)->first() : null;
+        $hasApplied = $myApplication !== null;
+        $canCompare = $applications !== null && $plan?->enables('compare_applicants');
 
-        $canCompare = $applications !== null && ($plan?->features['compare_applicants'] ?? false);
-
-        return view('marketplace.job', compact('job', 'applications', 'hasApplied', 'canCompare'));
+        return view('marketplace.job', compact('job', 'applications', 'hasApplied', 'myApplication', 'canCompare'));
     }
 
     public function apply(Request $request, JobOpening $job, UploadScanner $scanner)
@@ -127,10 +128,75 @@ class JobBoardController extends Controller
         return back()->with('status', 'Application received.');
     }
 
+    public function editApplication(Request $request, JobOpening $job, JobApplication $application, UploadScanner $scanner)
+    {
+        $this->ensureApplicant($request, $job, $application);
+        $data = $request->validate([
+            'cover_letter' => 'required|string|max:4000',
+            'cv' => 'nullable|file|mimes:pdf|max:10240',
+        ]);
+        $path = null;
+        if ($upload = $request->file('cv')) {
+            $scanner->check($upload);
+            $path = $upload->storeAs('job-cvs', \Illuminate\Support\Str::uuid().'.pdf', 'local');
+            abort_unless($path, 500);
+        }
+        try {
+            $old = DB::transaction(function () use ($job, $application, $data, $path) {
+                $current = $job->applications()->lockForUpdate()->findOrFail($application->id);
+                $previous = $current->cv_path;
+                $current->cover_letter = $data['cover_letter'];
+                if ($path) {
+                    $current->cv_path = $path;
+                }
+                $current->save();
+
+                return $previous;
+            });
+        } catch (\Throwable $error) {
+            if ($path) {
+                Storage::disk('local')->delete($path);
+            }
+            throw $error;
+        }
+        if ($path) {
+            $this->removeSnapshot($old);
+        }
+
+        return back()->with('status', 'Application updated.');
+    }
+
+    public function withdraw(Request $request, JobOpening $job, JobApplication $application)
+    {
+        $this->ensureApplicant($request, $job, $application);
+        $request->validate(['confirmation' => 'accepted']);
+        $old = DB::transaction(function () use ($job, $application) {
+            $current = $job->applications()->lockForUpdate()->findOrFail($application->id);
+            $current->delete();
+
+            return $current->cv_path;
+        });
+        $this->removeSnapshot($old);
+
+        return back()->with('status', 'Application withdrawn.');
+    }
+
+    private function ensureApplicant(Request $request, JobOpening $job, JobApplication $application): void
+    {
+        abort_unless($application->job_opening_id === $job->id && $application->freelancer_id === $request->user()->id, 404);
+    }
+
+    private function removeSnapshot(?string $path): void
+    {
+        if ($path && dirname($path) === 'job-cvs' && !JobApplication::where('cv_path', $path)->exists()) {
+            Storage::disk('local')->delete($path);
+        }
+    }
+
     public function compare(Request $request, JobOpening $job, ApplicantReview $review)
     {
         $plan = $this->requireCompanyPlan($request);
-        abort_unless($job->client_id === $request->user()->id && ($plan->features['compare_applicants'] ?? false), 403);
+        abort_unless($job->client_id === $request->user()->id && $plan->enables('compare_applicants'), 403);
 
         return response()->view('marketplace.job-review', ['job' => $job, ...$review->compare($job)])
             ->header('Cache-Control', 'private, no-store');
@@ -149,8 +215,8 @@ class JobBoardController extends Controller
     {
         $user = $request->user();
         abort_unless(ClientProfile::whereKey($user->id)->exists(), 403);
-        $plan = Plan::where('audience', 'company')->whereIn('id', Subscription::where('user_id', $user->id)
-            ->where('status', 'active')->where('current_period_end', '>', now())->select('plan_id'))
+        $plan = Plan::where('audience', 'company')->whereIn('id', Subscription::where('active_user_id', $user->id)
+            ->where('current_period_end', '>', now())->select('plan_id'))
             ->orderByDesc('price_cents')->orderByDesc('id')->first();
         abort_unless($plan, 403);
 

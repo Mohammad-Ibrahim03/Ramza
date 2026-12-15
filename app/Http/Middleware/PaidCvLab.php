@@ -11,9 +11,9 @@ class PaidCvLab
     public function handle(Request $request, Closure $next)
     {
         abort_unless($request->user()?->role === 'freelancer', 403);
-        if (! Subscription::paidPlan($request->user()->id, 'freelancer')) {
+        if (! Subscription::paidPlan($request->user()->id, 'freelancer')?->enables('cv_lab')) {
             abort_if(!$request->isMethod('GET') || $request->expectsJson(), 403);
-            return redirect()->route('subscriptions.index')->with('status', 'CV Lab is included in Studio and Pro.');
+            return redirect()->route('subscriptions.index')->with('status', 'Choose a plan that includes CV Lab.');
         }
 
         return $next($request);

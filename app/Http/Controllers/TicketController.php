@@ -48,13 +48,20 @@ class TicketController extends Controller
             ->where('action', 'ticket.settled')->latest('id')->first();
         if ($request->routeIs('admin.support.show')) {
             $data['stripePaid'] = $ledger->hasStripePayment($project);
+            $archive = AuditLog::where('action', 'ticket.archived')->where('entity', 'ticket')
+                ->selectRaw("COUNT(CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(details, '$.against')) = ? THEN 1 END) AS client_received", [$project->client_id])
+                ->selectRaw("COUNT(CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(details, '$.against')) = ? THEN 1 END) AS freelancer_received", [$project->freelancer_id])
+                ->selectRaw('COUNT(CASE WHEN actor_id = ? THEN 1 END) AS client_filed', [$project->client_id])
+                ->selectRaw('COUNT(CASE WHEN actor_id = ? THEN 1 END) AS freelancer_filed', [$project->freelancer_id])
+                ->toBase()->first();
             $data['history'] = [
-                'Client' => $this->participantHistory($project->client_id),
-                'Freelancer' => $this->participantHistory($project->freelancer_id),
+                'Client' => $this->participantHistory($project->client_id, $archive->client_filed, $archive->client_received),
+                'Freelancer' => $this->participantHistory($project->freelancer_id, $archive->freelancer_filed, $archive->freelancer_received),
             ];
             $data['deliveryRecords'] = \App\Models\Deliverable::where('project_id', $project->id)->count();
-            $data['caseHighlights'] = Message::where('ticket_id', $ticket->id)->whereNotNull('body')
-                ->with('sender')->latest('id')->limit(3)->get();
+            $data['caseHighlights'] = $messages->onFirstPage()
+                ? $messages->getCollection()->take(3)
+                : Message::where('ticket_id', $ticket->id)->whereNotNull('body')->with('sender')->latest('id')->limit(3)->get();
             return view('marketplace.admin', ['section' => 'support-ticket', 'days' => 30, ...$data]);
         }
 
@@ -106,7 +113,7 @@ class TicketController extends Controller
         return back()->with('status', 'Support ticket resolved.');
     }
 
-    private function participantHistory(string $userId): object
+    private function participantHistory(string $userId, int $filed, int $received): object
     {
         $stats = Project::forParticipant($userId)
             ->leftJoin('tickets', 'tickets.project_id', '=', 'projects.id')
@@ -116,9 +123,8 @@ class TicketController extends Controller
                 (projects.client_id, projects.freelancer_id) THEN 1 END) AS received', [$userId])
             ->toBase()->first();
 
-        $archived = AuditLog::where('action', 'ticket.archived')->where('entity', 'ticket');
-        $stats->filed += (clone $archived)->where('actor_id', $userId)->count();
-        $stats->received += $archived->where('details->against', $userId)->count();
+        $stats->filed += $filed;
+        $stats->received += $received;
 
         $reports = AuditLog::where('audit_logs.action', 'review.reported')
             ->where('audit_logs.entity', 'review')

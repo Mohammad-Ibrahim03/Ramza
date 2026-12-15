@@ -13,6 +13,7 @@ class JobOpening extends Model
 
     protected $table = 'job_openings';
     protected $guarded = ['id', 'status', 'created_at'];
+    protected $casts = ['opening_details' => 'array'];
     const UPDATED_AT = null;
 
     public function company()

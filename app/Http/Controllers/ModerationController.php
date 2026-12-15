@@ -65,6 +65,7 @@ class ModerationController extends Controller
             if ($case->actor_id) {
                 $events->notify($case->actor_id, $isReview ? 'review.report_updated' : 'privacy.deletion_request_updated', [
                     'title' => $decision->label(),
+                    ...($review ? ['project_id' => $review->project_id] : []),
                 ]);
             }
         });

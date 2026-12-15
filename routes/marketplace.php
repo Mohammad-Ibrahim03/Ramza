@@ -21,6 +21,7 @@ Route::get('/landing/reels/{reel}', [PortfolioMediaController::class, 'landingRe
     ->where('reel', '[a-z-]+')->name('landing.reel');
 Route::get('/portfolio/blocks/{block}/{side?}', [\App\Http\Controllers\PortfolioBlockController::class, 'show'])
     ->whereUuid('block')->whereIn('side',['main','after'])->middleware('throttle:240,1,portfolio.blocks')->name('blocks.show');
+Route::get('/portfolio/covers/{item}', [PortfolioMediaController::class, 'cover'])->whereUuid('item')->middleware('throttle:120,1,portfolio.cover')->name('portfolio.cover');
 Route::get('/portfolio/media/{item}', [PortfolioMediaController::class, 'show'])->middleware('throttle:60,1,portfolio.media')->name('portfolio.media');
 Route::get('/portfolio/reels/{item}', [PortfolioMediaController::class, 'reel'])->whereUuid('item')
     ->middleware('throttle:60,1,portfolio.reel')->name('portfolio.reel');
@@ -35,6 +36,8 @@ Route::middleware(['auth', 'role:client,freelancer'])->group(function () {
     Route::post('/conversations/{conversation}/messages', [ConversationController::class, 'message'])->middleware('throttle:30,1,conversations.message')->name('conversations.message');
     Route::get('/conversations/{conversation}/messages', [ConversationController::class, 'updates'])->middleware('throttle:30,1,conversations.updates')->name('conversations.updates');
     Route::get('/conversations/{conversation}/messages/{message}/image', [ConversationController::class, 'image'])->middleware('throttle:90,1,conversations.image')->name('conversations.image');
+    Route::post('/conversations/{conversation}/start-request', [ConversationController::class, 'startRequest'])
+        ->middleware(['role:freelancer', 'throttle:6,1'])->name('conversations.start-request');
     Route::get('/conversations/{conversation}/brief', [ConversationController::class, 'brief'])->middleware('throttle:12,1,conversations.brief')->name('conversations.brief');
     Route::get('/proposals/{proposal}', [ProposalController::class, 'show'])->name('proposals.show');
     Route::get('/proposals/{proposal}/proposal.pdf', [ProposalController::class, 'download'])
@@ -106,12 +109,16 @@ Route::middleware(['auth', 'role:freelancer'])->group(function () {
     Route::get('/my-work/add', [PortfolioController::class, 'create'])->name('portfolio.create');
     Route::patch('/my-work', [PortfolioController::class, 'update'])->middleware('throttle:10,1,portfolio.update')->name('portfolio.update');
     Route::post('/my-work/projects/{project}', [PortfolioController::class, 'addCompleted'])->name('portfolio.completed');
+    Route::patch('/my-work/selected', [PortfolioController::class, 'selectWork'])->middleware('throttle:20,1,portfolio.selected')->name('portfolio.selected');
     Route::post('/my-work/items', [PortfolioController::class, 'store'])->middleware('throttle:20,1,portfolio.store')->name('portfolio.store');
     Route::patch('/my-work/items/{item}', [PortfolioController::class, 'visibility'])->name('portfolio.visibility');
     Route::patch('/my-work/items/{item}/details', [PortfolioController::class, 'updateItem'])->name('portfolio.items.update');
     Route::delete('/my-work/items/{item}', [PortfolioController::class, 'destroyItem'])->name('portfolio.items.destroy');
     Route::post('/my-work/prices', [PortfolioController::class, 'price'])->middleware('throttle:10,1,portfolio.price')->name('portfolio.price');
     Route::delete('/my-work/services/{service}', [PortfolioController::class, 'removeService'])->whereNumber('service')->name('portfolio.services.destroy');
+    Route::patch('/jobs/{job}/applications/{application}', [JobBoardController::class, 'editApplication'])->middleware('throttle:10,1,jobs.apply')->name('jobs.application.update');
+    Route::delete('/jobs/{job}/applications/{application}', [JobBoardController::class, 'withdraw'])->middleware('throttle:10,1,jobs.withdraw')->name('jobs.application.destroy');
+    Route::delete('/my-work/cv', [PortfolioController::class, 'removeCv'])->middleware('throttle:10,1,portfolio.cv.remove')->name('portfolio.cv.remove');
     Route::post('/jobs/{job}/apply', [JobBoardController::class, 'apply'])->middleware('throttle:10,1,jobs.apply')->name('jobs.apply');
 });
 

@@ -44,6 +44,17 @@ class PortfolioItem extends Model
         return $url;
     }
 
+    public function getCoverUrlAttribute(?string $value): ?string
+    {
+        return str_starts_with($value ?? '', 'portfolio/blocks/')
+            ? route('portfolio.cover', $this, absolute: false) : $value;
+    }
+
+    public function hasLocalVideo(): bool
+    {
+        return $this->isDemoReel() || ($this->media_kind === 'video_embed' && filled($this->storage_path));
+    }
+
     public function isDemoReel(): bool
     {
         return $this->media_kind === 'video_embed'

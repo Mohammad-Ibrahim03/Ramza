@@ -55,7 +55,7 @@ input[type=checkbox], input[type=radio] { accent-color: #bb96ff; }
 .form-control::placeholder { color: #a49ab8; }
 .form-check-input { background-color: #171522; border-color: #79698d; }
 input, textarea, select { max-width: 100%; }
-textarea { resize: vertical; }
+textarea, input { resize: none; }
 .table { --bs-table-bg: transparent; --bs-table-color: var(--text); --bs-table-border-color: var(--line); }
 .table th { color: var(--muted); font-size: .79rem; text-transform: uppercase; letter-spacing: .055em; }
 .table td, .table th { padding: .7rem .6rem; }

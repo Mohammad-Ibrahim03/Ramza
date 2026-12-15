@@ -7,6 +7,11 @@ use Illuminate\Contracts\Routing\UrlRoutable;
 
 final class ProfileUrl
 {
+    public static function remember(array $slugs): void
+    {
+        request()->attributes->set(self::class, $slugs + request()->attributes->get(self::class, []));
+    }
+
     public static function preload(iterable $ids): void
     {
         $cache = request()->attributes->get(self::class, []);

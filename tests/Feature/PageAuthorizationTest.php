@@ -20,6 +20,10 @@ class PageAuthorizationTest extends TestCase
             ->filter(fn ($route) => $route->uri() === 'admin' || str_starts_with($route->uri(), 'admin/'));
         $this->assertNotEmpty($adminRoutes);
         foreach ($adminRoutes as $route) {
+            if ($route->uri() === 'admin/login') {
+                $this->assertContains('guest', $route->gatherMiddleware());
+                continue;
+            }
             $this->assertContains('auth', $route->gatherMiddleware(), $route->uri());
             $guard = match ($route->getName()) {
                 'admin.support.message','admin.applications.decide','admin.applications.password-setup','admin.tickets.resolve' => 'role:support',
@@ -31,9 +35,10 @@ class PageAuthorizationTest extends TestCase
         }
 
         $this->actingAs(User::factory()->create(['role'=>'support']));
-        $this->get('/admin/support')->assertOk()->assertSee('Unresolved reports');
+        $this->get('/admin/support')->assertRedirect('/support/desk/support');
+        $this->get('/support/desk/support')->assertOk()->assertSee('Unresolved reports');
         foreach (['applications','reported-reviews','disputes'] as $queue) {
-            $this->get('/admin/operations/'.$queue)->assertOk()->assertDontSee('Landing ads');
+            $this->get('/support/desk/operations/'.$queue)->assertOk()->assertDontSee('Landing ads');
         }
         foreach (['/admin','/admin/users','/admin/manage/billing','/admin/ads'] as $restricted) {
             $this->get($restricted)->assertForbidden();
@@ -46,7 +51,7 @@ class PageAuthorizationTest extends TestCase
         }
 
         foreach ($pages as $page) {
-            $this->get($page)->assertRedirect(route('login'));
+            $this->get($page)->assertRedirect(route('admin.login'));
         }
 
         $unauthorized = [
