@@ -16,6 +16,16 @@ class PortfolioItem extends Model
     protected $guarded = ['id', 'status', 'created_at'];
     const UPDATED_AT = null;
 
+    public function service(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Service::class);
+    }
+
+    public function blocks()
+    {
+        return $this->hasMany(PortfolioBlock::class)->orderBy('position')->orderBy('id');
+    }
+
     public function reactions(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(Reaction::class, 'portfolio_item_id');
@@ -24,6 +34,14 @@ class PortfolioItem extends Model
     protected function casts(): array
     {
         return ['is_public' => 'boolean'];
+    }
+
+    public function coverPreview(?string $url): ?string
+    {
+        if ($url && preg_match('~^/demo-media/ibrahim-(?:amman|coffee|ceramics|editing)\.jpg$~D',$url)) {
+            return substr($url,0,-3).'webp';
+        }
+        return $url;
     }
 
     public function isDemoReel(): bool

@@ -146,7 +146,7 @@ if (composer && chatTranscript && feedback) {
         const observer = 'IntersectionObserver' in window
             ? new IntersectionObserver(([entry]) => {
                 if (entry.isIntersecting) loadOlder();
-            }, {root: chatTranscript, rootMargin: '64px 0px 0px'})
+            }, {root: chatTranscript, rootMargin: navigator.connection?.saveData ? '64px 0px 0px' : '420px 0px 0px'})
             : null;
         let loadingOlder = false;
 
@@ -202,6 +202,8 @@ if (composer && chatTranscript && feedback) {
         const selectedImage = attachment.files[0];
         const data = new FormData(composer);
         button.disabled = true;
+        button.classList.add('request-pending');
+        composer.setAttribute('aria-busy','true');
         feedback.hidden = true;
 
         try {
@@ -213,12 +215,18 @@ if (composer && chatTranscript && feedback) {
             });
             if (!response.ok) {
                 const error = await response.json().catch(() => ({}));
+                if ([401, 419].includes(response.status)) {
+                    throw new Error('Session expired. Sign in again in another tab, then reload before sending. Copy your draft first.');
+                }
                 throw new Error(error.errors?.image?.[0] ?? error.errors?.file?.[0] ?? error.errors?.body?.[0] ?? 'Could not send. Please try again.');
             }
             const message = await response.json();
             appendMessage(message);
             scheduleUpdates(0);
-            if (input.value === data.get('body')) input.value = '';
+            if (input.value === data.get('body')) {
+                input.value = '';
+                input.rows = 1;
+            }
             if (attachment.files[0] === selectedImage) {
                 attachment.value = '';
                 updatePreview();
@@ -227,6 +235,8 @@ if (composer && chatTranscript && feedback) {
             feedback.textContent = error.message;
             feedback.hidden = false;
         } finally {
+            composer.removeAttribute('aria-busy');
+            button.classList.remove('request-pending');
             button.disabled = false;
         }
     });
@@ -302,6 +312,11 @@ if (briefDialog) {
                         ? 'AI summary unavailable. Review these excerpts before copying them into a proposal.'
                         : 'AI summary unavailable. Try again or enter the requirements manually in Create proposal.'
                 : 'There are no client messages to summarize yet.';
+            if (brief.aiRemaining === 0 && !generated) {
+                status.textContent = 'Daily AI limit reached. You can still review client messages and draft a proposal manually.';
+            } else if (Number.isInteger(brief.aiRemaining)) {
+                status.textContent += ' You have ' + brief.aiRemaining + ' AI ' + (brief.aiRemaining === 1 ? 'brief' : 'briefs') + ' left today.';
+            }
         } catch {
             status.textContent = 'Could not load the brief. Try again.';
         } finally {

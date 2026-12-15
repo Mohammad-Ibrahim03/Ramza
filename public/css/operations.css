@@ -608,3 +608,32 @@ textarea.form-control, textarea { resize: none; }
 
 .chat-load-control { display: flex; justify-content: center; align-self: center; padding: .5rem; }
 .chat-load-status { margin: .4rem .6rem; color: var(--muted); }
+
+/* Fit the inbox and composer in the visible area below the navigation. */
+.chat-shell {
+    height: min(78dvh, max(280px, calc(100dvh - var(--chat-offset, 80px) - 24px)));
+    grid-template-rows: minmax(0, 1fr);
+}
+.chat-shell .chat-thread-list, .chat-shell .chat-transcript {
+    min-height: 0;
+    max-height: none;
+    overscroll-behavior-y: contain;
+}
+.chat-shell .chat-room { min-height: 0; }
+.chat-shell .chat-transcript { flex: 1 1 auto; }
+.chat-shell :is(.chat-room-header, .chat-compose) { flex-shrink: 0; }
+
+@media (max-width: 520px) {
+    .gallery-controls, .gallery-dots { gap:0; }
+    .gallery-dots button { width:clamp(22px,6vw,26px); padding:0; }
+    .gallery-controls .round-arrow { width:36px; height:36px; }
+}
+@media (max-width: 520px) {
+    .landing-header .landing-nav { grid-template-columns: minmax(0,1fr) auto auto; gap:.3rem; }
+    .landing-nav .nav-toggle .menu-label { display:none; }
+    .landing-nav .nav-toggle:not([hidden]) { padding:.25rem; width:36px; min-height:36px; }
+    .landing-header .landing-nav .landing-brand { min-width:0; padding-inline:.35rem; width:100%; max-width:104px; }
+    .landing-nav .landing-brand .ramza-logo { width:min(90px,100%); }
+    .landing-nav .landing-nav-actions .landing-nav-cta span { display:none; }
+    .landing-nav .landing-nav-actions .landing-nav-cta { padding-inline:.55rem; }
+}

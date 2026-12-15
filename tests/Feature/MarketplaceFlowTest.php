@@ -32,6 +32,79 @@ class MarketplaceFlowTest extends TestCase
         Storage::fake('local');
     }
 
+    public function test_original_zip_is_not_repacked(): void
+    {
+        $path=Storage::disk('local')->path('artwork.zip');
+        $zip=new \ZipArchive;
+        $this->assertTrue($zip->open($path,\ZipArchive::CREATE));
+        $zip->addFromString('design.svg','<svg/>');
+        $zip->close();
+        $delivery=new Deliverable(['file_url'=>'artwork.zip','version'=>3]);
+        $result=app(\App\Services\DeliveryArchive::class)->download($delivery);
+        ob_start();
+        $result->sendContent();
+        $actual=ob_get_clean();
+        $this->assertSame(file_get_contents($path),$actual);
+    }
+
+    public function test_portfolio_sections_are_scoped_ordered_and_private(): void
+    {
+        $owner=$this->user('mohammed');
+        $item=\App\Models\PortfolioItem::factory()->create(['freelancer_id'=>$owner->id,'is_public'=>false]);
+        $url=route('blocks.store',$item);
+        $this->actingAs($this->user('lina'))->post($url)->assertForbidden();
+        $this->actingAs($owner)->get($url)->assertOk()->assertSee('Add a section');
+        $this->post($url,['type'=>'palette','content'=>'not a colour'])->assertSessionHasErrors('content');
+        $this->post($url,['type'=>'model','file'=>UploadedFile::fake()->createWithContent('model.glb','bad')])->assertSessionHasErrors('file');
+        $this->post($url,['type'=>'text','content'=>'<script>demo</script>'])->assertSessionHasNoErrors();
+        $this->post($url,['type'=>'image','file'=>UploadedFile::fake()->image('image.png',200,100)])->assertSessionHasNoErrors();
+        [$text,$image]=$item->blocks()->get();
+        $this->patch($url,['order'=>[$text->id,$text->id]])->assertSessionHasErrors();
+        $this->patch($url,['order'=>[$image->id,$text->id]])->assertSessionHasNoErrors();
+        $this->assertSame($image->id,$item->blocks()->first()->id);
+        $file=route('blocks.show',$image);
+        $this->get($file)->assertOk();
+        $this->actingAs($this->user('martin'))->get($file)->assertNotFound();
+        $item->update(['is_public'=>true]);
+        $this->get($file)->assertOk();
+        $this->get(route('talent.show',[$owner->id,'section'=>'portfolio','work'=>$item->id]))->assertOk()->assertSee('<script>demo</script>');
+        $this->actingAs($owner)->patch($url,['order'=>[$image->id,$text->id],'remove'=>$image->id])->assertSessionHasNoErrors();
+        $this->get($file)->assertNotFound();
+    }
+
+    public function test_star_work_counts_distinct_consented_visits_and_respects_visibility(): void
+    {
+        $owner = $this->user('mohammed');
+        $work = \App\Models\PortfolioItem::factory()->create([
+            'freelancer_id'=>$owner->id, 'media_kind'=>'image', 'is_public'=>true,
+        ]);
+        DB::table('reactions')->insert(['user_id'=>$this->user('martin')->id, 'portfolio_item_id'=>$work->id]);
+        $visit = ['event'=>'page_view', 'session_id'=>(string) \Illuminate\Support\Str::uuid(),
+            'path'=>route('talent.show', $owner, false), 'work_id'=>$work->id, 'consent'=>'yes'];
+        $this->post(route('analytics.store'), $visit)->assertNoContent();
+        $this->post(route('analytics.store'), $visit)->assertNoContent();
+        $this->get('/')->assertOk()->assertSee('star-'.$work->id)
+            ->assertViewHas('stars', fn ($stars) => (int) $stars->firstWhere('id', $work->id)?->opens === 1);
+        $work->update(['is_public'=>false]);
+        $this->get('/')->assertOk()->assertDontSee('star-'.$work->id);
+    }
+
+    public function test_search_metadata_and_sitemap_only_publish_public_work(): void
+    {
+        $owner = $this->user('mohammed');
+        $work = \App\Models\PortfolioItem::factory()->create(['freelancer_id' => $owner->id, 'is_public' => true]);
+        $url = route('talent.short', [$owner->freelancerProfile->profile_slug, 'section' => 'portfolio', 'work' => $work->id]);
+        $this->get($url)->assertOk()->assertSee('rel="canonical" href="'.e($url).'"', false)
+            ->assertSee('"@type":"CreativeWork"', false);
+        $this->get(route('talent.show', $owner->id))->assertOk()->assertSee('"@type":"ProfilePage"', false);
+        $this->get('/robots.txt')->assertOk()->assertSee(route('sitemap'));
+        $this->assertStringContainsString(e($url), $this->get('/sitemap.xml')->assertOk()->streamedContent());
+        $work->update(['is_public' => false]);
+        $this->assertStringNotContainsString($work->id, $this->get('/sitemap.xml')->assertOk()->streamedContent());
+        $this->actingAs($owner)->get($url)->assertOk()->assertSee('noindex,follow');
+        $this->get(route('home'))->assertOk()->assertSee('noindex,follow');
+    }
+
     public function test_login_and_signup_return_to_the_public_page_that_opened_them(): void
     {
         $origin = route('talent.show', $this->user('mohammed')).'?section=portfolio';
@@ -79,7 +152,7 @@ class MarketplaceFlowTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => $email]);
         $this->assertSame(172800.0, $application->submitted_at->diffInSeconds($application->due_at));
         $this->get(route('applications.show', $application))->assertForbidden();
-        $this->actingAs($this->user('admin'))->post(route('admin.applications.decide', $application), [
+        $this->actingAs($this->user('support'))->post(route('admin.applications.decide', $application), [
             'decision' => 'rejected', 'reason' => 'Portfolio requires more original work.',
         ])->assertRedirect();
         $application->refresh();
@@ -120,7 +193,7 @@ class MarketplaceFlowTest extends TestCase
         $freelancer = $this->user('mohammed');
         $proposal = $this->proposal();
         $this->actingAs($client)->get(route('talent.index', ['description' => 'Minimalist logo design', 'deadline_days' => 7]))
-            ->assertOk()->assertSee('Mohammed Al-Khatib')->assertSee('Logo Design')->assertSee('Why these freelancers match');
+            ->assertOk()->assertSee('Mohammed Al-Khatib')->assertSee('Logo Design')->assertSee('Best matches for your brief');
         $this->get(route('conversations.show', $proposal->conversation_id))->assertOk()->assertSee('minimalist logo');
         $this->get(route('proposals.show', $proposal))->assertOk()->assertSee('PR-1042');
         $this->post(route('proposals.approve', $proposal), [])->assertSessionHasErrors(['agreement', 'agreement_text']);
@@ -137,7 +210,12 @@ class MarketplaceFlowTest extends TestCase
         $this->actingAs($client)->get($download)->assertForbidden();
         $this->get(route('projects.download', [$project, $file]))->assertForbidden();
         $this->post(route('projects.pay', $project), ['kind' => 'final'])->assertRedirect();
-        $this->get($download)->assertDownload();
+        $archive = $this->get($download)->assertDownload('RAMZA-delivery-v'.$file->version.'.zip');
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($archive->baseResponse->getFile()->getPathname()));
+        $this->assertSame($file->sha256,hash('sha256',$zip->getFromIndex(0)));
+        $zip->close();
+        unlink($archive->baseResponse->getFile()->getPathname());
         $previewPath = 'deliverable-previews/feature.png';
         Storage::disk('local')->put($previewPath, 'preview');
         $file->update(['preview_url' => $previewPath]);
@@ -163,7 +241,7 @@ class MarketplaceFlowTest extends TestCase
         $this->assertDatabaseHas('projects', ['id' => $project->id, 'status' => 'completed']);
         $this->assertDatabaseHas('payments', ['project_id' => $project->id, 'kind' => 'payout', 'amount_cents' => 38000]);
         $this->assertDatabaseHas('payments', ['project_id' => $project->id, 'kind' => 'commission', 'amount_cents' => 6000]);
-        $this->assertDatabaseHas('freelancer_profiles', ['user_id' => $freelancer->id, 'points' => 100]);
+        $this->assertDatabaseHas('freelancer_profiles', ['user_id' => $freelancer->id, 'points' => 65]);
         $this->actingAs($freelancer)->get(route('home'))->assertOk()->assertSee('Recorded payouts')->assertSee('$380.00')
             ->assertSee('Project pipeline')->assertSee('Delivery activity')->assertDontSee('Your projects');
         $this->get(route('home', ['range' => 30]))->assertOk()->assertViewHas('days', 30);
@@ -179,22 +257,144 @@ class MarketplaceFlowTest extends TestCase
         $this->assertSame(1, $reviews->count());
         $review = $reviews->firstOrFail();
         $this->assertSame(5, $review->rating);
+        $this->assertDatabaseHas('freelancer_profiles', ['user_id' => $freelancer->id, 'points' => 70]);
         $this->assertSame('Updated review', $review->comment);
+        $this->post(route('projects.review', $project), ['comment'=>'Updated review',
+            ...array_fill_keys(array_keys(\App\Models\Review::CRITERIA), 5)])->assertSessionHas('status');
+        $this->assertDatabaseHas('freelancer_profiles', ['user_id' => $freelancer->id, 'points' => 70]);
         $this->actingAs($freelancer)->post(route('reviews.report', $review), ['reason' => 'Please review this comment.'])->assertRedirect();
         $report = \App\Models\AuditLog::where('action', 'review.reported')->where('entity_id', $review->id)->firstOrFail();
+        $this->assertNotNull($review->fresh()->comment_hidden_at);
+        $this->getJson(route('talent.reviews', $freelancer->id))->assertDontSee('Updated review');
         $decision = route('admin.moderation.decide', $report);
         $this->post($decision, ['decision' => 'hide_comment'])->assertForbidden();
         $this->actingAs($this->user('admin'))->get(route('admin.index'))->assertOk()->assertSee('Reported reviews')->assertViewHas('metrics',
             fn ($metrics) => $metrics['Commission (USD)'] === 60);
+        $this->post($decision, ['decision'=>'dismissed'])->assertForbidden();
+        $this->actingAs($this->user('support'));
+        $this->post($decision, ['decision' => 'dismissed'])->assertSessionHas('status');
+        $this->assertNull($review->fresh()->comment_hidden_at);
         $this->post($decision, ['decision' => 'hide_comment'])->assertSessionHas('status', 'Moderation decision saved.');
         $this->assertEquals(5, $review->fresh()->rating);
         $this->getJson(route('talent.reviews', $freelancer->id))->assertOk()->assertDontSee('Updated review');
         $this->post($decision, ['decision' => 'restore_comment'])->assertSessionHas('status', 'Moderation decision saved.');
+        $this->actingAs($this->user('admin'));
         $this->getJson(route('talent.reviews', $freelancer->id))->assertOk()->assertSee('Updated review');
         $this->get(route('admin.section', ['section' => 'projects', 'project_search' => $client->full_name]))
             ->assertOk()->assertSee(route('admin.projects.show', $project));
         $this->get(route('admin.projects.show', $project))->assertOk()->assertSee('Scope and agreement')->assertSee('Payment history');
         $this->actingAs($client)->get(route('admin.projects.show', $project))->assertForbidden();
+    }
+
+    public function test_release_dispute_pauses_review_and_only_support_sees_reported_comments(): void
+    {
+        $project = $this->approve();
+        $flow = app(\App\Services\ProjectWorkflow::class);
+        $flow->pay($project->id, $project->client_id, 'deposit');
+        $flow->deliver($project->id, $project->freelancer_id, ['file_url' => 'demo.pdf', 'sha256' => str_repeat('a', 64)]);
+        $flow->pay($project->id, $project->client_id, 'final');
+        $review = \App\Models\Review::create([
+            'project_id' => $project->id, 'reviewer_id' => $project->client_id,
+            'reviewee_id' => $project->freelancer_id, 'comment' => 'Test moderation snapshot', 'rating' => 3,
+        ]);
+        $this->actingAs($project->freelancer)->post(route('reviews.report', $review), ['reason' => 'Incorrect attribution']);
+        $this->travel(6)->hours();
+        $url = route('tickets.store', $project);
+        $this->post($url, ['reason' => 'Scope changed'])->assertSessionHasNoErrors();
+        $ticket = Ticket::where('project_id', $project->id)->firstOrFail();
+        $this->get(route('tickets.show', $ticket))->assertOk()->assertDontSee('Test moderation snapshot');
+        $this->travel(30)->hours();
+        $flow->expireObjection($project->id);
+        $admin = $this->user('admin');
+        $page = $this->actingAs($admin)->get(route('admin.support.show', $ticket))->assertOk()
+            ->assertSee('Test moderation snapshot')->assertSee('Incorrect attribution')->assertSee('View reports');
+        $this->assertGreaterThanOrEqual(1, $page->viewData('history')['Client']->flagged);
+        $this->assertGreaterThanOrEqual(1, $page->viewData('history')['Freelancer']->reported);
+        $resolve = route('admin.tickets.resolve', $ticket);
+        $this->post($resolve, [])->assertForbidden();
+        $support = $this->user('support');
+        $this->actingAs($support);
+        $this->post($resolve, ['decision' => 'resume', 'revision' => $ticket->latestOpening()->id])->assertSessionHasNoErrors();
+        $this->assertEqualsWithDelta(18 * 3600, now()->diffInSeconds($project->fresh()->objection_ends_at), 3);
+        $this->actingAs($project->client)->get(route('projects.show', $project))->assertOk()
+            ->assertViewHas('canDownload', true)->assertSee('Reopen dispute');
+        $this->post($url, ['reason' => 'Another issue'])->assertSessionHasNoErrors();
+        $project->freelancer->freelancerProfile->update(['points' => 90]);
+        $this->actingAs($support)->post($resolve, [
+            'decision' => 'close', 'responsibility' => 'freelancer', 'revision' => $ticket->latestOpening()->id,
+            'payout_usd' => '300', 'refund_usd' => '100', 'commission_usd' => '40',
+        ])->assertSessionHasNoErrors();
+        $this->assertEquals(0, $project->freelancer->freelancerProfile->fresh()->points);
+        $this->assertDatabaseHas('points_ledger', ['project_id' => $project->id, 'delta' => -100]);
+    }
+
+    public function test_stripe_dispute_rejects_unverified_refunds_and_no_fault_keeps_points(): void
+    {
+        $project = $this->approve();
+        $flow = app(\App\Services\ProjectWorkflow::class);
+        $flow->pay($project->id, $project->client_id, 'deposit', [
+            'reference' => 'pi_dispute_test', 'amount' => 22000, 'currency' => 'usd',
+        ]);
+        $flow->dispute($project->id, $project->client_id, 'Scope issue');
+        $ticket = Ticket::where('project_id', $project->id)->firstOrFail();
+        $resolve = route('admin.tickets.resolve', $ticket);
+        $data = ['decision' => 'close', 'revision' => $ticket->latestOpening()->id, 'responsibility' => 'none',
+            'payout_usd' => '200', 'refund_usd' => '0', 'commission_usd' => '20'];
+        $this->actingAs($this->user('support'))->postJson($resolve, ['payout_usd' => '190', 'refund_usd' => '10'] + $data)
+            ->assertUnprocessable();
+        $this->assertSame('disputed', $project->fresh()->status);
+        $this->assertDatabaseMissing('payments', ['project_id' => $project->id, 'kind' => 'refund']);
+        $this->post($resolve, $data)->assertSessionHasNoErrors();
+        $this->assertSame(0, app(\App\Services\PaymentLedger::class)->held($project));
+        $this->assertDatabaseMissing('points_ledger', ['project_id' => $project->id]);
+    }
+
+    public function test_both_parties_can_reopen_and_only_settle_the_held_deposit(): void
+    {
+        $project = $this->approve();
+        $flow = app(\App\Services\ProjectWorkflow::class);
+        $ledger = app(\App\Services\PaymentLedger::class);
+        $url = route('tickets.store', $project);
+        $reason = ['reason' => 'Scope changed'];
+        $this->postJson($url, $reason)->assertUnprocessable();
+        $flow->pay($project->id, $project->client_id, 'deposit');
+        $this->actingAs($this->user('lina'))->postJson($url, $reason)->assertForbidden();
+        $this->actingAs($project->freelancer)->post($url, $reason)->assertSessionHasNoErrors();
+        $ticket = Ticket::where('project_id', $project->id)->firstOrFail();
+        $this->assertSame($project->freelancer_id, $ticket->opened_by);
+        $resolve = route('admin.tickets.resolve', $ticket);
+        $resume = ['decision' => 'resume', 'revision' => $ticket->latestOpening()->id];
+        $this->actingAs($project->client)->postJson($url, $reason)->assertUnprocessable();
+        $this->actingAs($this->user('support'))->post($resolve, $resume)->assertSessionHasNoErrors();
+        $this->assertSame('in_progress', $project->fresh()->status);
+        $this->assertSame(22000, $ledger->held($project));
+        $this->actingAs($project->client)->get(route('support.index', ['project' => $project->id]))->assertOk()->assertSee('Reopen dispute');
+        $this->actingAs($project->client)->post($url, $reason)->assertSessionHasNoErrors();
+        $this->assertSame($project->client_id, $ticket->fresh()->opened_by);
+        $this->actingAs($this->user('support'))->postJson($resolve, $resume)->assertUnprocessable();
+        $resume['revision'] = $ticket->latestOpening()->id;
+        $this->post($resolve, $resume)->assertSessionHasNoErrors();
+        $flow->deliver($project->id, $project->freelancer_id, ['file_url' => 'deliverables/demo.pdf', 'sha256' => str_repeat('a', 64)]);
+        $late = ['category' => 'nonpayment', 'reason' => 'Balance outstanding'];
+        $this->actingAs($project->freelancer)->postJson($url, $late)->assertUnprocessable();
+        $this->travel(72)->hours();
+        $this->post($url, $late)->assertSessionHasNoErrors();
+        $this->assertSame(1, Ticket::where('project_id', $project->id)->count());
+        $this->actingAs($project->client)->postJson(route('projects.pay', $project), ['kind' => 'final'])->assertUnprocessable();
+        $this->get(route('projects.show', $project))->assertOk()->assertViewHas('canDownload', false);
+        $this->actingAs($this->user('support'));
+        $history = $this->get(route('admin.support.show', $ticket))->assertOk()->viewData('history');
+        $this->assertGreaterThanOrEqual(2, $history['Freelancer']->filed);
+        $data = ['decision' => 'close', 'revision' => $ticket->latestOpening()->id, 'responsibility' => 'shared',
+            'payout_usd' => '190', 'refund_usd' => '20', 'commission_usd' => '10'];
+        $this->postJson($resolve, ['payout_usd' => '191'] + $data)->assertUnprocessable();
+        $this->assertSame(22000, $ledger->held($project));
+        $this->post($resolve, $data)->assertSessionHasNoErrors();
+        $this->assertSame(0, $ledger->held($project));
+        $this->assertDatabaseHas('points_ledger', ['project_id' => $project->id, 'delta' => -60]);
+        $this->postJson($resolve, $data)->assertUnprocessable();
+        $this->assertSame(1, Payment::where('project_id', $project->id)->where('kind', 'payout')->count());
+        $this->assertNull($project->fresh()->final_paid_at);
     }
 
     public function test_disputes_hold_payout_and_only_accept_a_split_equal_to_the_ledger(): void
@@ -229,11 +429,14 @@ class MarketplaceFlowTest extends TestCase
         $this->get(route('support.index', ['project' => $project->id]))->assertNotFound();
         $this->post(route('tickets.message', $ticket), ['body' => 'Unauthorized reply'])->assertForbidden();
         $this->actingAs($this->user('admin'))->get(route('admin.support.show', $ticket))->assertOk()
-            ->assertSee('Admin sections')->assertSee('Frozen invoice')->assertSee('The original file is missing.')->assertSee('Support brief');
-        $this->post(route('admin.support.message', $ticket), ['body' => 'Support will review the files.'])
+            ->assertSee('Admin sections')->assertSee('Frozen invoice')->assertSee('The original file is missing.')->assertSee('Support brief')->assertSee('Lifetime dispute history');
+        $this->get(route('admin.support.index'))->assertOk()->assertDontSee('Lifetime dispute history');
+        $this->get(route('admin.section', 'disputes'))->assertOk()->assertSee('<h2>Dispute</h2>', false)
+            ->assertDontSee('Lifetime dispute history');
+        $this->actingAs($this->user('support'))->post(route('admin.support.message', $ticket), ['body' => 'Support will review the files.'])
             ->assertRedirect(route('admin.support.show', $ticket).'#support-conversation');
         $this->actingAs($project->freelancer)->get($thread)->assertOk()
-            ->assertSee('Support team')->assertSee('Support will review the files.');
+            ->assertDontSee('Lifetime dispute history')->assertSee('Support team')->assertSee('Support will review the files.');
         $this->actingAs($client);
         $this->get($thread)->assertOk()->assertSee('Support will review the files.');
         $this->get(route('notifications.index'))->assertOk()->assertSee($thread)->assertSee('Support Reply');
@@ -241,15 +444,28 @@ class MarketplaceFlowTest extends TestCase
         $this->artisan('marketplace:maintain')->assertSuccessful();
         $this->assertDatabaseMissing('payments', ['project_id' => $project->id, 'kind' => 'payout']);
         $this->post(route('admin.tickets.resolve', $ticket), ['payout' => 1, 'refund' => 1, 'commission' => 1])->assertForbidden();
-        $this->actingAs($this->user('admin'))->post(route('admin.tickets.resolve', $ticket), [
+        $this->actingAs($this->user('support'))->post(route('admin.tickets.resolve', $ticket), [
+            'decision' => 'close', 'responsibility' => 'client', 'revision' => $ticket->latestOpening()->id,
             'payout_usd' => '240.00', 'refund_usd' => '140.00', 'commission_usd' => '50.00',
         ])->assertSessionHasErrors('project');
         $this->post(route('admin.tickets.resolve', $ticket), [
+            'decision' => 'close', 'responsibility' => 'client', 'revision' => $ticket->latestOpening()->id,
             'payout_usd' => '239.99', 'refund_usd' => '150.01', 'commission_usd' => '50.00',
         ])->assertSessionDoesntHaveErrors()->assertRedirect();
         $this->assertDatabaseHas('tickets', ['id' => $ticket->id, 'status' => 'resolved',
             'freelancer_share_cents' => 23999, 'client_refund_cents' => 15001, 'platform_cut_cents' => 5000]);
-        $this->get(route('admin.support.show', $ticket))->assertOk()->assertSee('$239.99')->assertSee('$150.01');
+        $this->assertDatabaseMissing('points_ledger', ['project_id' => $project->id, 'reason' => 'dispute_resolution']);
+        $history = $this->get(route('admin.support.show', $ticket))->assertOk()
+            ->assertSee('$239.99')->assertSee('$150.01')->viewData('history');
+        $this->assertGreaterThanOrEqual(1, $history['Client']->filed);
+        $this->assertGreaterThanOrEqual(1, $history['Freelancer']->received);
+        $ticket->update(['opened_by' => $project->freelancer_id]);
+        $reversed = $this->get(route('admin.support.show', $ticket))->assertOk()->viewData('history');
+        $this->assertEquals($history['Client']->received + 1, $reversed['Client']->received);
+        $this->assertEquals($history['Freelancer']->filed + 1, $reversed['Freelancer']->filed);
+        $this->assertEquals($history['Client']->filed - 1, $reversed['Client']->filed);
+        $this->assertEquals($history['Freelancer']->received - 1, $reversed['Freelancer']->received);
+        $ticket->update(['opened_by' => $project->client_id]);
         $this->actingAs($client)->post(route('tickets.message', $ticket), ['body' => 'Reply after resolution'])->assertForbidden();
         $this->assertSame(0, app(\App\Services\PaymentLedger::class)->held($project));
         $this->assertSame(44000, Invoice::where('proposal_id', $project->proposal_id)->value('client_total_cents'));
@@ -474,12 +690,13 @@ class MarketplaceFlowTest extends TestCase
         foreach ([
             'home' => 'Completed', 'workspace.projects' => 'In progress', 'calendar.index' => 'Deadlines this week',
             'portfolio.edit' => 'Public work', 'portfolio.create' => 'Portfolio items',
-            'conversations.index' => 'Unread conversations', 'jobs.index' => 'My applications',
+            'jobs.index' => 'My applications',
             'subscriptions.index' => 'Membership status', 'support.index' => 'Support tickets',
             'notifications.index' => 'Unread', 'account.show' => 'Time zone', 'account-data.show' => 'Deletion request',
         ] as $route => $label) {
             $this->get(route($route))->assertOk()->assertSee('aria-label="Workspace statistics"', false)->assertSee($label);
         }
+        $this->get(route('conversations.index'))->assertOk()->assertDontSee('aria-label="Workspace statistics"', false);
         $this->get(route('home'))->assertOk()
             ->assertSeeInOrder(['class="panel studio-hero"', 'aria-label="Workspace statistics"'], false);
         $this->actingAs($this->user('martin'))->get(route('home'))->assertOk()->assertDontSee('studio-page-stats', false);

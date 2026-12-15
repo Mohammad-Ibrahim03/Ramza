@@ -67,8 +67,10 @@
             const review = await response.json();
             pending = undefined;
             status.textContent = '';
-            if (review.status === 'out_of_scope') {
-                append('I can help prepare a brief for creative work on RAMZA. Tell me what creative work you need.');
+            if (review.status === 'out_of_scope' || review.status === 'needs_context') {
+                append(review.status === 'needs_context'
+                    ? 'Hi! Tell me what you want to create, for example a logo for your bakery or a short product video.'
+                    : 'I can help prepare a brief for creative work on RAMZA. Tell me what creative work you need.');
                 description = undefined;
                 questions = [];
                 answers = [];
@@ -106,6 +108,11 @@
         if (pending || !result.hidden) return;
         message.value = '';
         if (value) append(value, true);
+        if (description && /^(?:(?:hi|hey|hello|مرحبا|مرحبًا|هلا|أهلا|السلام عليكم)[\s\p{P}\p{S}]*)+$/iu.test(value)) {
+            append('Add a detail about your project, or choose Skip if you’re unsure.');
+            message.focus();
+            return;
+        }
         if (!description) {
             description = value;
             pending = { description };

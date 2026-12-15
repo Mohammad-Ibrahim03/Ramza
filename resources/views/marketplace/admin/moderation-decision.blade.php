@@ -2,6 +2,7 @@
     <p>Decision recorded @include('layouts.partials.local-time', ['value' => $decision->decided_at])</p>
     @if($decision->note)<p class="message">{{ $decision->note }}</p>@endif
 @endif
+@if($privacy || auth()->user()->role === 'support')
 <button class="btn btn-outline-primary" type="button" data-open-dialog="moderation-case-{{ $case->id }}">Record decision</button>
 <dialog class="operation-dialog" id="moderation-case-{{ $case->id }}" aria-labelledby="moderation-title-{{ $case->id }}">
     <form method="dialog" class="dialog-close"><button class="btn btn-outline-primary" aria-label="Close">&times;</button></form>
@@ -22,3 +23,5 @@
         <button class="btn btn-primary">Save decision</button>
     </form>
 </dialog>
+
+@endif

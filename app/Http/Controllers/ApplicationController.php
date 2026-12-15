@@ -71,6 +71,7 @@ class ApplicationController extends Controller
             [$application, $user] = DB::transaction(function () use ($applicationData, $events) {
                 $application = Application::create($applicationData);
                 if ($application->kind !== 'graduate') {
+                    $events->notifySupport('application.pending', ['application_id'=>$application->id, 'title'=>'New application for review']);
                     return [$application, null];
                 }
 

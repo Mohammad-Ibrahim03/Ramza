@@ -20,7 +20,7 @@ class SupportController extends Controller
             ->when($project, fn ($query) => $query->where('project_id', $project->id))
             ->paginate(12)->withQueryString();
         $ticket = $project ? Ticket::where('project_id', $project->id)->first() : null;
-        $canOpen = $project && $project->client_id === $user->id && $project->status === 'released' && $project->objection_ends_at?->isFuture();
+        $canOpen = $project?->canDispute();
 
         return view('marketplace.support', compact('tickets', 'project', 'ticket', 'canOpen'));
     }
@@ -28,9 +28,21 @@ class SupportController extends Controller
     public function adminIndex(Request $request)
     {
         $status = $request->validate(['ticket_status' => 'nullable|in:open,in_review,resolved'])['ticket_status'] ?? null;
-        $tickets = $this->ticketList($status)->paginate(12)->withQueryString();
+        $query = $this->ticketList($status);
+        $workload = [];
+        if ($request->user()->role === 'support') {
+            $query->reorder()->orderByRaw("status = 'resolved'")->orderBy('resolve_by')->orderBy('id');
+            $pending = Ticket::where('status','!=','resolved');
+            $workload = [
+                ['Open disputes', (clone $pending)->count(), 'disputes'],
+                ['Due within 4h or overdue', $pending->where('resolve_by','<=',now()->addHours(4))->count(), 'support'],
+                ['Pending applications', \App\Models\Application::where('status','pending')->count(), 'applications'],
+                ['Unresolved reports', \App\Models\AuditLog::where('action','review.reported')->doesntHave('moderationDecision')->count(), 'reported-reviews'],
+            ];
+        }
+        $tickets = $query->paginate(12)->withQueryString();
 
-        return view('marketplace.admin', ['section' => 'support', 'days' => 30, 'tickets' => $tickets, 'project' => null]);
+        return view('marketplace.admin', ['section' => 'support', 'workload'=>$workload, 'days' => 30, 'tickets' => $tickets, 'project' => null]);
     }
 
     private function ticketList(?string $status): \Illuminate\Database\Eloquent\Builder

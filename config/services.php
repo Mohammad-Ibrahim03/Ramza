@@ -4,6 +4,8 @@ return [
     'gemini' => [
         'key' => env('GEMINI_API_KEY'),
         'model' => env('GEMINI_MODEL', 'gemini-3.1-flash-lite'),
+        'fallback_model' => env('GEMINI_FALLBACK_MODEL', 'gemini-3-flash-preview'),
+        'fallback_key' => env('GEMINI_FALLBACK_API_KEY'),
     ],
 
     /*

@@ -1,0 +1,7 @@
+{
+  "scripts": {"build":"esbuild index.js --bundle --minify --format=esm --outfile=../../public/js/studio-viewer.js"},
+  "dependencies" : {
+    "esbuild": "^0.25.12",
+    "three": "^0.180.0"
+  }
+}

@@ -36,8 +36,10 @@ class ProjectController extends Controller
         $tip = Payment::where('project_id', $project->id)->where('kind', 'tip')->where('status', 'settled')->first();
         $actor = $request->user()->id;
         $revieweeId = $actor === $project->client_id ? $project->freelancer_id : $project->client_id;
-        $myReview = Review::where('reviewer_id', $actor)->where('reviewee_id', $revieweeId)->oldest('created_at')->first();
-        $receivedReview = Review::where('reviewer_id', $revieweeId)->where('reviewee_id', $actor)->oldest('created_at')->first();
+        $myReview = Review::where('reviewer_id', $actor)->where('reviewee_id', $revieweeId)
+            ->orderByRaw('CASE WHEN project_id = ? THEN 0 ELSE 1 END', [$project->id])->oldest('created_at')->first();
+        $receivedReview = Review::where('reviewer_id', $revieweeId)->where('reviewee_id', $actor)
+            ->orderByRaw('CASE WHEN project_id = ? THEN 0 ELSE 1 END', [$project->id])->oldest('created_at')->first();
 
         return view('marketplace.project', compact('project', 'invoice', 'proposal', 'files', 'ticket', 'canDownload', 'participants',
             'payments', 'myReview', 'revieweeId', 'receivedReview', 'tip'));
@@ -70,7 +72,20 @@ class ProjectController extends Controller
             }
         }
         $disk = Storage::disk('local');
-        $file = $data['deliverable']->store('deliverables', 'local');
+        $upload = $data['deliverable'];
+        $ext = strtolower($upload->getClientOriginalExtension());
+        $expected = ['pdf'=>'application/pdf','png'=>'image/png','jpg'=>'image/jpeg','jpeg'=>'image/jpeg','zip'=>'application/zip'];
+        if (!isset($expected[$ext]) || $upload->getMimeType() !== $expected[$ext]) {
+            throw ValidationException::withMessages(['deliverable'=>'File extension must match the original format.']);
+        }
+        if ($ext === 'zip') {
+            $archive = new \ZipArchive;
+            if ($archive->open($upload->getRealPath(), \ZipArchive::RDONLY)!==true || !$archive->numFiles) {
+                throw ValidationException::withMessages(['deliverable'=>'Provide a readable ZIP with your original files.']);
+            }
+            $archive->close();
+        }
+        $file = $upload->storeAs('deliverables', \Illuminate\Support\Str::uuid().'.'.$ext, 'local');
         abort_unless($file, 500);
         $preview = null;
         try {
@@ -95,12 +110,15 @@ class ProjectController extends Controller
         abort_unless($deliverable->project_id === $project->id && $deliverable->released_at &&
             $this->canDownload($request, $project), 403);
 
-        return Storage::disk('local')->download($deliverable->file_url);
+        return app(\App\Services\DeliveryArchive::class)->download($deliverable);
     }
 
     public function reviewDelivery(Request $request, Project $project, \App\Services\DeliveryReview $review, \App\Services\Ai\GeminiMarketplace $gemini)
     {
         abort_unless($project->client_id === $request->user()->id, 403);
+        $plan = \App\Models\Subscription::paidPlan($request->user()->id, 'company');
+        $canAnalyze = $plan?->features['delivery_ai'] ?? false;
+        abort_if($request->isMethod('POST') && !$canAnalyze, 403);
         $delivery = Deliverable::where('project_id', $project->id)->latest('version')->firstOrFail();
         $proposal = Proposal::findOrFail($project->proposal_id);
         $invoice = Invoice::where('proposal_id', $proposal->id)->firstOrFail();
@@ -108,7 +126,7 @@ class ProjectController extends Controller
 
         return response()->view('marketplace.delivery-review', [
             'project' => $project, 'proposal' => $proposal, 'delivery' => $delivery,
-            'analysisRequested' => $request->isMethod('POST'),
+            'canAnalyze' => $canAnalyze, 'analysisRequested' => $request->isMethod('POST'),
             ...$review->review($delivery, $scope, $request->isMethod('POST') ? $gemini : null),
         ])->header('Cache-Control', 'private, no-store');
     }
@@ -168,15 +186,22 @@ class ProjectController extends Controller
             abort_unless(Project::lockForUpdate()->findOrFail($project->id)->canReview(), 403);
             User::whereIn('id', [$actor, $reviewee])->orderBy('id')->lockForUpdate()->get();
             $profile = FreelancerProfile::lockForUpdate()->find($reviewee);
-            $review = Review::where('reviewer_id', $actor)->where('reviewee_id', $reviewee)->oldest('created_at')->first();
+            $review = Review::where('reviewer_id', $actor)->where('reviewee_id', $reviewee)
+                ->orderByRaw('CASE WHEN project_id = ? THEN 0 ELSE 1 END', [$project->id])->oldest('created_at')->first();
             if ($review) {
                 $review->update($data);
             } else {
                 Review::create(['project_id' => $project->id, 'reviewer_id' => $actor, 'reviewee_id' => $reviewee, ...$data]);
             }
             if ($profile) {
-                $ratings = Review::where('reviewee_id', $reviewee);
-                $profile->update(['rating_avg' => $ratings->avg('rating'), 'rating_count' => $ratings->count()]);
+                if ($actor === $project->client_id) {
+                    $original = ($review && $review->project_id !== $project->id)
+                        ? Project::lockForUpdate()->findOrFail($review->project_id) : $project;
+                    app(ProjectWorkflow::class)->syncRating($original);
+                }
+                $ratings = Review::where('reviewee_id', $reviewee)
+                    ->selectRaw('AVG(rating) AS mean_rating, COUNT(*) AS total')->first();
+                $profile->update(['rating_avg' => $ratings->mean_rating, 'rating_count' => $ratings->total]);
             }
         });
 
@@ -185,9 +210,12 @@ class ProjectController extends Controller
 
     private function canDownload(Request $request, Project $project): bool
     {
-        return $request->user()->id === $project->client_id && $project->final_paid_at &&
-            in_array($project->status, ['released', 'completed'], true) &&
-            !Ticket::where('project_id', $project->id)->where('status', 'resolved')->exists();
+        if ($request->user()->id !== $project->client_id || !$project->canReview()) {
+            return false;
+        }
+
+        $ticket = Ticket::where('project_id', $project->id)->first();
+        return !$ticket || $ticket->wasResumed();
     }
 
     private function participant(Request $request, Project $project): void

@@ -3,4 +3,4 @@
 <h2>Use of the work</h2>
 <p>{{ config('marketplace.no_use_agreement') }}</p>
 <h2>Disputes</h2>
-<p>The client may open a written dispute during the 24 hours after release. Payout is paused while the administrator reviews the proposal and invoice. The resolution can allocate held funds to the freelancer, the client and the platform.</p>
+<p>Either party can dispute scope or delivery during active work, while waiting for final payment or within 24 hours after release. Freelancers can report nonpayment 72 hours after delivery. Support can resume the previous stage with the remaining review time, or close the project and allocate the held balance. On-time settlement earns 50 points plus 0 to 20 points in steps of five for one to five stars on the original reviewed project. Late settlement deducts 60 points and freelancer cancellation deducts 100. Dispute closure deducts 100 freelancer points for freelancer responsibility, 60 for shared responsibility and zero for client responsibility or no fault.</p>

@@ -1,6 +1,6 @@
 @if(session('status') || $errors->any())
     <div class="feedback">
-        @if(session('status'))<div class="alert alert-success" role="status">{{ session('status') }}</div>@endif
+        @if(session('status'))<div class="alert alert-success {{ session('status') === 'Stripe checkout confirmed.' ? 'payment-confirmed' : '' }}" role="status">{{ session('status') }}</div>@endif
         @if($errors->any())
             <div class="alert alert-danger" role="alert"><ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
         @endif

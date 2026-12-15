@@ -31,6 +31,11 @@ class JobBoardController extends Controller
                 ->orWhereHas('company', fn ($company) => $company->where('company_name', 'like', '%'.$jobSearch.'%'))))
             ->latest()->orderBy('id')->paginate(15)->withQueryString();
 
+        if ($request->header('X-Ramza-Search') === 'results') {
+            return response()->view('marketplace.partials.jobs-results', compact('jobs'))
+                ->header('Cache-Control', 'private, no-store')->header('X-Ramza-Search', 'results');
+        }
+
         return view('marketplace.jobs', compact('jobs'));
     }
 

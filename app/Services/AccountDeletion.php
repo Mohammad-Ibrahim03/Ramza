@@ -27,6 +27,12 @@ class AccountDeletion
                 }
 
                 $files = ['account-avatars/'.$user->id, 'account-covers/'.$user->id, $user->freelancerProfile?->cv_url];
+                $blocks = \App\Models\PortfolioBlock::withTrashed()->whereIn('portfolio_item_id',
+                    PortfolioItem::withTrashed()->where('freelancer_id',$user->id)->select('id'))->get();
+                foreach ($blocks as $block) {
+                    $files[] = $block->storage_path;
+                    $files[] = $block->metadata['after'] ?? null;
+                }
                 $files = [...$files, ...PortfolioItem::withTrashed()->where('freelancer_id', $user->id)
                     ->whereNull('project_id')->pluck('storage_path')->all()];
 

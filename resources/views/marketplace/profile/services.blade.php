@@ -1,5 +1,5 @@
 <section class="panel" aria-labelledby="profile-services">
-    <div class="section-head"><h2 id="profile-services">Services</h2>
+    <div class="profile-section-bar"><h2 id="profile-services">Services</h2>
         @if($isOwner)
             @component('marketplace.profile.edit-section', ['id' => 'edit-profile-services', 'title' => 'Edit services', 'action' => route('portfolio.price'), 'method' => 'POST'])
                 <p class="text-muted mb-0">Set display order with 1 first. Services with the same number or an empty field are sorted alphabetically within their group.</p>
@@ -25,7 +25,7 @@
             @endcomponent
         @endif
     </div>
-    <ul class="profile-service-list @if($isOwner) profile-service-list-owner @endif">
+    <ul class="profile-service-list @if($isOwner) profile-service-list-owner @endif" aria-labelledby="profile-services" @if($services->count() > 4) tabindex="0" @endif>
     @forelse($services as $service)
         <li><div><strong>{{ $service->name }}</strong><small>{{ Str::headline($service->category) }}</small></div>
                 <span>From ${{ number_format($service->price_from_cents / 100, 2) }} USD</span>
@@ -37,5 +37,4 @@
         <li class="empty-state">No services listed yet.</li>
     @endforelse
     </ul>
-    {{ $services->links() }}
 </section>

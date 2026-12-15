@@ -1,0 +1,119 @@
+
+[data-sidebar-rail] > button[data-rail-toggle] {
+ position:absolute; inset:24px -11px auto auto; z-index:12; width:26px; height:26px; padding:4px;
+ border:1px solid #dfc8ff; background:#6739a3; color:white; border-radius:50%; box-shadow:0 2px 12px #6739a352;
+}
+[data-sidebar-rail] > button[data-rail-toggle] svg{width:16px;height:16px}
+@property --ramza-progress {syntax:'<angle>';initial-value:0deg;inherits:false}
+@keyframes ramza-wait{0%{--ramza-progress:10deg}25%{--ramza-progress:240deg}100%{--ramza-progress:340deg}}
+@keyframes ramza-spin{to{transform:rotate(360deg)}}
+.request-pending::after,.payment-pending button[type=submit]::after{
+ content:'';display:inline-block;vertical-align:middle;margin-inline-start:.45rem;width:1em;height:1em;border-radius:50%;
+ background:conic-gradient(currentColor var(--ramza-progress),transparent 0);mask:radial-gradient(circle,transparent 46%,black 49%);
+ animation:ramza-wait 8s ease-out forwards,ramza-spin 1.3s linear infinite;
+}
+.payment-pending,.payment-confirmed{border-radius:18px;transition:box-shadow .3s;box-shadow:0 0 24px #ae7bfc66,inset 0 0 14px #ae7bfc33}
+.payment-confirmed{box-shadow:0 0 28px #46d6a966,inset 0 0 14px #46d6a955}
+.payment-confirmed::before{content:'\2713  '}
+@media(prefers-reduced-motion:reduce){.request-pending::after,.payment-pending button[type=submit]::after{animation:none;--ramza-progress:270deg}}
+
+.work-star{display:none}
+[data-bs-theme=dark] .landing-hero .work-star{display:grid;place-items:center;position:absolute;z-index:5;border:0;background:transparent;color:#fff;cursor:pointer;font-size:24px;width:44px;height:44px;text-shadow:0 0 6px #fff,0 0 16px #ae75ff;transition:scale .2s}
+[data-bs-theme=dark] .work-star:is(:hover,:focus-visible){scale:1.25}
+.star-1{top:15%;left:7%}.star-2{top:6%;right:18%}.star-3{top:42%;right:7%}
+
+[data-local-miss], [data-previewing] :is(.chat-load-control,[data-thread-empty],nav,.job-edition>p,.admin-catalog-grid>p,tr:has(td[colspan]),.workspace-projects>p){display:none!important}
+@media(max-width:850px){.landing-hero .work-star{top:2%}.star-2{left:calc(50% - 22px)}}
+.portal-bird,[data-bs-theme=light] .work-star span{display:none}
+[data-bs-theme=light] .landing-hero .work-star{
+ display:grid;place-items:center;position:absolute;z-index:5;width:44px;height:44px;padding:0;border:0;
+ background:none;cursor:pointer;right:auto;translate:-50% -50%
+}
+[data-bs-theme=light] .portal-bird{
+ display:block;position:absolute;width:27px;opacity:.84;overflow:visible;--feather:#357c94;--delay:0s;
+ filter:drop-shadow(0 1px 1px #fff9);pointer-events:none
+}
+[data-bs-theme=light] .star-1{top:12%;left:31%}
+[data-bs-theme=light] .star-2{top:32%;left:11%}
+[data-bs-theme=light] .star-3{top:9%;left:65%}
+[data-bs-theme=light] .star-2 .portal-bird{--feather:#7253ac;--delay:-2.4s;width:23px}
+[data-bs-theme=light] .star-3 .portal-bird{--feather:#4266a1;--delay:-4.6s;rotate:0deg}
+/* Keep the flight anchor fixed. Allow a small exit margin after pointer entry. */
+[data-bs-theme=light] .landing-hero .work-star:is(:hover,:focus-visible,:has(+ :popover-open)){z-index:6}
+@media (hover:hover) and (pointer:fine){
+ [data-bs-theme=light] .work-star:hover::before{content:"";position:absolute;inset:-7px}
+}
+@media(min-width:701px) and (max-width:900px){
+ [data-bs-theme=light] .landing-hero .work-star .portal-bird{width:23px}
+}
+@media(max-width:700px){
+ [data-bs-theme=light] .landing-hero{--hero-art-size:115% 100%;--hero-art-position:left center}
+ [data-bs-theme=light] .star-1{top:31px;left:35%}
+ [data-bs-theme=light] .star-2{top:44px;left:12%}
+ [data-bs-theme=light] .star-3{top:26px;left:68%}
+ [data-bs-theme=light] .landing-hero .work-star .portal-bird{width:20px}
+}
+.landing-hero .star-preview{
+ position:fixed;inset:auto;margin:0;padding:0;width:min(254px,calc(100vw - 32px));overflow:visible;
+ color:var(--text);background:var(--panel,#221d32);border:1px solid #aa8ed6;border-radius:20px;box-shadow:none;
+}
+[data-bs-theme=light] .landing-hero .star-preview{background:#fcfaff;color:#281a3e}
+.star-preview::after{content:'';position:absolute;top:var(--tip);width:14px;height:14px;background:inherit;border:solid #aa8ed6;border-width:0 1px 1px 0;right:-8px;transform:translateY(-50%) rotate(-45deg)}
+.star-preview[data-side=right]::after{left:-8px;right:auto;transform:translateY(-50%) rotate(135deg)}
+.star-preview[data-side=below]::after{left:var(--tip);top:-8px;right:auto;transform:translateX(-50%) rotate(-135deg)}
+.landing-hero .star-preview[data-side=below]{transform-origin:var(--tip) top}
+.star-preview img{display:block;width:100%;height:125px;object-fit:cover;border-radius:19px 19px 0 0}
+.star-preview h3{margin:14px 16px 5px;font-size:1.12rem;line-height:1.22;letter-spacing:-.025em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.star-preview p{margin:0 16px 13px;font-size:.78rem;color:inherit}
+.star-preview .btn{display:flex;margin:0 14px 14px;justify-content:center;font-size:.87rem;min-height:38px;padding:8px}
+.star-close{position:absolute;top:9px;right:9px;width:30px;height:30px;padding:0;border-radius:50%;border:1px solid #ffffff80;background:#211834d9;color:white;font-size:21px;line-height:1}
+@media(prefers-reduced-motion:no-preference){
+ @supports (offset-path: shape(from 0% 0%, line to 100% 100%)){
+  [data-bs-theme=light] .landing-hero .work-star{
+   left:0;top:0;translate:none;offset-anchor:center;offset-rotate:auto 180deg;
+   offset-path:var(--route);animation:sky-route var(--trip) linear var(--phase) infinite;
+  }
+  [data-bs-theme=light] .star-1{
+   --trip:15s;--phase:-7s;
+   --route:shape(from 71% 5%,curve to 34% 11% with 58% 18% / 49% 6%,curve to 6% 39% with 19% 16% / 15% 40%);
+  }
+  [data-bs-theme=light] .star-2{
+   --trip:13s;--phase:-2s;
+   --route:shape(from 3% 28%,curve to 24% 10% with 10% 26% / 15% 12%,curve to 54% 5% with 37% 7% / 41% 16%);
+  }
+  [data-bs-theme=light] .star-3{
+   --trip:17s;--phase:-4s;
+   --route:shape(from 78% 14%,curve to 42% 6% with 65% 3% / 57% 4%,curve to 4% 10% with 27% 8% / 18% 20%);
+  }
+  [data-bs-theme=light] .portal-bird{animation:approach var(--trip) linear var(--phase) infinite}
+  [data-bs-theme=light] :is(.near-wing,.far-wing){
+   transform-origin:42px 47px;animation:wing-beat 1.65s ease-in-out var(--delay) infinite;
+  }
+  [data-bs-theme=light] .far-wing{transform-origin:42px 45px;opacity:.8}
+  [data-bs-theme=light] .landing-hero .work-star:is(:hover,:focus-visible,:has(+ :popover-open)),
+  [data-bs-theme=light] .work-star:is(:hover,:focus-visible,:has(+ :popover-open)) :is(.portal-bird,.near-wing,.far-wing){animation-play-state:paused}
+ }
+ .star-preview:popover-open{animation:star-in .16s ease-out;transform-origin:right var(--tip)}
+ .star-preview[data-side=right]{transform-origin:left var(--tip)}
+}
+@media(max-width:700px) and (prefers-reduced-motion:no-preference){
+ [data-bs-theme=light] .star-1{--trip:8s;--phase:-6s;--route:shape(from 57% 26px,curve to 7% 41px with 46% 58px / 22% 10px)}
+ [data-bs-theme=light] .star-2{--trip:8s;--phase:-3s;--route:shape(from 7% 23px,curve to 66% 42px with 24% 6px / 43% 56px)}
+ [data-bs-theme=light] .star-3{--trip:8s;--route:shape(from 88% 45px,curve to 53% 22px with 78% 34px / 69% 9px)}
+}
+@keyframes sky-route{
+ from{offset-distance:0%}
+ to{offset-distance:100%}
+}
+@keyframes approach{
+ 0%,100%{scale:.35;opacity:0}
+ 8%,92%{scale:.68;opacity:.67}
+ 45%{scale:1;opacity:.94}
+ 70%{scale:.9;opacity:.85}
+}
+@keyframes wing-beat{
+ 0%,12%,24%,36%,100%{transform:scaleY(.96)}
+ 6%,18%,30%{transform:scaleY(.54) translateX(5px)}
+ 48%,86%{transform:scaleY(1.08)}
+}
+@keyframes star-in{from{opacity:0;scale:.92}}

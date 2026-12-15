@@ -1,0 +1,53 @@
+.cv-lab{--box:#201531;--fill:#140d20;--edge:#39284f;--soft:#392560;--ink:#f7f3ff;--dim:#bcaaca;--tint:#ddc4f6;margin-top:24px;color:var(--ink)}
+html[data-bs-theme=light] .cv-lab{--box:white;--fill:#faf7ff;--edge:#e4d8f3;--soft:#eee5fb;--ink:#241835;--dim:#625273;--tint:#61318c}
+.cv-lab [hidden]{display:none!important}
+.cv-lab,.cv-editor,.cv-output,.cv-columns{display:grid;gap:24px;align-items:start;min-width:0}
+.cv-columns,.cv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cv-lab .panel{background:var(--box);border:1px solid var(--edge);border-radius:24px;padding:clamp(16px,2vw,28px);box-shadow:none;display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr);color:var(--ink)}
+.cv-lab h2{font-size:20px;margin:0;letter-spacing:-.025em}
+.cv-lab .panel p,.cv-lab small,.cv-lab .actions{margin:0;font-size:14px;line-height:1.55;color:var(--dim)}
+.cv-lab h2+p,.cv-import>div>h2+p{margin-top:-10px}
+.cv-import>div>h2+p{margin-top:5px}
+.cv-lab :is(p,.cv-tags):empty{display:none}
+.cv-lab .actions,.cv-tags,[data-skills],.cv-progress,.cv-tools .choice{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.cv-lab .btn{font-size:14px;padding:9px 17px;min-height:40px;justify-self:start;white-space:normal}
+.cv-lab .cv-tools .actions .btn{padding:12px 22px}
+.cv-lab [role=status]{background:var(--soft);color:var(--ink);padding:11px 16px;border-radius:12px}
+.cv-import [data-import]{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+.cv-import label:focus-within{outline:2px solid var(--accent)}
+.cv-suggestion{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;border-top:1px solid var(--edge);padding:15px 0;font-size:15px}
+.cv-suggestion div{white-space:pre-line;overflow-wrap:anywhere;max-height:10rem;overflow:auto}
+.cv-suggestion small,[data-projects] strong{display:block}
+.cv-grid,.cv-extra{display:grid;gap:16px;min-width:0}
+.cv-editor label{display:grid;gap:7px;font-size:13px;font-weight:700;min-width:0}
+.cv-editor :is(.form-control,.form-select),[data-projects]>div{width:100%;min-width:0;background-color:var(--fill);border:1px solid var(--edge);border-radius:13px;padding:12px 15px;color:var(--ink);font-size:15px;font-weight:400;line-height:1.5}
+.cv-editor textarea{resize:none}
+.cv-editor summary{color:var(--dim);font-size:14px;cursor:pointer}
+.cv-extra{border:1px dashed var(--edge);border-radius:16px;padding:18px;align-content:start;font-size:15px}
+.cv-tags button,.cv-tags input,[data-projects] button{background:var(--soft);color:var(--tint);border:0;border-radius:24px;font:inherit;font-size:14px;padding:7px 14px;cursor:pointer;overflow-wrap:anywhere}
+.cv-tags input{background:transparent;border:1px dashed var(--edge);width:110px;cursor:text}
+.cv-tags input:focus{width:min(100%,200px)}
+.cv-tags input::placeholder{color:var(--dim)}
+.cv-tags button:hover,[data-projects] button:hover{outline:1px solid var(--tint)}
+[data-projects]>div{color:var(--dim);overflow-wrap:anywhere;font-size:14px}
+[data-projects]>div+div{margin-top:10px}
+[data-projects] strong,.cv-tools strong{color:var(--ink)}
+[data-projects] button{float:right;margin-left:8px;padding:4px;width:32px;height:32px}
+.cv-progress{gap:16px}
+.cv-progress circle{stroke:var(--edge);stroke-width:7;fill:none}
+.cv-progress [data-ring]{stroke:var(--tint);stroke-linecap:round;transition:stroke-dasharray .25s}
+.cv-progress h2{font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--tint)}
+.cv-progress strong{font-size:22px}
+.cv-notice{border-top:1px solid var(--edge);padding-top:18px}
+.cv-tools .choice{font-size:14px;flex-wrap:nowrap}
+.cv-tools input{width:18px;height:18px;flex:none}
+.cv-paper{background:white;color:#232337;border-radius:20px;padding:clamp(22px,3.6vw,48px);font:14px/1.55 Arial,sans-serif;overflow-wrap:anywhere;min-width:0}
+.cv-paper div{white-space:pre-line;margin-bottom:5px;color:#232337}
+.cv-paper .cv-name{font:bold 28px/1.25 Arial,sans-serif;color:#392359}
+.cv-paper .cv-role,.cv-paper h3{font:bold 16px/1.45 Arial,sans-serif;color:#392359;letter-spacing:normal}
+.cv-paper h3{border-bottom:1px solid #eeeaf5;margin:22px 0 9px;padding-bottom:6px}
+@media(max-width:1000px){.cv-columns{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:580px){.cv-grid,.cv-suggestion{grid-template-columns:minmax(0,1fr)}.cv-progress strong{font-size:18px}.cv-progress svg{width:46px}.cv-lab .panel{border-radius:17px}}
+html .freelancer-workspace-main .cv-lab .panel{background:var(--box);border-radius:22px;border-color:var(--edge);box-shadow:none}
+.cv-lab [data-projects]>div{display:flow-root}
+.cv-lab [data-projects] strong:only-of-type{line-height:1.7}

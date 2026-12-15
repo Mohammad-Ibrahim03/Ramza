@@ -3,21 +3,24 @@
 @section('title', 'Find talent')
 @section('main-class', 'container page-content talent-directory')
 
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/talent-directory.css') }}?v=original-colours">
+@endpush
+@php \App\Support\ProfileUrl::preload($talent->getCollection()->pluck('user_id')); @endphp
 @section('content')
 <div class="talent-brief-layout">
 <div class="talent-brief-content">
 <header class="directory-hero panel">
     <div><p class="eyebrow">RAMZA talent directory</p><h1>{{ $brief ? 'Your brief, understood' : 'Find your creative match.' }}</h1>
         <p>Explore verified talent, compare work, or tell us what you need.</p>
+    </div>
         @if(auth()->user()?->role === 'client')
             <button class="btn btn-primary mt-2" type="button" data-search-brief-open aria-expanded="false" aria-controls="search-brief-review">Review my request</button>
         @endif
-    </div>
-    <div class="directory-art" aria-hidden="true"></div>
+
 </header>
 <div class="directory-layout mt-4">
     <aside class="panel directory-filters" aria-label="Talent search and filters">
-        <h2>Refine your search</h2>
         @include('marketplace.partials.search', ['reviewBrief' => true])
     </aside>
     <section class="directory-results" aria-label="Talent results">

@@ -80,7 +80,19 @@ document.querySelectorAll('[data-sidebar-shell]').forEach((shell) => {
         // The current page still supports the toggle.
     }
 
+    // Start the peek from the menu, then keep it open while crossing onto the edge button.
+    const menu = rail.querySelector('.admin-rail-menu, .freelancer-rail-menu');
+    if (menu) {
+        menu.addEventListener('mouseenter', () => rail.setAttribute('data-peek', ''));
+        rail.addEventListener('mouseleave', () => rail.removeAttribute('data-peek'));
+    }
+
+    const anchor = document.createComment('sidebar control');
+    button.before(anchor);
     function updateRail() {
+        rail.removeAttribute('data-peek');
+        if (narrow.matches) anchor.after(button);
+        else rail.prepend(button);
         const expanded = preference ? preference === 'expanded' : !narrow.matches;
         shell.classList.toggle('is-compact', !expanded);
         shell.classList.toggle('is-mobile-expanded', narrow.matches && expanded);
@@ -102,6 +114,52 @@ document.querySelectorAll('[data-sidebar-shell]').forEach((shell) => {
     });
     narrow.addEventListener('change', updateRail);
     updateRail();
+});
+
+// Keep the preview in the browser top layer and pin its pointer to the clicked jewel.
+document.querySelectorAll('.work-star[popovertarget]').forEach(button => {
+    const card = document.getElementById(button.getAttribute('popovertarget'));
+    if (!card) return;
+    const position = () => {
+        const rect = button.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+        const height = document.documentElement.clientHeight;
+        const width = document.documentElement.clientWidth;
+        if (y < 24 || y > height - 24) {
+            card.hidePopover();
+            return;
+        }
+        if (Math.max(x, width - x) < 275 && y + 330 < height) {
+            card.dataset.side = 'below';
+            card.style.width = Math.min(width - 24, 254) + 'px';
+            const left = Math.max(12, Math.min(width - card.offsetWidth - 12, x - card.offsetWidth / 2));
+            card.style.left = left + 'px';
+            card.style.top = (y + 30) + 'px';
+            card.style.setProperty('--tip', (x - left) + 'px');
+            return;
+        }
+        const right = x < width / 2;
+        card.dataset.side = right ? 'right' : 'left';
+        card.style.width = Math.min(254, (right ? width - x : x) - 43) + 'px';
+        const top = Math.max(8, Math.min(height - card.offsetHeight - 8, y - card.offsetHeight / 2));
+        card.style.left = (right ? x + 30 : x - 30 - card.offsetWidth) + 'px';
+        card.style.top = top + 'px';
+        card.style.setProperty('--tip', (y - top) + 'px');
+    };
+    card.addEventListener('beforetoggle', event => {
+        if (event.newState === 'open') requestAnimationFrame(() => {
+            if (card.matches(':popover-open')) position();
+        });
+    });
+    card.addEventListener('toggle', () => {
+        const visible = card.matches(':popover-open');
+        if (visible) position();
+        for (const type of ['scroll','resize']) {
+            if (visible) window.addEventListener(type, position, {passive:true});
+            else window.removeEventListener(type, position);
+        }
+    });
 });
 
 const triggeredDialogs = new WeakSet();
@@ -194,6 +252,108 @@ if (terms && typeof terms.showModal === 'function') {
     });
 }
 
+// Preview only records already rendered for this viewer. Server results remain authoritative.
+const searchLabels = new WeakMap();
+function previewSearch(root, value, status) {
+    const fold = text => text.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+    const term = fold(value);
+    root.toggleAttribute('data-previewing', !!term);
+    for (const row of root.querySelectorAll('[data-local-search]')) {
+        if (!searchLabels.has(row)) searchLabels.set(row, fold(row.dataset.localSearch));
+        const match = !term || searchLabels.get(row).includes(term);
+        row.toggleAttribute('data-local-miss', !match);
+    }
+    status.hidden = !term;
+    status.textContent = !term ? '' : 'Loading...';
+}
+
+// Keep the live form (including caret and IME state) outside the refreshed results.
+function bindResultSearch(form, output, search) {
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.hidden = true;
+    form.after(status);
+    let timer, active;
+    const address = () => {
+        const url = new URL(form.action);
+        for (const [key, value] of new FormData(form)) {
+            if (value.trim()) url.searchParams.set(key, value.trim());
+        }
+        return url;
+    };
+    let applied = address().href;
+    function cancel() {
+        clearTimeout(timer);
+        active?.abort();
+        active = null;
+        if (output.hasAttribute('data-previewing')) previewSearch(output, '', status);
+        output.removeAttribute('aria-busy');
+        status.hidden = true;
+    }
+    async function refresh() {
+        cancel();
+        const url = address();
+        if (url.href === applied || !form.reportValidity()) return;
+        const request = active = new AbortController();
+        output.setAttribute('aria-busy', 'true');
+        status.hidden = false;
+        previewSearch(output, search.value, status);
+        if (status.hidden) {
+            status.hidden = false;
+            status.textContent = 'Loading...';
+        }
+        try {
+            const response = await fetch(url, {
+                headers: { 'X-Ramza-Workspace': 'fragment', 'X-Ramza-Search': 'results' },
+                signal: request.signal, cache: 'no-store'
+            });
+            if (!response.ok || response.redirected) throw new Error();
+            const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+            if (active !== request) return;
+            const incoming = doc.querySelector('[data-filter-output]');
+            if (!incoming || response.headers.get('X-Ramza-Search') !== 'results') throw new Error();
+            const total = form.parentElement.querySelector('[data-filter-total]');
+            const count = incoming.dataset.resultCount;
+            output.dataset.resultCount = count;
+            if (total) {
+                const label = total.dataset.resultLabel || (search.name === 'job_search' ? 'open position' : 'project');
+                total.textContent = count + ' ' + label + (count === '1' ? '' : 's');
+            }
+            output.removeAttribute("data-previewing");
+            output.replaceChildren(...incoming.childNodes);
+            history.replaceState(history.state, '', url);
+            applied = url.href;
+            status.hidden = true;
+            document.dispatchEvent(new CustomEvent('ramza:localize-times', {detail: output}));
+            document.dispatchEvent(new CustomEvent('ramza:workspace-loaded', {detail: form.parentElement.parentElement}));
+        } catch {
+            if (active !== request) return;
+            previewSearch(output, '', status);
+            status.hidden = false;
+            const retry = document.createElement('a');
+            retry.href = url;
+            retry.textContent = 'Open search results';
+            status.replaceChildren('Search unavailable. ', retry);
+        } finally {
+            if (active === request) {
+                active = null;
+                output.removeAttribute('aria-busy');
+            }
+        }
+    }
+    form.addEventListener('input', event => {
+        cancel();
+        if (address().href === applied) return;
+        previewSearch(output, search.value, status);
+        if (!event.isComposing) timer = setTimeout(refresh, 450);
+    });
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        refresh();
+    });
+    window.addEventListener('pagehide', cancel);
+}
+
 function bindWorkspaceFilters(root) {
     const key = 'ramza-filter-focus';
     const forms = root.querySelectorAll('.record-filters, .workspace-filter');
@@ -206,6 +366,15 @@ function bindWorkspaceFilters(root) {
         // Filters can still work in browsers that block session storage.
     }
     for (const form of forms) {
+        if (form.dataset.searchBound) continue;
+        const output = form.parentElement.querySelector('[data-filter-output]');
+        const search = form.querySelector('input[type="search"]');
+        if (output && search && window.AbortController) {
+            form.dataset.searchBound = 'true';
+            bindResultSearch(form, output, search);
+            continue;
+        }
+        form.dataset.searchBound = 'true';
         let debounce;
         const formPath = new URL(form.action).pathname;
         const field = restore?.path === location.pathname && form.elements.namedItem(restore.field);

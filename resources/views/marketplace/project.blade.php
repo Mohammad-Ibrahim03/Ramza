@@ -24,7 +24,7 @@
     <section class="panel"><h2>Delivery</h2><p>Deadline @include('layouts.partials.local-time', ['value' => $project->deadline_at])</p>
         @forelse($files as $file)
             <p><strong>Version {{ $file->version }}</strong>
-            @if($canDownload)<a class="btn btn-primary" href="{{ URL::temporarySignedRoute('projects.download', now()->addMinutes(10), [$project, $file]) }}">Download original</a>
+            @if($canDownload)<a class="btn btn-primary" href="{{ URL::temporarySignedRoute('projects.download', now()->addMinutes(10), [$project, $file]) }}">Download original (ZIP)</a>
             @else<span class="pill">Original unavailable</span>@endif</p>
             @if($file->preview_url)
                 <img class="file-preview" loading="lazy" src="{{ URL::temporarySignedRoute('projects.preview', now()->addMinutes(10), [$project, $file]) }}" alt="Low-resolution delivery preview">
@@ -35,6 +35,7 @@
         @endif
         @if($project->status === 'in_progress' && auth()->id() === $project->freelancer_id)
             <form class="form-grid" method="POST" enctype="multipart/form-data" action="{{ route('projects.deliver', $project) }}">@csrf
+                <p>Upload the requested originals in a ZIP (up to 20 MB). A single PDF, JPG or PNG will be packaged automatically. For other formats, include the source files inside your ZIP.</p>
                 <label>Final file<input type="file" name="deliverable" accept=".pdf,.jpeg,.jpg,.png,.zip" required></label>
                 <small class="text-muted">For multiple variants or mockups, upload a ZIP of the originals (up to 20 MB) and choose one preview image.</small>
                 <label>Low-resolution preview (optional, up to 640 × 480)<input type="file" name="preview" accept=".jpg,.jpeg,.png"></label>
@@ -89,18 +90,21 @@
 @endif
 @if($ticket)
     <section class="panel section"><h2>Dispute</h2><span class="pill">{{ Str::headline($ticket->status) }}</span> <a class="text-link" href="{{ route('tickets.show', $ticket) }}">Open support ticket &nearr;</a></section>
-@elseif($project->status === 'released')
-    <section class="panel section"><h2>Review window</h2><p>Ends @include('layouts.partials.local-time', ['value' => $project->objection_ends_at]) · {{ $project->objection_ends_at->diffForHumans() }}</p>
-        @if(auth()->id() === $project->client_id && $project->objection_ends_at->isFuture())
-            @include('marketplace.partials.report-dialog', [
-                'reportId' => 'report-project-issue',
-                'reportLabel' => 'Report issue',
-                'reportUrl' => route('tickets.store', $project),
-                'reportPrompt' => 'Describe the issue',
-                'reportMin' => 1,
-                'reportMax' => 5000,
-            ])
+@endif
+@if($project->canDispute())
+    <section class="panel section">
+        @if($project->status === 'released')
+            <h2>Review window</h2>
+            <p>Ends @include('layouts.partials.local-time', ['value' => $project->objection_ends_at]) · {{ $project->objection_ends_at->diffForHumans() }}</p>
+        @else
+            <h2>Project support</h2>
         @endif
+        <button type="button" class="btn btn-outline-danger" data-open-dialog="report-project-issue">{{ $ticket ? 'Reopen dispute' : 'Open dispute' }}</button>
+        <dialog class="operation-dialog" id="report-project-issue" aria-labelledby="dispute-heading" @if($errors->has('reason')) data-auto-dialog @endif>
+            <form method="dialog" class="dialog-close"><button class="btn btn-outline-primary" aria-label="Close">&times;</button></form>
+            <h2 id="dispute-heading">Project dispute</h2>
+            @include('marketplace.partials.dispute-form')
+        </dialog>
     </section>
 @endif
 @if($project->canReview())
@@ -115,7 +119,7 @@
             </form>
         </section>
     @endif
-    @if(auth()->id() === $project->freelancer_id && !$ticket && $files->contains(fn ($file) => $file->preview_url))
+    @if(auth()->id() === $project->freelancer_id && (!$ticket || $ticket->wasResumed()) && $files->contains(fn ($file) => $file->preview_url))
         <form class="section" method="POST" action="{{ route('portfolio.completed', $project) }}">@csrf
             <button class="btn btn-outline-primary">Add preview to My Work</button>
         </form>
@@ -124,7 +128,7 @@
     @if($receivedReview)
         <section class="panel section"><h2>Review from {{ $participants[$revieweeId]->full_name }}</h2>
             <span class="review-rating" aria-label="{{ $receivedReview->rating }} out of 5 stars">{{ str_repeat('★', $receivedReview->rating) }}</span>
-            @if($receivedReview->comment_hidden_at)<p>Comment hidden by a moderator.</p>
+            @if($receivedReview->comment_hidden_at)<p>Comment hidden.</p>
             @elseif($receivedReview->comment)<p class="message">{{ $receivedReview->comment }}</p>@include('marketplace.partials.report-review', ['review' => $receivedReview])@endif
         </section>
     @endif

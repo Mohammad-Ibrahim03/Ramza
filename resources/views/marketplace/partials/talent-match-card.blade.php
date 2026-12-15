@@ -5,7 +5,8 @@
             <img src="{{ $person->avatar }}" width="64" height="64" loading="lazy" alt="">
         @endif
         <div>
-            <h3><a href="{{ route('talent.show', $person->user_id) }}">{{ $person->full_name }}</a></h3>
+            <h3><a href="{{ \App\Support\ProfileUrl::to($person->user_id) }}">{{ $person->full_name }}</a></h3>
+    @isset($person->matchPercent)<small title="Keyword similarity to your brief, independent of paid visibility">{{ $person->matchPercent }}% match</small>@endisset
             <small>{{ $person->city ?? 'Jordan' }} @if($person->rating_avg > 0) · ★ {{ number_format($person->rating_avg, 1) }} @endif</small>
         </div>
         <span class="directory-match-position" aria-label="Match position {{ $position }}">{{ $position }}</span>
@@ -14,7 +15,7 @@
     <div class="directory-match-evidence">
         <strong>{{ $match['service'] }}</strong>
         @if($match['work'])
-            <a class="text-link" href="{{ route('talent.show', [$person->user_id, 'section' => 'portfolio', 'work' => $match['work']->id]) }}">{{ $match['work']->title }} &nearr;</a>
+            <a class="text-link" href="{{ \App\Support\ProfileUrl::to([$person->user_id, 'section' => 'portfolio', 'work' => $match['work']->id]) }}">{{ $match['work']->title }} &nearr;</a>
         @endif
     </div>
 </article>

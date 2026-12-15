@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#11101b">
     <script src="{{ asset('js/theme.js') }}"></script>
-    <title>@yield('title', 'Creative talent from Jordan') | RAMZA</title>
+    @include('layouts.partials.seo')
     <link rel="icon" type="image/png" sizes="96x96" href="{{ asset('images/ramza-icon.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/ramza-icon.png') }}">
     @if(file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
@@ -17,23 +17,23 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Bricolage+Grotesque:wght@500;600;700;800&amp;display=swap">
     <link rel="stylesheet" href="{{ asset('css/sanaa.css') }}?v=content-motion">
     <link rel="stylesheet" href="{{ asset('css/marketplace.css') }}?v=transparent-wordmark">
-    <link rel="stylesheet" href="{{ asset('css/experience.css') }}?v=membership-tiers">
-    <link rel="stylesheet" href="{{ asset('css/operations.css') }}?v=project-milestones">
+    <link rel="stylesheet" href="{{ asset('css/experience.css') }}?v=membership-icons">
+    <link rel="stylesheet" href="{{ asset('css/operations.css') }}?v=mobile-nav2">
     <link rel="stylesheet" href="{{ asset('css/scroll-reveal.css') }}">
     @hasSection('admin-glass')
-        <link rel="stylesheet" href="{{ asset('css/admin-glass.css') }}?v=admin-compact-scrollbar">
+        <link rel="stylesheet" href="{{ asset('css/admin-glass.css') }}?v=job-title2">
     @endif
-    @if(request()->routeIs('talent.show'))<link rel="stylesheet" href="{{ asset('css/profile.css') }}?v=portfolio-picker-colors">@endif
+    @if(request()->routeIs('talent.show','talent.short'))<link rel="stylesheet" href="{{ asset('css/profile.css') }}?v=portfolio-picker-colors">@endif
     @php
         $freelancerShell = auth()->user()?->role === 'freelancer' && request()->routeIs(
-            'home', 'workspace.projects', 'calendar.*', 'portfolio.edit', 'portfolio.create', 'conversations.*', 'jobs.*',
+            'home', 'workspace.projects', 'cv-lab.*', 'calendar.*', 'portfolio.edit', 'portfolio.create', 'conversations.*', 'jobs.*',
             'subscriptions.*', 'support.*', 'tickets.*', 'projects.*', 'proposals.*', 'notifications.*', 'account.*', 'account-data.*'
         );
     @endphp
     @if($freelancerShell)
-        <link rel="stylesheet" href="{{ asset('css/freelancer-workspace.css') }}?v=sidebar-theme-logo">
+        <link rel="stylesheet" href="{{ asset('css/freelancer-workspace.css') }}?v=rail-follow">
         <link rel="stylesheet" href="{{ asset('css/project-pulse.css') }}?v=assistant-icon">
-        <script src="{{ asset('js/project-pulse.js') }}?v=payout-totals" defer></script>
+        <script src="{{ asset('js/project-pulse.js') }}?v=manual-pulse" defer></script>
     @endif
     @if(auth()->check())
         <link rel="stylesheet" href="{{ asset('css/workspace-loading.css') }}">
@@ -41,24 +41,30 @@
         <script src="{{ asset('js/record-layout.js') }}" defer></script>
     @endif
     @stack('styles')
-    <link rel="stylesheet" href="{{ asset('css/theme.css') }}?v=full-height-brief-sidebar">
+    <link rel="stylesheet" href="{{ asset('css/theme.css') }}?v=client-directory5">
     <script src="{{ asset('js/local-time.js') }}?v=account-timezone" defer></script>
-    <script src="{{ asset('js/interface.js') }}?v=report-dialogs" defer></script>
+    <script src="{{ asset('js/interface.js') }}?v=job-count" defer></script>
+    <script src="{{ asset('js/return-position.js') }}" defer></script>
     <script src="{{ asset('js/money-inputs.js') }}" defer></script>
     @auth
-        <script src="{{ asset('js/inbox-updates.js') }}?v=lazy-inbox" defer data-inbox-url="{{ route('notifications.summary') }}"></script>
+        <script src="{{ asset('js/inbox-updates.js') }}?v=inbox-order" defer data-inbox-url="{{ route('notifications.summary') }}"></script>
     @endauth
     @if(request()->routeIs('conversations.index', 'conversations.show'))
-        <script src="{{ asset('js/chat-threads.js') }}?v=1" defer></script>
+        <script src="{{ asset('js/chat-threads.js') }}?v=restore1" defer></script>
     @endif
     <script src="{{ asset('js/scroll-reveal.js') }}" defer></script>
+    <link rel="stylesheet" href="{{ asset('css/request-feedback.css') }}?v=birds6">
+    <script src="{{ asset('js/request-feedback.js') }}" defer></script>
+    @if(auth()->user()?->role === 'client' && request()->routeIs('talent.index','talent.show','talent.short','conversations.show'))
+        <script defer src="{{ asset('js/talent-draft.js') }}"></script>
+    @endif
 </head>
 @php
     $viewer = auth()->user();
     $publicPage = request()->routeIs('landing', 'about', 'talent.*', 'terms', 'applications.*');
     $workspace = $viewer && !$publicPage;
 @endphp
-<body @class(['landing-page' => request()->routeIs('landing'), 'workspace-page' => $workspace && !$freelancerShell && !View::hasSection('admin-glass'), 'admin-glass-page' => View::hasSection('admin-glass'), 'freelancer-shell-page' => $freelancerShell])>
+<body data-banner-group="{{ $workspace ? $viewer->role : 'public' }}" data-scroll-scope="{{ $viewer ? hash('sha256', (string) $viewer->id) : 'guest' }}" @class(['landing-page' => request()->routeIs('landing'), 'workspace-page' => $workspace && !$freelancerShell && !View::hasSection('admin-glass'), 'admin-glass-page' => View::hasSection('admin-glass'), 'freelancer-shell-page' => $freelancerShell])>
 <a class="skip-link" href="#main">Skip to content</a>
 @auth
     <div class="notification-toast-region" role="status" aria-live="polite" aria-atomic="true" data-notification-toasts></div>
@@ -120,13 +126,13 @@
     <div class="terms-dialog-header"><h2 id="terms-dialog-title">Project terms</h2><form method="dialog"><button type="submit" class="round-arrow" aria-label="Close terms" autofocus>&times;</button></form></div>
     <div class="terms-dialog-body">@include('marketplace.partials.terms-content')</div>
 </dialog>
-@if($viewer?->role !== 'admin')
+@if(!in_array($viewer?->role, ['admin','support'], true))
     <aside hidden class="consent-panel" id="analytics-consent" aria-label="Analytics preferences">
         <p>Allow usage analytics?</p>
         <button type="button" class="btn btn-primary" data-choice="yes">Allow</button>
         <button type="button" class="btn btn-outline-primary" data-choice="no">Decline</button>
     </aside>
-    <script src="{{ asset('js/analytics.js') }}?v=profile-impressions" defer data-endpoint="{{ route('analytics.store') }}"></script>
+    <script src="{{ asset('js/analytics.js') }}?v=work-opens" defer data-endpoint="{{ route('analytics.store') }}"></script>
 @endif
 </body>
 </html>

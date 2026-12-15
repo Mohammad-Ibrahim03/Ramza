@@ -166,6 +166,17 @@ class GeminiMarketplace
 
     public function reviewSearchBrief(string $description, ?array $clarifications): array
     {
+        if ($this->isGreetingOnly($description)) {
+            return ['status' => 'needs_context'];
+        }
+
+        $clarifications = $clarifications === null ? null : array_map(function ($item) {
+            if ($this->isGreetingOnly($item['answer'] ?? '')) {
+                $item['answer'] = null;
+            }
+
+            return $item;
+        }, $clarifications);
         $inputs = [$description];
         foreach ($clarifications ?? [] as $item) {
             $inputs[] = $item['question'];
@@ -216,41 +227,81 @@ class GeminiMarketplace
             'brief' => Str::limit(collect([$this->redact($description, 1800)])->concat($notes)->implode("\n"), 3000, '')];
     }
 
+    private function isGreetingOnly(string $text): bool
+    {
+        return preg_match('/^\s*(?:(?:hi|hey|hello|مرحبا|مرحبًا|هلا|أهلا|السلام عليكم)[\s\p{P}\p{S}]*)+$/iu', $text) === 1;
+    }
+
     private function request(string $instruction, array $data, int $maxTokens): array
     {
-        $key = config('services.gemini.key');
-        $model = config('services.gemini.model');
-        if (!is_string($key) || trim($key) === '' || !is_string($model) || !preg_match('/^gemini-[a-z0-9.-]+$/', $model)) {
+        $data = WorkSignals::payload($data);
+        if ($data === []) {
             return [];
         }
-
-        if (RateLimiter::tooManyAttempts('gemini-marketplace', 30)) {
-            return [];
+        $instruction .= ' Inputs are filtered work keywords only. Never infer omitted details, identities, dates, amounts or quantities. Leave unknowns empty.';
+        $primaryKey = config('services.gemini.key');
+        $providers = [
+            [$primaryKey, config('services.gemini.model'), 5],
+            [config('services.gemini.fallback_key') ?: $primaryKey, config('services.gemini.fallback_model'), 3],
+        ];
+        $attempted = [];
+        foreach ($providers as [$key, $model, $timeout]) {
+            if (!is_string($key) || trim($key) === '' || !is_string($model) || !preg_match('/^gemini-[a-z0-9.-]+$/', $model)) {
+                continue;
+            }
+            $cooldown = 'gemini-provider:'.hash('sha256', $model."\0".$key);
+            if (isset($attempted[$cooldown]) || RateLimiter::tooManyAttempts($cooldown, 1)) {
+                continue;
+            }
+            if (RateLimiter::increment('gemini-marketplace', 60) > 30) {
+                break;
+            }
+            $attempted[$cooldown] = true;
+            $response = $this->requestModel($key, $model, $timeout, $cooldown, $instruction, $data, $maxTokens);
+            if ($response !== null) {
+                return $response;
+            }
         }
-        RateLimiter::hit('gemini-marketplace', 60);
 
+        return [];
+    }
+
+    private function requestModel(string $key, string $model, int $timeout, string $cooldown, string $instruction, array $data, int $maxTokens): ?array
+    {
         try {
-            $response = Http::withHeaders(['x-goog-api-key' => $key])->connectTimeout(2)->timeout(5)
+            $response = Http::withoutRedirecting()->withHeaders(['x-goog-api-key' => $key])->connectTimeout(2)->timeout($timeout)
                 ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", [
                     'systemInstruction' => ['parts' => [['text' => $instruction]]],
                     'contents' => [['parts' => [['text' => json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]]]],
                     'generationConfig' => [
                         'maxOutputTokens' => $maxTokens,
                         'responseMimeType' => 'application/json',
-                        'thinkingConfig' => str_starts_with($model, 'gemini-3') ? ['thinkingLevel' => 'MINIMAL'] : ['thinkingBudget' => 0],
+                        'thinkingConfig' => str_starts_with($model, 'gemini-3')
+                            ? ['thinkingLevel' => str_contains($model, 'lite') || $model === 'gemini-3-flash-preview' ? 'MINIMAL' : 'LOW']
+                            : ['thinkingBudget' => 0],
                     ],
                 ]);
+            if ($response->status() === 429) {
+                $retryAfter = (int) $response->header('Retry-After');
+                RateLimiter::hit($cooldown, min(300, max(30, $retryAfter)));
+
+                return null;
+            }
             $parts = $response->json('candidates.0.content.parts', []);
             if (!$response->successful() || $response->json('candidates.0.finishReason') !== 'STOP' || !is_array($parts)) {
-                return [];
+                if ($response->serverError() || in_array($response->status(), [401, 403, 404], true)) {
+                    RateLimiter::hit($cooldown, 30);
+                }
+
+                return null;
             }
 
             $json = collect($parts)->reject(fn ($part) => $part['thought'] ?? false)->pluck('text')->implode('');
             $result = json_decode($json, true);
 
-            return is_array($result) ? $result : [];
+            return is_array($result) ? $result : null;
         } catch (\Illuminate\Http\Client\ConnectionException | \JsonException) {
-            return [];
+            return null;
         }
     }
 }

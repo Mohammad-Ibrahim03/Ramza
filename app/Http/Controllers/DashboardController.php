@@ -12,6 +12,9 @@ class DashboardController extends Controller
     public function index(Request $request, FreelancerOverview $overview)
     {
         $user = $request->user();
+        if ($user->role === 'support') {
+            return redirect()->route('admin.support.index');
+        }
         if ($user->role === 'admin') {
             return redirect()->route('admin.index');
         }

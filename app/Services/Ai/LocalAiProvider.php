@@ -24,7 +24,7 @@ class LocalAiProvider implements AiProvider
         }
         preg_match('/\b(minimalist|modern|classic|bold|editorial)\b/i', $text, $style);
         $result['style'] = $style[1] ?? null;
-        $this->audit('brief', $text, $result);
+        $this->audit('brief', $text, \Illuminate\Support\Arr::except($result, ['keywords']));
 
         return $result;
     }

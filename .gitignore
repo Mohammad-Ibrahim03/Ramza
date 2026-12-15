@@ -1,5 +1,6 @@
 /.phpunit.cache
 /node_modules
+/.pnpm-store/
 /public/build
 /public/hot
 /public/storage
@@ -23,3 +24,8 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+
+/storage/npm-cache/
+/resources/viewer/node_modules/
+/storage/browser-check/
+/storage/mary-tools/

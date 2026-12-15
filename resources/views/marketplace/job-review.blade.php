@@ -19,11 +19,12 @@
         </div>
 
         <div class="tile-grid">
+            @php \App\Support\ProfileUrl::preload($ranked->pluck('application.freelancer_id')->merge(collect($unreadable)->pluck('freelancer_id'))); @endphp
             @forelse($ranked as $entry)
                 @php($application = $entry['application'])
                 <article class="panel">
                     <div class="section-head">
-                        <h2><a class="text-link" href="{{ route('talent.show', $application->freelancer_id) }}">{{ $application->freelancer->full_name }}</a></h2>
+                        <h2><a class="text-link" href="{{ \App\Support\ProfileUrl::to($application->freelancer_id) }}">{{ $application->freelancer->full_name }}</a></h2>
                         <span class="pill">{{ $entry['score'] }}% match</span>
                     </div>
                     @if($entry['score'] > 0 && $entry['score'] === $ranked->first()['score'])<p>Highest documented match</p>@endif

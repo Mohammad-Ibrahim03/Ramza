@@ -8,8 +8,8 @@
     @include('marketplace.chat.thread-list')
     <section class="chat-room" aria-label="Conversation with {{ $counterpart->full_name }}">
         <header class="chat-room-header">
-            <a class="chat-return text-link page-back" href="{{ route('conversations.index') }}" aria-label="Back to conversations">&larr;</a>
-            <a class="chat-counterpart" href="{{ $counterpart->role === 'freelancer' ? route('talent.show', $counterpart->id) : route('account.member', $counterpart) }}">
+            <a class="chat-return text-link page-back" href="{{ route('conversations.index', request()->only('thread_search')) }}" aria-label="Back to conversations">&larr;</a>
+            <a class="chat-counterpart" href="{{ $counterpart->role === 'freelancer' ? \App\Support\ProfileUrl::to($counterpart->id) : route('account.member', $counterpart) }}">
                 @include('marketplace.partials.user-avatar', ['person' => $counterpart])
                 <div><h1>{{ $counterpart->full_name }}</h1><p>{{ ucfirst($counterpart->role) }}</p></div>
             </a>
@@ -53,7 +53,7 @@
                     @endif
                 </div>
             </details>
-            <form method="POST" enctype="multipart/form-data" action="{{ route('conversations.message', $conversation) }}" data-analytics="message" data-chat-send>@csrf
+            <form method="POST" enctype="multipart/form-data" action="{{ route('conversations.message', $conversation) }}" data-analytics="message" data-chat-send data-chat-peer="{{ $counterpart->id }}">@csrf
                 <label class="chat-attach btn btn-outline-primary" aria-label="Attach an image" title="Attach an image (JPG, PNG or WebP, up to 2 MB)">
                     <input type="file" name="image" accept="image/jpeg,image/png,image/webp" class="visually-hidden" aria-label="Attach an image">
                     @include('layouts.partials.icon', ['icon' => 'camera'])
@@ -69,5 +69,5 @@
 @if(auth()->id() === $conversation->freelancer_id)
     @include('marketplace.chat.brief')
 @endif
-<script src="{{ asset('js/chat.js') }}?v=brief-proposal-transfer" defer></script>
+<script src="{{ asset('js/chat.js') }}?v=draft-rows" defer></script>
 @endsection

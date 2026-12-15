@@ -16,7 +16,11 @@
         <nav class="actions" aria-label="Workspace shortcuts">
             <a class="btn btn-primary" href="{{ route('workspace.projects') }}">Open projects &nearr;</a>
             <a class="btn btn-outline-primary" href="{{ route('calendar.index') }}">Calendar</a>
+            <a class="btn btn-outline-primary" href="{{ route('cv-lab.index') }}">CV Lab</a>
         </nav>
+        @if(auth()->user()->freelancerProfile?->cv_url && blank(auth()->user()->freelancerProfile->skills))
+            <p><a href="{{ route('cv-lab.index') }}">Review skills from your application CV</a> in CV Lab. Nothing changes until you approve.</p>
+        @endif
     </div>
     <div class="studio-overview-due">
         <span>Pending settlement</span>

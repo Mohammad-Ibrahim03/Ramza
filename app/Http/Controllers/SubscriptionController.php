@@ -123,7 +123,8 @@ class SubscriptionController extends Controller
             || $quote['timestamp'] < now()->subMinutes(10)->timestamp) {
             return redirect()->route('subscriptions.index')->withErrors(['checkout' => 'Review the upgrade again to get the current amount.']);
         }
-        return response()->view('marketplace.subscription-upgrade', compact('plan', 'quote'))->header('Cache-Control', 'private, no-store');
+        $currentPlan = Plan::findOrFail($current->plan_id);
+        return response()->view('marketplace.subscription-upgrade', compact('plan', 'quote', 'currentPlan'))->header('Cache-Control', 'private, no-store');
     }
 
     public function cancel(Request $request, StripeCheckoutService $checkout)

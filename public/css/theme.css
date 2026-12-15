@@ -418,3 +418,70 @@ html[data-bs-theme="light"] {
 }
 [data-bs-theme], [data-bs-theme] * { scrollbar-width: none !important; }
 [data-bs-theme]::-webkit-scrollbar, [data-bs-theme] *::-webkit-scrollbar { display: none !important; }
+
+/* Workspace introductions use the same surface as the role's overview.
+   Keep the public directory, profile covers and landing artwork independent. */
+body[data-banner-group] {
+    --intro-fill: radial-gradient(ellipse at 86% 0%,#754da299,transparent 50%),linear-gradient(115deg,#252139,#191725);
+    --intro-edge: #67517e;
+    --intro-shadow: 0 8px 24px #110b211c;
+}
+body[data-banner-group="freelancer"] {
+    --intro-fill: radial-gradient(ellipse at 90% 0%,#a86bdb65,transparent 55%),linear-gradient(120deg,#332549,#231a35 70%);
+    --intro-edge: #705387;
+}
+body[data-banner-group]:is([data-banner-group="admin"],[data-banner-group="support"]) {
+    --intro-fill: linear-gradient(130deg,#302339,#201829 80%);
+    --intro-edge: #614864;
+}
+[data-bs-theme="light"] body[data-banner-group]:not([data-banner-group="public"]) {
+    --intro-fill: var(--surface);
+    --intro-edge: var(--line);
+    --intro-shadow: var(--light-shadow);
+}
+body[data-banner-group]:not([data-banner-group="public"],[data-banner-group="client"],[data-banner-group="company"]) #main header:is(.admin-topbar,.studio.work-create > header.panel,.workspace-banner,.work-studio-hero,.studio-hero,.job-masthead,.notice-archive-heading,.page-heading) {
+    background:var(--intro-fill);
+    color:var(--text);
+    border:1px solid var(--intro-edge);
+    box-shadow:var(--intro-shadow);
+    border-radius:1.45rem;
+}
+#main.admin-stage .admin-topbar {padding:clamp(.75rem,1.5vw,1.25rem);margin-bottom:1rem}
+#main .job-masthead .eyebrow {color:var(--accent)}
+#main .job-masthead .job-company a:hover {color:var(--accent)}
+#main .job-masthead > p:not(.eyebrow) {color:var(--muted)}
+/* The surrounding paper should not mask the white header in light mode. */
+[data-bs-theme="light"] #main .job-paper {background:var(--bg)}
+body[data-banner-group] #main header:is(.directory-hero,.studio.work-create > header.panel,.workspace-banner,.work-studio-hero,.studio-hero,.job-masthead,.notice-archive-heading,.page-heading) {
+    border-radius: 1.45rem;
+    padding: clamp(1.2rem,3vw,2.35rem);
+    overflow-wrap: anywhere;
+}
+body[data-banner-group] #main header:is(.directory-hero,.studio.work-create > header.panel,.workspace-banner,.work-studio-hero,.studio-hero,.job-masthead,.notice-archive-heading,.page-heading) :is(h1,h2) {
+    font-weight:700;
+    font-family:var(--heading);
+    font-size:clamp(1.8rem,3.6vw,3.15rem);
+    line-height:1.1;
+    letter-spacing:-.04em;
+    margin:.25em 0;
+}
+body[data-banner-group="public"] #main header:is(.directory-hero,.page-heading),
+body:is([data-banner-group="client"],[data-banner-group="company"]) #main header:is(.workspace-banner,.job-masthead,.notice-archive-heading,.page-heading) {
+    background:linear-gradient(115deg,#1b102f,#3b1d5a 60%,#693992);
+    --text:#fff;--muted:#e9d9f8;--accent:#e9d9f8;
+    color:var(--text);
+    border:0;box-shadow:0 8px 24px #110b211c;
+}
+body:is([data-banner-group="client"],[data-banner-group="company"]) #main header:is(.workspace-banner,.job-masthead,.notice-archive-heading,.page-heading) :is(.btn,.pill:not(.project-status)) {
+    background:#f0e6fc;color:#402064;border-color:transparent;
+}
+body:is([data-banner-group="client"],[data-banner-group="company"]) #main header:is(.workspace-banner,.job-masthead,.notice-archive-heading,.page-heading) .btn:hover {
+    background:white;color:#402064;
+}
+body[data-banner-group="public"] #main header:is(.directory-hero,.page-heading) {
+    border-radius:1.75rem;padding:clamp(1.6rem,4vw,3.5rem);
+}
+body[data-banner-group="public"] #main header:is(.directory-hero,.page-heading) h1 {
+    font:700 clamp(2.5rem,5vw,4.2rem)/1.02 Georgia,serif;letter-spacing:-.042em;margin:.22em 0 .32em;
+}
+body[data-banner-group] #main .notice-archive-heading {flex-wrap:wrap;gap:1rem}

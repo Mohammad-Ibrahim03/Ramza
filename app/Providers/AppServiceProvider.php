@@ -50,7 +50,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('api-token', fn (Request $request) => Limit::perMinutes(2, 5)->by($request->ip()));
         RateLimiter::for('api-read', fn (Request $request) => Limit::perMinute(45)->by($request->user()->getAuthIdentifier()));
         View::composer('layouts.partials.messages-button', function ($view) {
-            $view->with('unreadChats', MarketplaceNotification::unreadChats(auth()->id())->count());
+            $view->with('unreadChats', isset($view->getData()['unreadByThread'])
+                ? $view->getData()['unreadByThread']->count()
+                : MarketplaceNotification::unreadConversationCount(auth()->id()));
         });
         View::composer('layouts.partials.notifications', function ($view) {
             $inbox = MarketplaceNotification::where('user_id', auth()->id());

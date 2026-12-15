@@ -1,4 +1,5 @@
 <div class="actions portfolio-owner-actions">
+    <a class="btn btn-outline-primary" href="{{ route('blocks.edit',$item) }}">Edit content</a>
     <button class="btn btn-outline-primary profile-edit-icon" type="button" data-open-dialog="edit-work-{{ $item->id }}" aria-label="Edit details" title="Edit details">
         @include('layouts.partials.icon', ['icon' => 'edit'])
     </button>

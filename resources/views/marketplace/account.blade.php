@@ -15,7 +15,18 @@
             <button class="btn btn-primary">Save profile</button>
         </form>
         @if($account->role === 'freelancer' && $account->freelancerProfile)
-            <div class="actions"><a class="text-link" href="{{ route('talent.show', $account->id) }}">Public profile &nearr;</a><a class="text-link" href="{{ route('portfolio.edit') }}">Edit services and portfolio &nearr;</a></div>
+            @php($slug = $account->freelancerProfile->profile_slug)
+            <form id="profile-link" class="form-grid" method="POST" action="{{ route('account.profile-link') }}">
+                @csrf @method('PATCH')
+                <label>Public profile link
+                    <small>{{ url('/') }}/@</small>
+                    <input class="form-control" name="profile_slug" value="{{ old('profile_slug', $slug) }}" maxlength="80" required autocomplete="off" autocapitalize="none" spellcheck="false">
+                </label>
+                @error('profile_slug')<strong role="alert">{{ $message }}</strong>@enderror
+                <small>Use letters A-Z, numbers and hyphens. Previous links still work.</small>
+                <button class="btn btn-outline-primary">Save profile link</button>
+            </form>
+            <div class="actions"><a class="text-link" href="{{ $slug ? route('talent.short', $slug) : route('talent.show', $account->id) }}">Public profile &nearr;</a><a class="text-link" href="{{ route('portfolio.edit') }}">Edit services and portfolio &nearr;</a></div>
         @endif
     </section>
     <section class="panel" id="password-settings">

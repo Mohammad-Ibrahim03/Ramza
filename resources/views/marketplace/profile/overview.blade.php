@@ -15,11 +15,11 @@
                     <p class="profile-location">{{ $profile->city ?? 'Jordan' }} &middot; {{ number_format($profile->points) }} points</p>
                     <div class="profile-action-row">
                         @if(auth()->user()?->role === 'client')
-                            <form method="POST" action="{{ route('conversations.store', $user) }}">@csrf <button class="btn btn-primary">Message me <span aria-hidden="true">&nearr;</span></button></form>
+                            <form method="POST" data-start-chat action="{{ route('conversations.store', $user) }}">@csrf <button class="btn btn-primary">Message me <span aria-hidden="true">&nearr;</span></button></form>
                         @elseif(auth()->guest())
                             <a class="btn btn-primary" href="{{ route('login') }}">Log in to message <span aria-hidden="true">&nearr;</span></a>
                         @endif
-                        <a class="btn btn-outline-primary" href="{{ route('talent.show', [$user->id, 'section' => 'portfolio']) }}">
+                        <a class="btn btn-outline-primary" href="{{ \App\Support\ProfileUrl::to([$user->id, 'section' => 'portfolio']) }}">
                             Selected work <span aria-hidden="true">&nearr;</span>
                         </a>
                         @if($profile->public_cv && $profile->cv_url)
@@ -43,7 +43,7 @@
                 <p>Starting from</p>
                 <strong>${{ number_format($startingPrice / 100, 2) }} <small>USD</small></strong>
                 @if(auth()->user()?->role === 'client')
-                    <form method="POST" action="{{ route('conversations.store', $user) }}">@csrf
+                    <form method="POST" data-start-chat action="{{ route('conversations.store', $user) }}">@csrf
                         <button class="btn btn-primary">Message {{ Str::before($user->full_name, ' ') }}</button>
                     </form>
                 @elseif(auth()->guest())

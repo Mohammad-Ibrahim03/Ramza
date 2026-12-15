@@ -22,6 +22,7 @@ class DemoModerationSeeder extends Seeder
         if ($needed) {
             $reviews = Review::whereIn('id', $reviewIds)->whereNotIn('id', $reported)->orderBy('rating')->orderBy('id')->limit($needed)->get();
             foreach ($reviews as $index => $review) {
+                $review->update(['comment_hidden_at' => now()]);
                 AuditLog::create([
                     'action' => 'review.reported', 'entity' => 'review', 'entity_id' => $review->id,
                     'actor_id' => $review->reviewee_id,

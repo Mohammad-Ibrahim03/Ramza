@@ -9,6 +9,14 @@ use Tests\TestCase;
 
 class RequestProtectionTest extends TestCase
 {
+    public function test_html_pages_send_baseline_browser_security_headers(): void
+    {
+        $this->get('/about')->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
+            ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    }
+
     public function test_ip_limit_rejects_requests_and_sets_retry_after(): void
     {
         RateLimiter::for('site-ip', fn (Request $request) => Limit::perMinute(2)->by($request->ip()));

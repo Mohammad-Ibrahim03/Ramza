@@ -41,7 +41,8 @@ class PortfolioController extends Controller
         $profile = FreelancerProfile::findOrFail($request->user()->id);
         $projects = Project::with('proposal')->where('freelancer_id', $profile->user_id)->where('status', 'completed')->get();
 
-        return view('marketplace.work.create', compact('projects'));
+        $services = Service::where('is_active',true)->whereNull('deleted_at')->orderBy('name')->get(['id','name']);
+        return view('marketplace.work.create', compact('projects','services'));
     }
 
     public function update(Request $request, AiProvider $ai, UploadScanner $scanner, ProfileImages $images)
@@ -90,11 +91,12 @@ class PortfolioController extends Controller
         return Storage::disk('local')->download($profile->cv_url);
     }
 
-    public function store(Request $request, AiProvider $ai, UploadScanner $scanner)
+    public function store(Request $request, AiProvider $ai)
     {
         $data = $request->validate(['title' => 'required|string|max:150', 'description' => 'nullable|string|max:2500',
             'media_kind' => 'required|in:image,video_embed,link', 'media_url' => 'nullable|required_without:image|url:https|max:2048',
             'image' => 'nullable|image|mimes:jpeg,jpg,png,webp|max:5120|dimensions:max_width=4000,max_height=4000',
+            'service_id' => 'nullable|integer|exists:services,id,is_active,1,deleted_at,NULL',
             'project_id' => 'nullable|uuid', 'is_public' => 'nullable|boolean']);
         $profile = FreelancerProfile::findOrFail($request->user()->id);
         if (isset($data['project_id'])) {
@@ -115,15 +117,15 @@ class PortfolioController extends Controller
         }
         unset($data['image']);
         if ($image) {
-            $scanner->check($image);
-            $path = $image->store('portfolio', 'local');
+            $path = app(\App\Services\PortfolioMedia::class)->save($image,'image');
             abort_unless($path, 500);
             $data['storage_path'] = $path;
             $data['media_url'] = '';
         }
-        PortfolioItem::create([...$data, 'freelancer_id' => $profile->user_id, 'is_public' => $request->boolean('is_public')]);
+        $item = PortfolioItem::create([...$data, 'freelancer_id' => $profile->user_id, 'is_public' => $request->boolean('is_public')]);
         $this->embed($profile, $ai);
 
+        if ($request->boolean('builder')) return redirect()->route('blocks.edit',$item);
         return redirect()->to(route('portfolio.edit').'#portfolio')->with('status', 'Work added.');
     }
 
@@ -134,7 +136,8 @@ class PortfolioController extends Controller
         $proposal = Proposal::findOrFail($project->proposal_id);
         DB::transaction(function () use ($profile, $project, $proposal) {
             $project = Project::lockForUpdate()->findOrFail($project->id);
-            if (!$project->canReview() || Ticket::where('project_id', $project->id)->exists()) {
+            $ticket = Ticket::where('project_id', $project->id)->first();
+            if (!$project->canReview() || ($ticket && !$ticket->wasResumed())) {
                 throw ValidationException::withMessages(['project' => 'Only paid projects without a dispute can be added to My Work.']);
             }
             $preview = Deliverable::where('project_id', $project->id)->whereNotNull('preview_url')->latest('version')->value('preview_url');
@@ -189,8 +192,8 @@ class PortfolioController extends Controller
         $this->embed(FreelancerProfile::findOrFail($item->freelancer_id), $ai);
 
         if ($request->boolean('profile_view')) {
-            return redirect()->route('talent.show', [$item->freelancer_id, 'section' => 'portfolio',
-                'layout' => $request->input('layout') === 'mosaic' ? 'mosaic' : 'grid'])
+            return redirect(\App\Support\ProfileUrl::to([$item->freelancer_id, 'section' => 'portfolio',
+                'layout' => $request->input('layout') === 'mosaic' ? 'mosaic' : 'grid']))
                 ->with('status', 'Work deleted.');
         }
 

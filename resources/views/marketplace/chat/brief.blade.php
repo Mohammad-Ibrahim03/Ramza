@@ -3,7 +3,7 @@
     <h2 id="chat-brief-title">Brief assistant</h2>
     <p>Organize the client's latest messages and find details worth confirming.</p>
     @if($canUseBriefAssistant)
-        <p>Generating a brief may send recent project messages to Google Gemini after masking contact details and links. Review the summary against the original messages.</p>
+        <p>Only selected work keywords from recent messages are shared with Gemini. Review the summary against the original messages.</p>
         <button type="button" class="btn btn-primary" data-brief-generate>Explain what the client needs</button>
         <p class="mt-3" role="status" data-brief-status></p>
         <div data-brief-result></div>

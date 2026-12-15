@@ -15,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->encryptCookies(except: ['ramza_timezone']);
         $middleware->alias(['role' => App\Http\Middleware\RoleMiddleware::class]);
         $middleware->prepend(App\Http\Middleware\LimitRequestSize::class);
+        $middleware->prepend(App\Http\Middleware\SecurityResponseHeaders::class);
         $middleware->append(Illuminate\Routing\Middleware\ThrottleRequests::using('site-ip'));
         $middleware->web(append: [Illuminate\Routing\Middleware\ThrottleRequests::using('member-traffic')]);
         $middleware->prependToPriorityList(

@@ -22,6 +22,20 @@ class AccountController extends Controller
         return view('marketplace.account', compact('account', 'company'));
     }
 
+    public function profileLink(Request $request)
+    {
+        $request->validate(['profile_slug' => ['required', 'string', 'max:80', 'regex:/^[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*$/D']], [
+            'profile_slug.regex' => 'Use letters A-Z, numbers and single hyphens between words.',
+        ]);
+        try {
+            $request->user()->freelancerProfile()->firstOrFail()->claimLink(strtolower($request->profile_slug));
+        } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+            return back()->withInput($request->only('profile_slug'))->withErrors(['profile_slug' => 'This link is already taken. Choose another one.']);
+        }
+
+        return back()->with('status', 'Profile link updated. Your previous links still work.');
+    }
+
     public function member(User $user)
     {
         abort_unless($user->is_active && $user->role === 'client', 404);

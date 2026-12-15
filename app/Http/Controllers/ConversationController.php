@@ -23,7 +23,7 @@ class ConversationController extends Controller
 {
     public function index(Request $request)
     {
-        $conversations = $this->inbox($request)->paginate(20);
+        $conversations = $this->inbox($request)->simplePaginate(20);
 
         $unreadByThread = \App\Models\MarketplaceNotification::unreadChats($request->user()->id);
         return $request->header('X-Ramza-Chat') === 'threads'
@@ -43,15 +43,15 @@ class ConversationController extends Controller
     {
         $this->authorizeParticipant($request, $conversation);
         if ($request->header('X-Ramza-Chat') === 'threads') {
-            return $this->threadResults($this->inbox($request)->paginate(20, pageName: 'threads'),
+            return $this->threadResults($this->inbox($request)->simplePaginate(20, pageName: 'threads'),
                 MarketplaceNotification::unreadChats($request->user()->id), $conversation);
         }
 
-        $messages = Message::where('conversation_id', $conversation->id)->latest('id')->paginate(30);
+        $messages = Message::where('conversation_id', $conversation->id)->latest('id')->simplePaginate(30);
         if ($messages->onFirstPage() && ($latest = $messages->getCollection()->first())) {
             $this->markChatRead($conversation, $request->user()->id, $latest);
         }
-        $conversations = $this->inbox($request)->paginate(20, pageName: 'threads');
+        $conversations = $this->inbox($request)->simplePaginate(20, pageName: 'threads');
         $viewer = $request->user();
         $visibleThread = $conversations->getCollection()->firstWhere('id', $conversation->id);
         $counterpart = $visibleThread?->counterpart($viewer->id)
@@ -190,18 +190,35 @@ class ConversationController extends Controller
     {
         $this->authorizeParticipant($request, $conversation);
         abort_unless($request->user()->id === $conversation->freelancer_id, 403);
-        abort_unless(Subscription::allowsBriefAssistant($request->user()->id), 403, 'Brief assistant requires an active paid plan.');
+        $plan = Subscription::paidPlan($request->user()->id, 'freelancer');
+        abort_unless($plan, 403, 'Brief assistant requires an active paid plan.');
         $messages = Message::where('conversation_id', $conversation->id)->where('sender_id', $conversation->client_id)->where('body', '!=', '')
             ->latest('id')->limit(60)->pluck('body');
 
-        $summary = $gemini->clarify($messages) ?: $brief->explain($messages);
+        $limit = (int) ($plan->features['brief_daily'] ?? 10);
+        $key = 'brief-daily:'.$request->user()->id.':'.today()->toDateString();
+        $summary = [];
+        if ($messages->isNotEmpty()) {
+            $reserved = \Illuminate\Support\Facades\RateLimiter::increment($key, 86400);
+            try {
+                if ($reserved <= $limit) {
+                    $summary = $gemini->clarify($messages);
+                }
+            } finally {
+                if (!$summary) {
+                    \Illuminate\Support\Facades\RateLimiter::decrement($key, 86400);
+                }
+            }
+        }
+        $summary = $summary ?: $brief->explain($messages);
+        $summary['aiRemaining'] = max(0, $limit - \Illuminate\Support\Facades\RateLimiter::attempts($key));
         $summary['draft'] = $draft->build($conversation, $messages, $summary);
 
         return response()->json($summary, headers: ['Cache-Control' => 'private, no-store']);
     }
 
     private function threadResults(
-        \Illuminate\Pagination\LengthAwarePaginator $conversations,
+        \Illuminate\Pagination\Paginator $conversations,
         \Illuminate\Support\Collection $unreadByThread,
         ?Conversation $conversation = null
     ): \Illuminate\Http\Response {

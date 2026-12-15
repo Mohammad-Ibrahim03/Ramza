@@ -48,10 +48,11 @@
                     </form>
                 </div>
             @endif
+            @php \App\Support\ProfileUrl::preload($applications->pluck('freelancer_id')); @endphp
             @forelse($applications as $application)
                 <article class="job-applicant">
                     @include('marketplace.partials.user-avatar', ['person' => $application->freelancer])
-                    <div><h3><a class="paper-link" href="{{ route('talent.show', $application->freelancer_id) }}">{{ $application->freelancer->full_name }}</a></h3>
+                    <div><h3><a class="paper-link" href="{{ \App\Support\ProfileUrl::to($application->freelancer_id) }}">{{ $application->freelancer->full_name }}</a></h3>
                         @include('layouts.partials.local-time', ['value' => $application->created_at])
                         <p class="message">{{ $application->cover_letter }}</p>
                     </div>

@@ -3,7 +3,8 @@
 @section('content')
 <header class="panel work-studio-hero">
     <div><p class="eyebrow">Freelancer workspace</p><h1>My work</h1><p>Manage the work, profile details, and services clients see.</p></div>
-    <a class="btn btn-outline-primary" href="{{ route('talent.show', $profile->user_id) }}">View public profile &nearr;</a>
+    <div class="actions"><a class="btn btn-outline-primary" href="{{ route('cv-lab.index') }}">CV Lab</a>
+    <a class="btn btn-outline-primary" href="{{ \App\Support\ProfileUrl::to($profile->user_id) }}">View public profile &nearr;</a></div>
 </header>
 @include('marketplace.partials.freelancer-page-stats')
 <nav class="studio-tabs studio-work-tabs" aria-label="My work sections">

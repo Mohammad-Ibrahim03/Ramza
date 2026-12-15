@@ -2,13 +2,14 @@
     <div class="section-head"><h2 id="popular-work-title">Most liked work</h2></div>
     <div class="popular-work-strip" data-popular-work>
         <div class="popular-work-track">
+            @php \App\Support\ProfileUrl::preload(collect($popularWork)->pluck('freelancer_id')); @endphp
             @foreach($popularWork as $item)
                 @php
                     $preview = $item->media_kind === 'image'
-                        ? ($item->storage_path ? route('portfolio.media', $item) : $item->media_url)
-                        : $item->cover_url;
+                        ? ($item->storage_path ? route('portfolio.media', $item) : $item->coverPreview($item->media_url))
+                        : $item->coverPreview($item->cover_url);
                 @endphp
-                <a class="popular-work-card" href="{{ route('talent.show', [$item->freelancer_id, 'section' => 'portfolio', 'work' => $item->id]) }}">
+                <a class="popular-work-card" href="{{ \App\Support\ProfileUrl::to([$item->freelancer_id, 'section' => 'portfolio', 'work' => $item->id]) }}">
                     @if($preview)<img src="{{ $preview }}" alt="" loading="lazy" decoding="async">
                     @elseif($item->isDemoReel())<video src="{{ route('portfolio.reel', $item) }}" muted playsinline loop preload="none" aria-hidden="true"></video>
                     @endif

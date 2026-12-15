@@ -31,17 +31,22 @@
             @elseif($analysisRequested)
                 <p>AI suggestions are unavailable for this review. Compare the available files with the agreed requirements.</p>
             @endif
-            @if($files && $rows->isNotEmpty() && !$aiResponded)
+            @if(!$canAnalyze)
+                <a class="text-link" href="{{ route('subscriptions.index') }}">Unlock AI file matching with Hire or Agency</a>
+            @elseif($files && $rows->isNotEmpty() && !$aiResponded)
                 <form method="POST" action="{{ route('projects.delivery-review.analyze', $project) }}" class="mb-3">
                     @csrf
                     <button type="submit" class="btn btn-primary">Suggest file matches</button>
-                    <small class="d-block text-muted mt-2">Sends requirements and file names to Gemini. File contents stay on RAMZA.</small>
+                    <small class="d-block text-muted mt-2">Gemini receives only selected work keywords and format labels. File names and contents stay on RAMZA.</small>
                 </form>
             @endif
             @if($limited)<p class="text-muted">The file inventory or automatic review may be incomplete.</p>@endif
             <h3>Available file names</h3>
             <ul>
-                @forelse($files as $file)<li class="text-break">{{ $file }}</li>
+                @forelse($files as $file)
+                    <li class="text-break">{{ $file }}
+                        @if(in_array($file, $transparentFiles, true))<span class="pill badge-verified">Transparent pixels verified</span>@endif
+                    </li>
                 @empty<li>No readable file inventory.</li>@endforelse
             </ul>
         </aside>

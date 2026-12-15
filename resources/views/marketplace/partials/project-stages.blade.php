@@ -2,6 +2,9 @@
     $activeStage = $project->workflowStage();
     $steps = ['Deposit', 'In progress', 'Delivery', 'Final payment', 'Review', 'Complete'];
     $complete = $project->status === 'completed';
+    if ($complete && !$project->final_paid_at) {
+        $steps = $project->delivered_at ? ['Deposit', 'In progress', 'Delivery', 'Settlement'] : ['Deposit', 'In progress', 'Settlement'];
+    }
 @endphp
 <ol class="project-stage-list" aria-label="Project milestones">
     @foreach($steps as $stageIndex => $step)

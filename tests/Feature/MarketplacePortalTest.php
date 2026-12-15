@@ -50,7 +50,8 @@ class MarketplacePortalTest extends TestCase
         $this->assertSame('freelancer', $graduate->role);
         $this->assertFalse($graduate->freelancerProfile->is_verified);
         $this->assertSame($graduate->id, $application->fresh()->user_id);
-        $this->get($review)->assertOk()->assertSee($graduate->id)->assertSee('Resend password setup link');
+        $this->post(route('admin.applications.password-setup', $application))->assertForbidden();
+        $this->actingAs($this->user('support'))->get($review)->assertOk()->assertSee($graduate->id)->assertSee('Resend password setup link');
         $resend = route('admin.applications.password-setup', $application);
         $this->post($resend)->assertSessionHasErrors('password_setup');
         $this->travel(61)->seconds();
@@ -75,9 +76,7 @@ class MarketplacePortalTest extends TestCase
         $this->actingAs($freelancer)->get(route('portfolio.edit'))->assertOk();
         $this->post(route('portfolio.store'), [
             'title' => 'Coffee label', 'media_kind' => 'image',
-            'image' => UploadedFile::fake()->createWithContent('label.png', base64_decode(
-                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/nEAAAAAASUVORK5CYII='
-            )),
+            'image' => UploadedFile::fake()->image('label.png', 320, 240),
         ])->assertSessionDoesntHaveErrors()->assertRedirect();
         $item = PortfolioItem::where('title', 'Coffee label')->firstOrFail();
         $this->get(route('portfolio.media', $item))->assertOk();
@@ -102,7 +101,7 @@ class MarketplacePortalTest extends TestCase
         $this->post(route('jobs.apply', $job), ['cover_letter' => 'Please consider my application.'])->assertRedirect();
         $application = JobApplication::firstOrFail();
         $this->assertSame('Original CV', Storage::disk('local')->get($application->cv_path));
-        $profileUrl = route('talent.show', $freelancer->id);
+        $profileUrl = route('talent.short', $freelancer->freelancerProfile->profile_slug);
         $this->actingAs($company)->get(route('jobs.show', $job))->assertOk()->assertSee($profileUrl)
             ->assertDontSee('View profile')->assertDontSee('Download CV');
         $this->get($profileUrl)->assertOk()->assertSee('Download CV');
@@ -206,7 +205,7 @@ class MarketplacePortalTest extends TestCase
         $this->get($workUrl)->assertOk()->assertSee('Updated concept');
         $this->from($workUrl)->delete(route('portfolio.items.destroy', $private), ['profile_view' => 1])->assertSessionHasErrors('confirmation');
         $this->delete(route('portfolio.items.destroy', $private), ['profile_view' => 1, 'confirmation' => 1])
-            ->assertRedirect(route('talent.show', [$freelancer->id, 'section' => 'portfolio', 'layout' => 'grid']));
+            ->assertRedirect(route('talent.short', [$freelancer->freelancerProfile->profile_slug, 'section' => 'portfolio', 'layout' => 'grid']));
         $this->assertSoftDeleted($private);
     }
 
@@ -232,7 +231,14 @@ class MarketplacePortalTest extends TestCase
         $this->get($url)->assertOk()->assertDontSee('Current inbox')->assertDontSee('Another inbox');
         $this->actingAs($client)->get($url)->assertOk()->assertSee('Current inbox')->assertDontSee('Another inbox');
         $this->get(route('notifications.index'))->assertOk()->assertSee('Current inbox')->assertDontSee('Another inbox');
+        $summary = $this->getJson(route('notifications.summary'))->assertOk();
+        $revision = $summary->json('notification_revision');
+        $summaryUrl = route('notifications.summary', ['notification_revision' => $revision]);
+        $this->getJson($summaryUrl)->assertOk()->assertJsonPath('notification_list', null)
+            ->assertJsonCount(0, 'recent_notifications');
         $this->from($url)->post(route('notifications.read'))->assertRedirect($url);
+        $this->getJson($summaryUrl)->assertOk()->assertJsonPath('notification_revision', fn ($value) => $value !== $revision)
+            ->assertJsonPath('recent_notifications.0.unread', false);
         $this->assertNotNull($own->refresh()->read_at);
         $this->assertNull($other->refresh()->read_at);
     }
@@ -402,8 +408,14 @@ class MarketplacePortalTest extends TestCase
         $this->getJson(route('conversations.brief', $conversation))->assertOk()
             ->assertJsonPath('source', 'gemini')
             ->assertJsonPath('draft.title', 'Bakery Logo')
-            ->assertJsonPath('draft.requirements', "Design one primary logo.\nDeliver the logo as SVG.")
+            ->assertJsonPath('draft.requirements', "Design one primary logo.\nDeliver the logo as SVG.\nThe client likes warm colors.")
             ->assertJsonPath('draft.questions', ['Would you prefer a wordmark or icon?']);
+        $plan = Subscription::paidPlan($freelancer->id, 'freelancer');
+        $key = 'brief-daily:'.$freelancer->id.':'.today()->toDateString();
+        $this->assertSame(1, \Illuminate\Support\Facades\RateLimiter::attempts($key));
+        \Illuminate\Support\Facades\RateLimiter::increment($key, 86400, ($plan->features['brief_daily'] ?? 10) - 1);
+        $this->getJson(route('conversations.brief', $conversation))->assertOk()->assertJsonPath('aiRemaining', 0);
+        \Illuminate\Support\Facades\Http::assertSentCount(1);
         Subscription::where('user_id', $freelancer->id)->update(['current_period_end' => now()->subMinute()]);
         $this->getJson(route('conversations.brief', $conversation))->assertForbidden();
         $this->get(route('conversations.show', $conversation))->assertOk()

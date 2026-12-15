@@ -44,6 +44,9 @@ class ReactionController extends Controller
             (clone $reactions)->where('user_id', $user)->delete();
         }
 
-        return response()->json(['active' => $active, 'count' => $reactions->count()]);
+        $state = $reactions->getQuery()->toBase()
+            ->selectRaw('COUNT(*) AS total, MAX(user_id = ?) AS mine', [$user])->first();
+
+        return response()->json(['active' => (bool) $state->mine, 'count' => (int) $state->total]);
     }
 }

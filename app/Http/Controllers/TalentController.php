@@ -30,13 +30,41 @@ class TalentController extends Controller
         $this->attachPortraits($talent);
 
         return view('marketplace.landing', [
-            'services' => Service::where('is_active', true)->get(),
+            'services' => Service::where('is_active', true)->get(['id','category','name','min_price_cents']),
             'talent' => $talent,
             'plans' => Plan::available()->orderBy('price_cents')->get(),
             'reels' => config('landing-reels'),
+            'stars' => $this->starWork(),
             'popularWork' => $this->popularWork(),
             'ads' => LandingAd::live()->orderBy('sort_order')->orderBy('id')->get(['id', 'title', 'sponsor_name', 'category', 'image_path']),
         ]);
+    }
+
+    private function starWork(): \Illuminate\Support\Collection
+    {
+        $public = PortfolioItem::where('is_public', true)->where('media_kind', 'image')
+            ->whereIn('freelancer_id', User::where('role','freelancer')->where('is_active', true)->select('id'));
+        $ids = Cache::remember('landing:star-work:v2', 300, function () use ($public) {
+            $views = DB::table('analytics_events')->where('event', 'page_view')->whereNotNull('props->work_id')
+                ->selectRaw("JSON_UNQUOTE(JSON_EXTRACT(props, '$.work_id')) AS work_id, COUNT(DISTINCT session_id) AS opens")->groupBy('work_id');
+            $likes = DB::table('reactions')->whereNotNull('portfolio_item_id')
+                ->selectRaw('portfolio_item_id, COUNT(*) as likes')->groupBy('portfolio_item_id');
+            // Weight engagement by reach and damp very small samples.
+            return (clone $public)->joinSub($likes,'l','portfolio_items.id','=','l.portfolio_item_id')
+                ->leftJoinSub($views,'v','portfolio_items.id','=','v.work_id')
+                ->orderByRaw('COALESCE(opens,0) * likes / (COALESCE(opens,0) + likes + 10) DESC')
+                ->orderByDesc('likes')->orderBy('portfolio_items.id')->limit(3)
+                ->get(['portfolio_items.id','opens','likes'])->keyBy('id')->toArray();
+        });
+        $items = $public->whereKey(array_keys($ids))->get()->keyBy('id');
+        return collect($ids)->map(function ($stats,$id) use ($items) {
+            $item = $items->get($id);
+            if ($item) {
+                $item->opens = $stats['opens'];
+                $item->likes = $stats['likes'];
+            }
+            return $item;
+        })->filter()->values();
     }
 
     private function popularWork(): \Illuminate\Support\Collection
@@ -70,12 +98,17 @@ class TalentController extends Controller
 
     public function index(Request $request, AiProvider $ai, ScopePricing $pricing, TalentRanking $ranking)
     {
-        $filters = Validator::make($request->query(), ['description' => 'nullable|string|max:3000', 'deadline_days' => 'nullable|integer|min:1|max:365', 'category' => 'nullable|string|max:80', 'verified' => 'nullable|boolean', 'sort' => 'nullable|in:rank,rating']);
+        $filters = Validator::make($request->query(), ['name' => 'nullable|string|max:120', 'description' => 'nullable|string|max:3000', 'deadline_days' => 'nullable|integer|min:1|max:365', 'category' => 'nullable|string|max:80', 'verified' => 'nullable|boolean', 'sort' => 'nullable|in:rank,rating']);
         if ($filters->fails() && !$request->expectsJson()) {
             return redirect()->route('talent.index')->withErrors($filters);
         }
         $data = $filters->validate();
         $query = DB::table('v_find_talent')->select('user_id', 'full_name', 'headline', 'city', 'rank', 'rating_avg', 'boost', 'has_badge', 'rank_score');
+        if (filled($data['name'] ?? null)) {
+            // Treat wildcard characters as literal parts of a name.
+            $name = strtr(preg_replace('/\s+/u', ' ', trim($data['name'])), ['!'=>'!!','%'=>'!%','_'=>'!_']);
+            $query->whereRaw("LOWER(full_name) LIKE LOWER(?) ESCAPE '!'", ['%'.$name.'%']);
+        }
         if (!empty($data['category'])) {
             $query->whereExists(function ($query) use ($data) {
                 $query->selectRaw('1')->from('freelancer_services')->join('services', 'services.id', '=', 'freelancer_services.service_id')
@@ -102,10 +135,25 @@ class TalentController extends Controller
                 });
             }
             $embedding = $ai->embedding($data['description']);
-            $matches = $query->addSelect('search_embedding')->orderByDesc('rank_score')->limit(300)->get()->map(function ($profile) use ($embedding, $ranking) {
-                $profile->score = $ranking->score((float) $profile->rank_score, json_decode($profile->search_embedding ?? '[]', true), $embedding);
+            $byRating = ($data['sort'] ?? 'rank') === 'rating';
+            $candidates = $query->addSelect('search_embedding')->orderByDesc('rank_score')->orderBy('user_id')->limit(300);
+            if ($byRating) {
+                // Preserve the same shortlist, but only decode vectors for the 24 returned candidates.
+                $candidates = DB::query()->fromSub($candidates, 'candidates')->orderByDesc('rating_avg')
+                    ->orderByDesc('rank_score')->orderBy('user_id')->limit(24);
+            }
+            $score = $ranking->forBrief($embedding);
+            $matches = $candidates->get()->map(function ($profile) use ($score) {
+                $vector = json_decode($profile->search_embedding ?? '[]', true) ?: [];
+                $similarity = $score(0.0, $vector);
+                $profile->matchPercent = (int) round(max(0, min(100, $similarity)));
+                $profile->score = (float) $profile->rank_score + $similarity;
+                unset($profile->search_embedding);
                 return $profile;
-            })->sortByDesc(($data['sort'] ?? 'rank') === 'rating' ? 'rating_avg' : 'score')->take(24)->values();
+            });
+            if (!$byRating) {
+                $matches = $matches->sortByDesc('score')->take(24)->values();
+            }
             $page = max(1, $request->integer('page', 1));
             $talent = new LengthAwarePaginator($matches->forPage($page, 12)->values(), $matches->count(), 12, $page, ['path' => $request->url()]);
             $talent->withQueryString();
@@ -149,6 +197,14 @@ class TalentController extends Controller
         }
     }
 
+    public function bySlug(Request $request, string $slug)
+    {
+        $profile = DB::table('profile_links')->where('slug', $slug)->first(['user_id']);
+        abort_unless($profile, 404);
+
+        return $this->show($request, $profile->user_id);
+    }
+
     public function show(Request $request, string $id)
     {
         $user = User::where('role', 'freelancer')->where('is_active', true)->findOrFail($id);
@@ -173,7 +229,7 @@ class TalentController extends Controller
             'reactions as reacted' => fn ($query) => $query->where('user_id', $request->user()?->id),
         ]);
         if ($section === 'portfolio' && $workId) {
-            $data = ['item' => (clone $work)->findOrFail($workId)];
+            $data = ['item' => (clone $work)->with(['blocks', 'service:id,name,category'])->findOrFail($workId)];
         } elseif ($section === 'portfolio') {
             $data = ['items' => $work->paginate(12)->withQueryString()];
         } else {
@@ -181,7 +237,7 @@ class TalentController extends Controller
             $data['customCover'] = \Illuminate\Support\Facades\Storage::disk('local')->exists('account-covers/'.$id)
                 ? route('account.portfolio-cover', $user) : null;
             if ($isOwner) {
-                $data['serviceOffers'] = $this->profileServices($id)->get(['services.id', 'services.name', 'freelancer_services.price_from_cents', 'freelancer_services.display_order']);
+                $data['serviceOffers'] = $data['services'];
                 $data['availableServices'] = Service::where('is_active', true)->whereNotIn('id',
                     DB::table('freelancer_services')->where('freelancer_id', $id)->select('service_id'))
                     ->orderBy('name')->get();
@@ -226,22 +282,27 @@ class TalentController extends Controller
 
     private function profileOverview(FreelancerProfile $profile, \Illuminate\Database\Eloquent\Builder $work): array
     {
-        $projects = Project::where('freelancer_id', $profile->user_id)->where('status', 'completed');
+        $projects = Project::where('freelancer_id', $profile->user_id)->where('status', 'completed')
+            ->selectRaw('COUNT(*) AS total, COUNT(CASE WHEN delivered_at <= deadline_at THEN 1 END) AS on_time')->toBase()->first();
+        $services = $this->profileServices($profile->user_id)->get([
+            'services.id', 'services.name', 'services.category',
+            'freelancer_services.price_from_cents', 'freelancer_services.display_order',
+        ]);
         $criteria = Review::where('reviewee_id', $profile->user_id)
-            ->selectRaw(collect(array_keys(Review::CRITERIA))->map(fn ($column) => "AVG({$column}) AS {$column}")->implode(', '))
+            ->selectRaw('COUNT(*) AS review_total, '.collect(array_keys(Review::CRITERIA))->map(fn ($column) => "AVG({$column}) AS {$column}")->implode(', '))
             ->first();
 
         return [
-            'completed' => (clone $projects)->count(),
-            'onTime' => $projects->whereColumn('delivered_at', '<=', 'deadline_at')->count(),
-            'cover' => (clone $work)->where('media_kind', 'image')->first(),
+            'completed' => (int) $projects->total,
+            'onTime' => (int) $projects->on_time,
+            'cover' => PortfolioItem::where('freelancer_id',$profile->user_id)->where('is_public',true)
+                ->where('media_kind','image')->orderBy('position')->orderBy('id')->first(['id','storage_path','media_url']),
             'reviewCriteria' => $criteria,
             'featuredWork' => (clone $work)->limit(3)->get(),
-            'startingPrice' => $this->profileServices($profile->user_id)->min('freelancer_services.price_from_cents'),
-            'services' => $this->profileServices($profile->user_id)
-                ->paginate(12, ['services.id', 'services.name', 'services.category', 'freelancer_services.price_from_cents'], 'services')->withQueryString()->fragment('profile-services'),
+            'startingPrice' => $services->min('price_from_cents'),
+            'services' => $services,
             'reviews' => $this->profileReviews($profile->user_id)
-                ->paginate(8, pageName: 'reviews')->withQueryString()->fragment('profile-reviews-heading'),
+                ->paginate(8, pageName: 'reviews', total: (int) $criteria->review_total)->withQueryString()->fragment('profile-reviews-heading'),
         ];
     }
 

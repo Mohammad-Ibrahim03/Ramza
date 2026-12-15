@@ -4,6 +4,10 @@
         'design' => ['Design', 'art-design'],
         'architecture' => ['Architecture', 'art-architecture'],
         'video' => ['Film and video', 'art-video'],
+        'art' => ['Art & illustration','art-design'],
+        'photography' => ['Photography','art-video'],
+        'audio' => ['Audio & voice','art-writing'],
+        'digital' => ['Digital products','art-architecture'],
         'writing' => ['Writing', 'art-writing'],
     ];
 @endphp
