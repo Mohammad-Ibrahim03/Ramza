@@ -2,6 +2,12 @@
 
 use Illuminate\Support\Str;
 
+// Keep local maintenance and the isolated test database separate from web requests.
+$maintenance = PHP_SAPI === 'cli' && (env('APP_ENV') === 'testing'
+    || str_starts_with($_SERVER['argv'][1] ?? '', 'migrate')
+    || in_array($_SERVER['argv'][1] ?? '', ['db:seed', 'schema:dump'], true));
+$runtime = !$maintenance && env('DB_RUNTIME_USERNAME');
+
 return [
 
     /*
@@ -48,8 +54,8 @@ return [
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '3306'),
             'database' => env('DB_DATABASE', 'laravel'),
-            'username' => env('DB_USERNAME', 'root'),
-            'password' => env('DB_PASSWORD', ''),
+            'username' => $runtime ? env('DB_RUNTIME_USERNAME') : env('DB_USERNAME', 'root'),
+            'password' => $runtime ? env('DB_RUNTIME_PASSWORD') : env('DB_PASSWORD', ''),
             'unix_socket' => env('DB_SOCKET', ''),
             'charset' => env('DB_CHARSET', 'utf8mb4'),
             'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),

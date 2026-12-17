@@ -36,9 +36,9 @@
         @if($project->status === 'in_progress' && auth()->id() === $project->freelancer_id)
             <form class="form-grid" method="POST" enctype="multipart/form-data" action="{{ route('projects.deliver', $project) }}">@csrf
                 <p>Upload the requested originals in a ZIP (up to 20 MB). A single PDF, JPG or PNG will be packaged automatically. For other formats, include the source files inside your ZIP.</p>
-                <label>Final file<input type="file" name="deliverable" accept=".pdf,.jpeg,.jpg,.png,.zip" required></label>
+                <label>Final file<input class="w-100 mw-100" type="file" name="deliverable" accept=".pdf,.jpeg,.jpg,.png,.zip" required></label>
                 <small class="text-muted">For multiple variants or mockups, upload a ZIP of the originals (up to 20 MB) and choose one preview image.</small>
-                <label>Low-resolution preview (optional, up to 640 × 480)<input type="file" name="preview" accept=".jpg,.jpeg,.png"></label>
+                <label>Low-resolution preview (optional, up to 640 × 480)<input class="w-100 mw-100" type="file" name="preview" accept=".jpg,.jpeg,.png"></label>
                 <section data-delivery-checklist="{{ json_encode(array_values(array_filter(array_column($invoice->terms_snapshot['requirements'] ?? $proposal->requirements, 'task'))), JSON_INVALID_UTF8_SUBSTITUTE) }}">
                     <h3>Review agreed deliverables</h3>
                     <p class="text-muted" data-delivery-note>Select a file to check its format against the agreed scope.</p>

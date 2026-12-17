@@ -9,15 +9,23 @@
     </div>
     <form class="form-grid" data-search-brief-form>
         @csrf
-        <label data-brief-compose>Your message<textarea class="form-control" name="message" rows="2" maxlength="1800" required></textarea></label>
+        <div data-brief-compose>
+            <label for="brief-message">Your message</label>
+            <div class="brief-compose-row">
+                <textarea id="brief-message" class="form-control" name="message" rows="2" maxlength="1800" required></textarea>
+                <button type="submit" class="btn btn-primary" data-brief-next aria-label="Send" title="Send">
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+                        <path d="M22 2 15 22l-4-9-9-4L22 2ZM11 13 22 2"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
         <label data-brief-result hidden>Search brief<textarea class="form-control" name="brief" rows="5" maxlength="3000"></textarea></label>
         <p role="status" class="mb-0" data-brief-status></p>
         <div class="actions">
-            <button type="submit" class="btn btn-primary" data-brief-next>Send</button>
             <button type="button" class="btn btn-outline-primary" data-brief-skip hidden>Skip</button>
             <button type="button" class="btn btn-primary" data-brief-use hidden>Use brief to find talent</button>
         </div>
-        <small class="text-muted">Only selected work keywords are shared with Gemini.</small>
     </form>
 </aside>
-<script src="{{ asset('js/search-brief-review.js') }}?v=brief-context" defer></script>
+<script src="{{ asset('js/search-brief-review.js') }}?v=brief-icon" defer></script>

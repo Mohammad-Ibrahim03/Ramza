@@ -12,6 +12,10 @@ class ProjectCalendarController
 {
     public function index(Request $request)
     {
+        abort_if(\App\Support\RequestedPage::number($request) > 1000, 404);
+        if ($request->filled('project')) {
+            abort_unless(\Illuminate\Support\Str::isUuid($request->query('project')), 404);
+        }
         $filters = $request->validate([
             'month' => 'nullable|date_format:Y-m', 'day' => 'nullable|date_format:Y-m-d',
             'project' => 'nullable|uuid', 'page' => 'nullable|integer|min:1|max:1000',

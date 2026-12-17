@@ -89,6 +89,57 @@ class MarketplaceFlowTest extends TestCase
         $this->get('/')->assertOk()->assertDontSee('star-'.$work->id);
     }
 
+    public function test_search_metadata_distinguishes_campaigns_filters_and_empty_pages(): void
+    {
+        $this->get('/')->assertOk()->assertSee('"@type":"Organization"', false);
+        $this->get('/talent?utm_source=demo&gclid=abc')->assertOk()
+            ->assertSee('rel="canonical" href="'.route('talent.index').'"', false)
+            ->assertSee('"@type":"ItemList"', false)->assertDontSee('noindex,follow');
+        foreach (['sort=rating&utm_medium=cpc','name=Test','name=NoResultsExpected123456789'] as $params) {
+            $this->get('/talent?'.$params)->assertOk()->assertSee('noindex,follow')
+                ->assertDontSee('application/ld+json', false);
+        }
+    }
+
+    public function test_missing_public_content_returns_real_not_found(): void
+    {
+        $owner = $this->user('mohammed');
+        $profile = route('talent.short', $owner->freelancerProfile->profile_slug);
+        $work = \App\Models\PortfolioItem::factory()->create(['freelancer_id'=>$owner->id,'is_public'=>true]);
+        $portfolio = $profile.'?section=portfolio';
+        foreach (['/talent/123','/talent?page=99999','/talent?page=0','/talent?page=abc',
+            '/talent?page[]=1','/talent?page=','/talent?page=-1', $profile.'?section=missing',
+            $profile.'?reviews=99999', $portfolio.'&page=99999', $portfolio.'&work=123',
+            $portfolio.'&work='.\Illuminate\Support\Str::uuid(), $portfolio.'&work='.$work->id.'&page=99999',
+            route('talent.reviews',$owner).'?page=99999'] as $url) {
+            $this->get($url)->assertNotFound()->assertHeader('X-Robots-Tag', 'noindex');
+        }
+        $this->get($portfolio.'&work='.$work->id.'&page=1')->assertOk();
+        $this->getJson(route('talent.reviews',$owner).'?page=99999')->assertNotFound();
+    }
+
+    public function test_search_metadata_tracks_visible_images_and_portfolio_navigation(): void
+    {
+        $owner = $this->user('mohammed');
+        $work = \App\Models\PortfolioItem::factory()->create([
+            'freelancer_id'=>$owner->id, 'is_public'=>true, 'media_kind'=>'image',
+            'media_url'=>'/demo-media/seo-sample.webp', 'storage_path'=>null, 'title'=>'Editorial & design',
+        ]);
+        $profile = route('talent.short', $owner->freelancerProfile->profile_slug);
+        $portfolio = $profile.'?section=portfolio';
+        $url = $portfolio.'&work='.$work->id;
+        $this->get($url.'&layout=grid')->assertOk()->assertSee('href="'.e($url).'"', false)
+            ->assertSee('"@type":"BreadcrumbList"', false)->assertSee('summary_large_image')
+            ->assertSee('property="og:image:alt" content="Editorial &amp; design"', false);
+        $this->get($portfolio)->assertOk()->assertSee('"@type":"ItemList"', false);
+        $this->get($portfolio,['X-Profile-Section'=>'1'])->assertOk()->assertHeader('X-Robots-Tag','noindex');
+        $this->assertStringContainsString('seo-sample.webp</image:loc>', $this->get('/sitemap.xml')->streamedContent());
+        $work->update(['is_public'=>false]);
+        $this->assertStringNotContainsString('seo-sample.webp', $this->get('/sitemap.xml')->streamedContent());
+        $this->actingAs($owner)->get($portfolio)->assertDontSee('"@type":"ItemList"', false);
+        $this->get($url)->assertOk()->assertSee('noindex,follow')->assertDontSee('og:image');
+    }
+
     public function test_search_metadata_and_sitemap_only_publish_public_work(): void
     {
         $owner = $this->user('mohammed');
@@ -851,7 +902,11 @@ class MarketplaceFlowTest extends TestCase
             $this->postJson("/$other/login", $data)->assertUnprocessable()
                 ->assertJsonPath('errors.email.0', 'Incorrect email or password.');
             $this->assertGuest();
+            $secret = $this->enrollStaff($user);
             $this->post("/$role/login", $data)->assertRedirect();
+            $this->assertGuest();
+            $this->travel(31)->seconds();
+            $this->post("/$role/login", ['otp' => \App\Services\StaffMfa::code($secret, intdiv(now()->timestamp, 30))])->assertRedirect();
             $this->assertAuthenticatedAs($user);
             $this->get("/$other/site/about")->assertNotFound();
             $this->get('/about')->assertRedirect("/$role/site/about");

@@ -6,6 +6,24 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected function enrollStaff(\App\Models\User $user): string
+    {
+        $invite = \App\Services\StaffMfa::issue($user);
+        $this->assertTrue(\App\Services\StaffMfa::redeem($user, $invite));
+        $secret = \App\Services\StaffMfa::secret();
+        $this->assertCount(8, \App\Services\StaffMfa::enroll($user, $secret,
+            \App\Services\StaffMfa::code($secret, intdiv(now()->timestamp, 30))));
+        return $secret;
+    }
+
+    protected function staffToken(\App\Models\User $user, string $ability): string
+    {
+        if (!\App\Services\StaffMfa::active($user)) {
+            $this->enrollStaff($user);
+        }
+        return $user->createToken('test', [$ability, 'mfa:'.\App\Services\StaffMfa::proof($user)])->plainTextToken;
+    }
+
     protected function signupCode(string $email): string
     {
         config(['mail.default' => 'array']);

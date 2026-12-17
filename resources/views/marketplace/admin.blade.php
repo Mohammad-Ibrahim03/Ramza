@@ -1,5 +1,22 @@
 @extends('layouts.app')
-@section('title', 'Admin dashboard')
+@php
+    $portal = auth()->user()->role === 'support' ? 'Support' : 'Admin';
+    $pageLabel = match ($section) {
+        'overview' => 'Overview',
+        'support' => 'Support',
+        'support-ticket' => 'Ticket details',
+        'application-review' => 'Review application',
+        'project-detail' => 'Project details',
+        'job-detail' => 'Job opening',
+        'reported-reviews' => 'Reported reviews',
+        'marketplace-records' => 'Marketplace records',
+        'catalog' => 'Service catalog',
+        'billing' => 'Plans and fees',
+        'ads' => 'Landing ads',
+        default => Str::ucfirst($section),
+    };
+@endphp
+@section('title', $section === 'overview' || $pageLabel === $portal ? $portal.' dashboard' : $pageLabel.' | '.$portal)
 @section('admin-glass', '1')
 @section('content')
 <div class="admin-console" data-sidebar-shell="admin" data-sidebar-breakpoint="730">

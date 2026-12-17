@@ -1,11 +1,11 @@
 <aside class="admin-rail" id="admin-sidebar" data-sidebar-rail>
     <div class="admin-rail-menu">
-        <a class="admin-brand" href="{{ route('home') }}" aria-label="RAMZA admin dashboard">
+        <a class="admin-brand" href="{{ route('home') }}" aria-label="RAMZA {{ auth()->user()->role }} dashboard">
             <img class="admin-brand-icon ramza-compact-icon" src="{{ asset('images/ramza-icon.png') }}" alt="" width="28" height="28">
             <span class="admin-rail-label">@include('layouts.partials.brand-logo')</span>
             <small class="admin-rail-label">Operations</small>
         </a>
-        <nav class="admin-sections" aria-label="Admin sections">
+        <nav class="admin-sections" aria-label="{{ ucfirst(auth()->user()->role) }} sections">
             @if(auth()->user()->role === 'support')
                 @foreach(['applications' => 'Applications', 'disputes' => 'Disputes', 'reported-reviews' => 'Reported reviews'] as $key => $label)
                     <a href="{{ route('admin.operations', $key) }}" @if($section === $key) aria-current="page" @endif>

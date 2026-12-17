@@ -61,6 +61,20 @@ class PageAuthorizationTest extends TestCase
         $this->getJson('/test-error-page')->assertStatus(500)->assertExactJson(['message' => 'Something went wrong']);
     }
 
+    public function test_admin_tabs_identify_the_current_section(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        foreach ([
+            '/admin' => 'Admin dashboard',
+            '/admin/users' => 'Users | Admin',
+            '/admin/manage/projects' => 'Projects | Admin',
+            '/admin/manage/billing' => 'Plans and fees | Admin',
+            '/admin/support' => 'Support | Admin',
+        ] as $path => $title) {
+            $this->get($path)->assertOk()->assertSee("<title>$title | RAMZA</title>", false);
+        }
+    }
+
     public function test_staff_routes_enforce_the_assigned_role(): void
     {
         $adminRoutes = collect(Route::getRoutes()->getRoutes())
@@ -83,9 +97,11 @@ class PageAuthorizationTest extends TestCase
 
         $this->actingAs(User::factory()->create(['role'=>'support']));
         $this->get('/admin/support')->assertRedirect('/support/desk/support');
-        $this->get('/support/desk/support')->assertOk()->assertSee('Unresolved reports');
-        foreach (['applications','reported-reviews','disputes'] as $queue) {
-            $this->get('/support/desk/operations/'.$queue)->assertOk()->assertDontSee('Landing ads');
+        $this->get('/support/desk/support')->assertOk()->assertSee('Unresolved reports')
+            ->assertSee('<title>Support dashboard | RAMZA</title>', false);
+        foreach (['applications'=>'Applications','reported-reviews'=>'Reported reviews','disputes'=>'Disputes'] as $queue => $title) {
+            $this->get('/support/desk/operations/'.$queue)->assertOk()->assertDontSee('Landing ads')
+                ->assertSee("<title>$title | Support | RAMZA</title>", false);
         }
         foreach (['/admin','/admin/users','/admin/manage/billing','/admin/ads'] as $restricted) {
             $this->get($restricted)->assertNotFound();

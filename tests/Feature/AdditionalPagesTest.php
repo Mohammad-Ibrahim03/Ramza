@@ -23,10 +23,10 @@ class AdditionalPagesTest extends TestCase
     public function test_admin_indices_require_admin_ability(): void
     {
         $admin = User::factory()->admin()->create();
-        $this->withToken($admin->createToken('reports', ['ramza:read'])->plainTextToken)
+        $this->withToken($this->staffToken($admin, 'ramza:read'))
             ->getJson(route('api.admin.freelancers.index'))->assertNotFound();
         app('auth')->forgetGuards();
-        $this->withToken($admin->createToken('admin', ['ramza:admin'])->plainTextToken);
+        $this->withToken($this->staffToken($admin, 'ramza:admin'));
         foreach (['freelancers','projects','services','users'] as $resource) {
             $this->getJson(route("api.admin.$resource.index"))->assertOk();
         }

@@ -56,7 +56,7 @@
             @elseif($item->media_kind === 'video_embed')
                 <iframe loading="lazy" src="{{ $item->media_url }}" title="{{ $item->title }}" referrerpolicy="strict-origin" allowfullscreen></iframe>
             @elseif($item->cover_url)
-                <img loading="lazy" src="{{ $item->cover_url }}" alt="{{ $item->title }}">
+                <img loading="eager" fetchpriority="high" src="{{ $item->cover_url }}" alt="{{ $item->title }}">
             @else
                 <a class="btn btn-primary" href="{{ $item->media_url }}" rel="noreferrer">Open external project &nearr;</a>
             @endif

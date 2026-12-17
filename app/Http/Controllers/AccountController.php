@@ -6,6 +6,7 @@ use App\Models\ClientProfile;
 use App\Models\User;
 use App\Services\AccountDeletion;
 use App\Services\ProfileImages;
+use App\Services\StaffMfa;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -82,9 +83,28 @@ class AccountController extends Controller
                 DB::table(config('session.table'))->where('user_id', $user->id)->where('id', '!=', $request->session()->getId())->delete();
             }
         });
+        if (StaffMfa::staff($user)) {
+            $request->session()->put('staff_proof', StaffMfa::proof($user));
+        }
         $request->session()->regenerate();
 
         return back()->with('status', 'Password changed.');
+    }
+
+    public function logoutOthers(Request $request)
+    {
+        $request->validate(['current_password' => 'required|string|current_password:web']);
+        abort_unless(config('session.driver') === 'database', 503);
+
+        DB::transaction(function () use ($request) {
+            $user = User::lockForUpdate()->findOrFail($request->user()->id);
+            $user->forceFill(['remember_token' => Str::random(60)])->save();
+            $user->tokens()->delete();
+            DB::connection(config('session.connection'))->table(config('session.table'))
+                ->where('user_id', $user->id)->where('id', '<>', $request->session()->getId())->delete();
+        });
+
+        return back()->with('status', 'Other devices signed out. This session is still active.');
     }
 
     public function timezone(Request $request)

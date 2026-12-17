@@ -31,7 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        $exceptions->dontFlash(['signup_otp']);
+        $exceptions->dontFlash(['signup_otp', 'otp']);
         $exceptions->shouldRenderJsonWhen(
             fn (Illuminate\Http\Request $request, Throwable $error) => $request->is('api/*') || $request->expectsJson()
         );

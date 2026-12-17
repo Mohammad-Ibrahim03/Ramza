@@ -13,7 +13,8 @@ class WorkspaceFragment
 
     public static function defer(Request $request): bool
     {
-        return !self::requested($request) && !$request->boolean('full')
+        return !$request->query->has('page') && !$request->query->has('projects')
+            && !self::requested($request) && !$request->boolean('full')
             && $request->header('Sec-Fetch-Dest') === 'document';
     }
 }

@@ -39,6 +39,15 @@
         </form>
     </section>
 </div>
+<section class="section panel" id="device-settings">
+    <h2>Other devices</h2>
+    <p>Keep this browser signed in. Sign out everywhere else and revoke all API tokens.</p>
+    <form class="form-grid" method="POST" action="{{ route('account.logout-others') }}">
+        @csrf
+        <label>Current password<input class="form-control" type="password" name="current_password" autocomplete="current-password" required></label>
+        <button class="btn btn-outline-primary" type="submit">Sign out of other devices</button>
+    </form>
+</section>
 <section class="section panel" id="time-settings">
     <h2>Date and time</h2>
     <form class="form-grid" method="POST" action="{{ route('account.timezone') }}">
