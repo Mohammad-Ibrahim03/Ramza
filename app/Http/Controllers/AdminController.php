@@ -80,7 +80,7 @@ class AdminController extends Controller
         $metrics = $this->metrics($start, now()->addSecond());
         $comparison = $this->metrics($previous, $start);
         $metrics['Projects in escrow'] = Project::whereIn('status', ['in_progress', 'awaiting_final_payment', 'released', 'disputed'])->count();
-        $metrics['Open disputes'] = Ticket::where('status', '!=', 'resolved')->count();
+        $openDisputes = Ticket::where('status', '!=', 'resolved')->count();
         $pending = Application::where('status', 'pending')
             ->selectRaw('COUNT(*) AS total, COUNT(CASE WHEN due_at <= ? THEN 1 END) AS due', [now()->addHours(48)])->toBase()->first();
         $metrics['Applications due within 48h'] = (int) $pending->due;
@@ -106,7 +106,6 @@ class AdminController extends Controller
 
 
         $pendingApplications = (int) $pending->total;
-        $openDisputes = $metrics['Open disputes'];
         $cases = AuditLog::whereIn('action',['review.reported','privacy.deletion_requested'])
             ->groupBy('action')->selectRaw('action, COUNT(*) AS total')->pluck('total','action');
         $reviewReportCount = (int) $cases->get('review.reported',0);

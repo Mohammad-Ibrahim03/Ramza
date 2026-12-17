@@ -40,7 +40,7 @@ class ConversationController extends Controller
         return redirect()->route('conversations.show', $conversation);
     }
 
-    public function show(Request $request, Conversation $conversation)
+    public function show(Request $request, Conversation $conversation, \App\Services\MessageWindow $window)
     {
         $this->authorizeParticipant($request, $conversation);
         if ($request->header('X-Ramza-Chat') === 'threads') {
@@ -48,16 +48,8 @@ class ConversationController extends Controller
                 MarketplaceNotification::unreadChats($request->user()->id), $conversation);
         }
 
-        $history = Message::where('conversation_id', $conversation->id);
-        $target = $request->integer('message');
-        $page = null;
-        if ($target > 0 && !$request->has('page') && (clone $history)->whereKey($target)->exists()) {
-            $page = 1 + intdiv((clone $history)->where('id', '>', $target)->count(), 30);
-        }
-        $messages = $history->latest('id')->simplePaginate(30, page: $page);
-        if ($messages->onFirstPage() && ($latest = $messages->getCollection()->first())) {
-            $this->markChatRead($conversation, $request->user()->id, $latest);
-        }
+        $result = $window->read($request, $conversation);
+        $messages = $result['messages'];
         $conversations = $this->inbox($request)->simplePaginate(20, pageName: 'threads');
         $viewer = $request->user();
         $visibleThread = $conversations->getCollection()->firstWhere('id', $conversation->id);
@@ -81,6 +73,9 @@ class ConversationController extends Controller
         $tipProjects = $tipProjects->filter(fn (Project $project) => $tipsByProject->has($project->id)
             || ($viewer->id === $conversation->client_id && $project->canReceiveTip() && $project->proposal->invoice));
 
+        if (!$result['historical'] && $messages->onFirstPage() && ($latest = $messages->getCollection()->first())) {
+            $this->markChatRead($conversation, $viewer->id, $latest);
+        }
         $unreadByThread = \App\Models\MarketplaceNotification::unreadChats($viewer->id);
         $topics = ChatScope::active($conversation)->latest()->get(['id', 'requirements']);
         $needsBoundary = ChatScope::needsBoundary($conversation);
@@ -88,7 +83,7 @@ class ConversationController extends Controller
             ? ChatScope::boundary($conversation) : null;
         $followUps = $startAfter !== null && $conversation->brief_after_id !== null && $canUseBriefAssistant
             ? ChatScope::followUps($conversation) : collect();
-        return view('marketplace.chat', compact('followUps', 'startAfter', 'needsBoundary', 'topics', 'conversation', 'conversations', 'counterpart', 'messages', 'proposals', 'services', 'canUseBriefAssistant', 'unreadByThread', 'tipProjects', 'tipsByProject'));
+        return view('marketplace.chat', $result + compact('followUps', 'startAfter', 'needsBoundary', 'topics', 'conversation', 'conversations', 'counterpart', 'proposals', 'services', 'canUseBriefAssistant', 'unreadByThread', 'tipProjects', 'tipsByProject'));
     }
 
     public function message(Request $request, Conversation $conversation, MarketplaceEvents $events, UploadScanner $scanner)

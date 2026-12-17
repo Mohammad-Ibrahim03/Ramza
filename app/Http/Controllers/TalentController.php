@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Brief;
 use App\Models\LandingAd;
 use App\Models\FreelancerProfile;
 use App\Models\Plan;
@@ -11,17 +10,18 @@ use App\Models\Project;
 use App\Models\Review;
 use App\Models\Service;
 use App\Models\User;
-use App\Services\Ai\AiProvider;
-use App\Services\ScopePricing;
-use App\Services\TalentRanking;
+use App\Services\TalentDirectory;
+use App\Support\RequestedPage;
 use App\Services\LandingHighlights;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
 
 class TalentController extends Controller
 {
+    private const WORKS_PER_PAGE = 12;
+    private const REVIEWS_PER_PAGE = 8;
+
     public function home(LandingHighlights $highlights)
     {
         $talent = DB::table('v_find_talent')->orderByDesc('rank_score')->limit(3)->get([
@@ -40,96 +40,20 @@ class TalentController extends Controller
         ]);
     }
 
-    public function index(Request $request, AiProvider $ai, ScopePricing $pricing, TalentRanking $ranking)
+    public function index(Request $request, TalentDirectory $directory)
     {
+        $page = RequestedPage::number($request);
         $filters = Validator::make($request->query(), ['name' => 'nullable|string|max:120', 'description' => 'nullable|string|max:3000', 'deadline_days' => 'nullable|integer|min:1|max:365', 'category' => 'nullable|string|max:80', 'verified' => 'nullable|boolean', 'sort' => 'nullable|in:rank,rating']);
         if ($filters->fails() && !$request->expectsJson()) {
             return redirect()->route('talent.index')->withErrors($filters);
         }
         $data = $filters->validate();
-        $query = DB::table('v_find_talent')->select('user_id', 'full_name', 'headline', 'city', 'rank', 'rating_avg', 'boost', 'has_badge', 'rank_score');
-        if (filled($data['name'] ?? null)) {
-            // Treat wildcard characters as literal parts of a name.
-            $name = strtr(preg_replace('/\s+/u', ' ', trim($data['name'])), ['!'=>'!!','%'=>'!%','_'=>'!_']);
-            $query->whereRaw("LOWER(full_name) LIKE LOWER(?) ESCAPE '!'", ['%'.$name.'%']);
-        }
-        if (!empty($data['category'])) {
-            $query->whereExists(function ($query) use ($data) {
-                $query->selectRaw('1')->from('freelancer_services')->join('services', 'services.id', '=', 'freelancer_services.service_id')
-                    ->whereColumn('freelancer_services.freelancer_id', 'v_find_talent.user_id')
-                    ->where('services.is_active', true)
-                    ->where('services.category', $data['category']);
-            });
-        }
-        if (!empty($data['verified'])) {
-            $query->where('has_badge', true);
-        }
-        $brief = null;
-        $recommendations = collect();
-        if (!empty($data['description'])) {
-            $brief = $ai->understand($data['description']);
-            $brief['timeline_days'] = $data['deadline_days'] ?? $brief['days'];
-            $service = Service::find($brief['service_id']);
-            $brief['estimated_min_price'] = $service ? $pricing->minimum($service, $brief) : null;
-            if ($service && empty($data['category'])) {
-                $query->whereExists(function ($query) use ($service) {
-                    $query->selectRaw('1')->from('freelancer_services')
-                        ->whereColumn('freelancer_services.freelancer_id', 'v_find_talent.user_id')
-                        ->where('service_id', $service->id);
-                });
-            }
-            $embedding = $ai->embedding($data['description']);
-            $byRating = ($data['sort'] ?? 'rank') === 'rating';
-            $candidates = $query->addSelect('search_embedding')->orderByDesc('rank_score')->orderBy('user_id')->limit(300);
-            if ($byRating) {
-                // Preserve the same shortlist, but only decode vectors for the 24 returned candidates.
-                $candidates = DB::query()->fromSub($candidates, 'candidates')->orderByDesc('rating_avg')
-                    ->orderByDesc('rank_score')->orderBy('user_id')->limit(24);
-            }
-            $score = $ranking->forBrief($embedding);
-            $matches = $candidates->get()->map(function ($profile) use ($score) {
-                $vector = json_decode($profile->search_embedding ?? '[]', true) ?: [];
-                $similarity = $score(0.0, $vector);
-                $profile->matchPercent = (int) round(max(0, min(100, $similarity)));
-                $profile->score = (float) $profile->rank_score + $similarity;
-                unset($profile->search_embedding);
-                return $profile;
-            });
-            if (!$byRating) {
-                $matches = $matches->sortByDesc('score')->take(24)->values();
-            }
-            $page = max(1, $request->integer('page', 1));
-            $talent = new LengthAwarePaginator($matches->forPage($page, 12)->values(), $matches->count(), 12, $page, ['path' => $request->url()]);
-            $talent->withQueryString();
-            if ($page === 1 && $service && ($data['sort'] ?? 'rank') === 'rank') {
-                $shortlist = $matches->take(3);
-                $evidence = PortfolioItem::where('is_public', true)->where('service_id', $service->id)
-                    ->whereIn('freelancer_id', $shortlist->pluck('user_id'))
-                    ->selectRaw('freelancer_id, MIN(id) AS sample_id, COUNT(*) AS total')
-                    ->groupBy('freelancer_id')->get()->keyBy('freelancer_id');
-                $sample = PortfolioItem::whereIn('id', $evidence->pluck('sample_id'))->get(['id', 'title'])->keyBy('id');
-                $offers = DB::table('freelancer_services')->where('service_id', $service->id)
-                    ->whereIn('freelancer_id', $shortlist->pluck('user_id'))->pluck('price_from_cents', 'freelancer_id');
-                $recommendations = $shortlist->filter(fn ($person) => $offers->has($person->user_id))
-                    ->map(fn ($person) => ['person' => $person, 'service' => $service->name,
-                        'count' => (int) ($evidence->get($person->user_id)?->total ?? 0),
-                        'work' => $sample->get($evidence->get($person->user_id)?->sample_id)])
-                    ->keyBy(fn ($match) => $match['person']->user_id);
-            }
-            if ($page === 1 && $request->user()?->role === 'client' && $request->user()->is_active) {
-                Brief::create(['client_id' => $request->user()->id, 'description' => $data['description'],
-                    'deadline_days' => $data['deadline_days'] ?? null, 'ai_extracted' => $brief, 'embedding' => $embedding,
-                    'matches' => $matches->map(fn ($person, $index) => ['freelancer_id' => $person->user_id, 'score' => $person->score, 'position' => $index + 1])->all()]);
-            }
-        } else {
-            $talent = $query->orderByDesc(($data['sort'] ?? 'rank') === 'rating' ? 'rating_avg' : 'rank_score')
-                ->orderBy('user_id')->paginate(12)->withQueryString();
-        }
+        $results = $directory->search($data, $page, $request->url(), $request->user());
+        $this->attachPortraits($results['talent']->getCollection());
 
-        $this->attachPortraits($talent->getCollection());
-
-        return view('marketplace.talent', ['talent' => $talent, 'brief' => $brief, 'recommendations' => $recommendations,
-            'categories' => Service::where('is_active', true)->orderBy('category')->distinct()->pluck('category')]);
+        return view('marketplace.talent', $results + [
+            'categories' => Service::where('is_active', true)->orderBy('category')->distinct()->pluck('category'),
+        ]);
     }
 
     private function attachPortraits(\Illuminate\Support\Collection $talent): void
@@ -160,10 +84,15 @@ class TalentController extends Controller
     private function renderProfile(Request $request, User $user)
     {
         $id = $user->id;
-        $options = $request->validate([
+        $options = Validator::make($request->query(), [
             'section' => 'nullable|in:overview,portfolio,services,reviews,about',
             'layout' => 'nullable|in:mosaic,grid',
+            'work' => 'sometimes|required|uuid',
         ]);
+        abort_if($options->fails(), 404);
+        $options = $options->validated();
+        $page = RequestedPage::number($request);
+        $reviewPage = RequestedPage::number($request, 'reviews');
         $section = $options['section'] ?? (isset($options['layout']) ? 'portfolio' : 'overview');
         $section = $section === 'portfolio' ? 'portfolio' : 'overview';
         $profile = FreelancerProfile::select('user_id', 'profile_slug', 'portfolio_layout', 'headline')
@@ -178,7 +107,9 @@ class TalentController extends Controller
         $isOwner = $request->user()?->is_active && $request->user()->id === $id;
         $badge = $profile->getAttributes()['badge'] ?? false;
 
-        $workId = $request->validate(['work' => 'nullable|uuid'])['work'] ?? null;
+        $workId = $options['work'] ?? null;
+        abort_if($section !== 'portfolio' && ($workId || $page > 1), 404);
+        abort_if($section === 'portfolio' && $reviewPage > 1, 404);
         if ($isOwner && $section === 'portfolio') {
             $work = PortfolioItem::where('freelancer_id', $id)->orderBy('position')->orderBy('id');
         }
@@ -187,11 +118,15 @@ class TalentController extends Controller
         ]);
         if ($section === 'portfolio' && $workId) {
             $data = ['item' => (clone $work)->with(['blocks', 'service:id,name,category'])->findOrFail($workId)];
+            // Only deep return links carry a page beyond the first.
+            abort_if($page > 1 && !(clone $work)->offset(($page - 1) * self::WORKS_PER_PAGE)->limit(1)->exists(), 404);
         } elseif ($section === 'portfolio') {
-            $data = ['items' => $work->paginate(12)->withQueryString()];
+            $data = ['items' => $work->paginate(self::WORKS_PER_PAGE)->withQueryString()];
+            abort_if($page > $data['items']->lastPage(), 404);
         } else {
             $hasCover = \Illuminate\Support\Facades\Storage::disk('local')->exists('account-covers/'.$id);
             $data = $this->profileOverview($profile, $work, $hasCover);
+            abort_if($reviewPage > $data['reviews']->lastPage(), 404);
             $data['customCover'] = $hasCover
                 ? route('account.portfolio-cover', $user) : null;
             if ($isOwner) {
@@ -206,6 +141,7 @@ class TalentController extends Controller
         $data += compact('user', 'profile', 'badge', 'display', 'section', 'avatar', 'isOwner');
         if ($request->header('X-Profile-Section') === '1') {
             return response()->view('marketplace.profile.content', $data)->header('Cache-Control', 'private, no-store')
+                ->header('X-Robots-Tag', 'noindex')
                 ->header('Vary', 'X-Profile-Section');
         }
 
@@ -215,12 +151,14 @@ class TalentController extends Controller
 
     public function reviews(Request $request, string $id)
     {
+        $page = RequestedPage::number($request);
         User::where('role', 'freelancer')->where('is_active', true)->findOrFail($id);
         FreelancerProfile::findOrFail($id);
         $rating = $request->validate(['rating' => 'nullable|integer|between:1,5'])['rating'] ?? null;
         $reviews = $this->profileReviews($id)
             ->when($rating !== null, fn ($query) => $query->where('rating', $rating))
-            ->simplePaginate(8)->appends($rating === null ? [] : ['rating' => $rating]);
+            ->simplePaginate(self::REVIEWS_PER_PAGE)->appends($rating === null ? [] : ['rating' => $rating]);
+        abort_if($page > 1 && $reviews->isEmpty(), 404);
 
         return response()->json([
             'html' => view('marketplace.profile.review-batch', compact('reviews'))->render(),
@@ -260,7 +198,7 @@ class TalentController extends Controller
             'startingPrice' => $services->min('price_from_cents'),
             'services' => $services,
             'reviews' => $this->profileReviews($profile->user_id)
-                ->paginate(8, pageName: 'reviews', total: (int) $criteria->review_total)->withQueryString()->fragment('profile-reviews-heading'),
+                ->paginate(self::REVIEWS_PER_PAGE, pageName: 'reviews', total: (int) $criteria->review_total)->withQueryString()->fragment('profile-reviews-heading'),
         ];
     }
 

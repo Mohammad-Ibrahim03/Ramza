@@ -99,7 +99,8 @@
         } finally {
             send.disabled = false;
             message.disabled = Boolean(pending);
-            send.textContent = pending ? 'Retry' : 'Send';
+            send.title = pending ? 'Retry' : 'Send';
+            send.setAttribute('aria-label', send.title);
             if (!panel.hidden) (pending ? send : result.hidden ? message : brief).focus({ preventScroll: true });
         }
     }

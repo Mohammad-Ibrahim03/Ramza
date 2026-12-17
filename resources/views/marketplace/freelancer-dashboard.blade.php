@@ -12,7 +12,7 @@
     <div>
         <p class="eyebrow">Freelancer overview</p>
         <h1>Welcome back, {{ Str::before(auth()->user()->full_name, ' ') }}.</h1>
-        <p>{{ $delivered }} {{ Str::plural('delivery', $delivered) }} and ${{ number_format($recorded / 100, 2) }} USD in recorded payouts in the last {{ $days }} days.</p>
+        <p>Track your deadlines, deliveries and earnings.</p>
         <nav class="actions" aria-label="Workspace shortcuts">
             <a class="btn btn-primary" href="{{ route('workspace.projects') }}">Open projects &nearr;</a>
             <a class="btn btn-outline-primary" href="{{ route('calendar.index') }}">Calendar</a>

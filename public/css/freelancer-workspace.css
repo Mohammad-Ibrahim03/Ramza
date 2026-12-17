@@ -31,6 +31,10 @@
 .freelancer-workspace-main .table thead { background: #d8b9fa10; }
 .freelancer-workspace-main .table tbody tr:hover { background: #e0baff0d; }
 .freelancer-rail { min-width: 0; position: relative; z-index: 6; background: #171321; border: 1px solid #9e76c333; border-radius: 1rem; }
+@media (min-width: 821px) {
+    .freelancer-workspace-shell .freelancer-rail { position: sticky; top: .7rem; align-self: start; }
+    .freelancer-rail .freelancer-rail-menu { position: relative; top: auto; max-height: calc(100dvh - 1.4rem); overflow-y: auto; scrollbar-width: thin; }
+}
 .freelancer-rail-menu { position: sticky; top: .7rem; display: flex; flex-direction: column; gap: .35rem; width: 100%; min-height: min(calc(100svh - 4rem), 48rem); padding: .65rem; overflow: hidden; border-radius: inherit; background: linear-gradient(155deg, #241c35, #171321 55%); }
 .freelancer-rail-menu :is(a, button) { display: flex; align-items: center; gap: .75rem; min-height: 2.6rem; width: 100%; padding: .48rem .5rem; color: var(--text); text-decoration: none; white-space: nowrap; text-align: left; border: 1px solid transparent; border-radius: .65rem; background: transparent; }
 .freelancer-rail-brand { padding-block: .2rem .8rem; margin-bottom: .35rem; border-bottom: 1px solid #ffffff13; }
@@ -161,6 +165,16 @@
 .freelancer-workspace-main:has(#profile-details:target) .studio-work-tabs a[href="#profile-details"],
 .freelancer-workspace-main:has(#my-services:target) .studio-work-tabs a[href="#my-services"] { background: #6a457d; border-color: #e5baff; color: #fff; }
 .studio-work-tabs .btn { margin-inline-start: auto; }
+.studio-work-tabs a.add-work {
+    display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
+    min-height: 44px; padding-inline: 1.1rem; font-weight: 700; white-space: nowrap;
+}
+[data-bs-theme="dark"] .studio-work-tabs a.add-work {
+    background: #d3adff; color: #261039; border-color: #e2c8ff;
+}
+[data-bs-theme="dark"] .studio-work-tabs a.add-work:is(:hover, :focus-visible) {
+    background: #ead7ff; color: #210b33; border-color: #f4eaff;
+}
 .work-overview > section { scroll-margin-top: 1rem; }
 .work-overview > section:target { border-color: #cf9ff4a6; }
 .studio-weather { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem .9rem; margin-top: .75rem; }
@@ -270,4 +284,12 @@
 
 @media (min-width: 821px) and (prefers-reduced-motion: no-preference) {
     .is-compact .freelancer-rail { transition: width .18s ease; }
+}
+@media (max-width: 820px) {
+    .freelancer-workspace-shell:not(.is-mobile-expanded) .freelancer-topbar {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: var(--surface);
+    }
 }

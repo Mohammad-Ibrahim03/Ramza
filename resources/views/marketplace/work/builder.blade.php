@@ -1,6 +1,9 @@
 @extends('layouts.app')
 @section('title', 'Project sections')
 @include('marketplace.work.assets')
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/work-upload.css') }}?v=sections2">
+@endpush
 @section('content')
 <div class="work-create studio">
     <header class="panel">
@@ -14,27 +17,62 @@
             </form>
         </div>
     </header>
-    <section class="panel">
-        <h2>Add a section</h2>
-        <form method="POST" class="form-grid" data-studio-add enctype="multipart/form-data" action="{{ route('blocks.store',$item) }}">@csrf
+    <div class="work-steps">
+        <span><b>1</b> Basics</span>
+        <strong aria-current="step"><b>2</b> Project sections</strong>
+    </div>
+    <form class="work-editor" method="POST" data-studio-add enctype="multipart/form-data" action="{{ route('blocks.store',$item) }}">
+        @csrf
+        <div class="work-fields">
+        <section class="panel">
+            <div class="work-heading"><b>1</b><div><h2>Add a section</h2>Choose how to present this part of your work.</div></div>
             <label>Format<select name="type" class="form-select">
                 @foreach(['image'=>'Image','compare'=>'Before & after','text'=>'Article or process notes','palette'=>'Colour palette','video'=>'Video','audio'=>'Audio','pdf'=>'PDF document','model'=>'3D model','panorama'=>'360 panorama'] as $type=>$label)
                     <option value="{{ $type }}" @selected(old('type')===$type)>{{ $label }}</option>
                 @endforeach
             </select></label>
             <label>Caption<input class="form-control" name="caption" maxlength="180" value="{{ is_string(old('caption')) ? old('caption') : '' }}"></label>
-            <small>For named colours, use a caption like "Tokens: Ink, Action, Surface" in colour order. For interaction cards, add a text section with one state per line, e.g. "Default: Save" and "Loading: Saving changes".</small>
-            <p data-format-note></p>
-            <label>Media file<input type="file" class="form-control" name="file"></label>
-            <label>After image<input type="file" class="form-control" name="after" accept=".jpg,.jpeg,.png,.webp"></label>
+        </section>
+        <section class="panel">
+            <div class="work-heading"><b>2</b><div><h2>Section content</h2><span data-format-note></span></div></div>
+            @foreach(['file'=>'Media file','after'=>'After image'] as $name=>$title)
+                <label>{{ $title }}
+                    <span class="work-drop">
+                        <input type="file" name="{{ $name }}" @if($name === 'after') accept=".jpg,.jpeg,.png,.webp" @endif>
+                        <svg aria-hidden="true" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16M12 16V3m-6 6 6-6 6 6"/></svg>
+                        <span data-filename>No file chosen</span>
+                        <strong>Choose file</strong>
+                    </span>
+                </label>
+            @endforeach
             <label>Content<textarea name="content" dir="auto" class="form-control" rows="6" maxlength="30000">{{ old('content') }}</textarea></label>
-            <button class="btn btn-primary">Add section</button>
-        </form>
-    </section>
+            <small class="work-tip" data-tip="palette">For named colours, use a caption like "Tokens: Ink, Action, Surface" in colour order.</small>
+            <small class="work-tip" data-tip="text">For interaction cards, add one state per line, e.g. "Default: Save" and "Loading: Saving changes".</small>
+        </section>
+        </div>
+        <div class="work-actions">
+            <section class="panel">
+                <h2>Section preview</h2>
+                <div class="work-sample">
+                    <div><span data-placeholder></span><img hidden alt="Section preview"></div>
+                    <strong data-title></strong>
+                    <small data-service></small>
+                </div>
+            </section>
+            <button class="btn btn-primary" @disabled($item->blocks->count() >= 24)>Add section</button>
+            <div class="panel">
+                <strong>{{ $item->blocks->count() }} / 24 sections</strong>
+                @if($item->blocks->isNotEmpty())
+                    <a href="#arrange-work" class="text-link">Arrange content &darr;</a>
+                @else
+                    <span>Saved sections will appear below.</span>
+                @endif
+            </div>
+        </div>
+    </form>
     @if($item->blocks->isNotEmpty())
-    <form class="panel form-grid" method="POST" action="{{ route('blocks.arrange',$item) }}" data-studio-order>@csrf @method('PATCH')
-        <h2>Arrange content &middot; {{ $item->blocks->count() }}/24</h2>
-        <p>Drag sections or use the arrows. Save changes before adding another section.</p>
+    <form class="panel work-order" id="arrange-work" method="POST" action="{{ route('blocks.arrange',$item) }}" data-studio-order>@csrf @method('PATCH')
+        <div class="work-heading"><b>3</b><div><h2>Arrange content</h2>Drag sections or use the arrows. Save changes before adding another section.</div></div>
         <div class="studio-list">
             @foreach($item->blocks as $block)
             <section draggable="true" class="panel">
@@ -64,3 +102,4 @@
     @endif
 </div>
 @endsection
+

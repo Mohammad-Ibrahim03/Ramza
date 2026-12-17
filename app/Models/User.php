@@ -40,7 +40,15 @@ class User extends Authenticatable
     }
 
     protected $fillable = ['full_name', 'email', 'password', 'country'];
-    protected $hidden = ['password_hash', 'remember_token'];
+    protected $hidden = ['password_hash', 'remember_token', 'role_signature', 'staff_mfa'];
+
+    protected function getAttributesForInsert(): array
+    {
+        // Laravel has assigned the UUID at this point. Never re-sign on update.
+        $this->role_signature = \App\Services\RoleIntegrity::sign($this->id, $this->role);
+
+        return parent::getAttributesForInsert();
+    }
 
     protected function casts(): array
     {

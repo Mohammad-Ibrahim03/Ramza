@@ -127,6 +127,7 @@ Route::middleware(['auth', 'role'])->group(function () {
     Route::get('/members/{user}', [AccountController::class, 'member'])->name('account.member');
     Route::get('/members/{user}/cover', [AccountController::class, 'cover'])->name('account.cover');
     Route::patch('/account', [AccountController::class, 'update'])->middleware('throttle:10,1,account.update')->name('account.update');
+    Route::post('/account/logout-others', [AccountController::class, 'logoutOthers'])->middleware('throttle:5,1,account.logout-others')->name('account.logout-others');
     Route::patch('/account/password', [AccountController::class, 'password'])->middleware('throttle:6,1,account.password')->name('account.password');
     Route::patch('/account/timezone', [AccountController::class, 'timezone'])->middleware('throttle:10,1,account.timezone')->name('account.timezone');
     Route::delete('/account', [AccountController::class, 'destroy'])->middleware('throttle:6,1,account.destroy')->name('account.destroy');

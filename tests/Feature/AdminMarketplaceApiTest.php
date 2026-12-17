@@ -20,7 +20,7 @@ class AdminMarketplaceApiTest extends TestCase
         $this->withToken($client->createToken('client', ['ramza:read'])->plainTextToken)
             ->getJson('/api/admin/dashboard')->assertNotFound();
         app('auth')->forgetGuards();
-        $this->withToken($admin->createToken('admin', ['ramza:admin'])->plainTextToken);
+        $this->withToken($this->staffToken($admin, 'ramza:admin'));
         $payload = ['full_name' => 'Assessment Client', 'email' => 'assessment-client@example.test',
             'country' => 'US', 'password' => 'PracticeClient123!'];
         $userId = $this->postJson('/api/admin/users', [...$payload, 'role' => 'admin'])->assertCreated()
@@ -60,7 +60,7 @@ class AdminMarketplaceApiTest extends TestCase
         $this->get(route('admin.index'))->assertOk()->assertDontSee('recent-marketplace-projects', false);
         $this->get(route('admin.section', 'marketplace-records'))->assertOk()->assertSee('Recent projects')->assertSee($proposal->displayTitle());
         app('auth')->forgetGuards();
-        $this->withToken($admin->createToken('admin', ['ramza:admin'])->plainTextToken);
+        $this->withToken($this->staffToken($admin, 'ramza:admin'));
         $this->getJson('/api/admin/dashboard')->assertOk()->assertJsonStructure([
             'counts' => ['users', 'freelancers', 'services', 'projects', 'invoices', 'deliverables'], 'recent_projects']);
         $this->getJson('/api/admin/projects/'.$project->id)->assertOk()->assertJsonPath('data.client', $client->full_name)

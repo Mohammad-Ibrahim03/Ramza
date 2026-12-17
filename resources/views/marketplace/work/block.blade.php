@@ -16,8 +16,8 @@
         @break
     @case('compare')
         <div class="studio-compare">
-            <img loading="lazy" src="{{ $src }}" alt="Before">
-            <img loading="lazy" src="{{ route('blocks.show',[$block,'after']) }}" alt="After">
+            <img loading="lazy" decoding="async" src="{{ $src }}" alt="Before — {{ $caption ?: $item->title }}">
+            <img loading="lazy" decoding="async" src="{{ route('blocks.show',[$block,'after']) }}" alt="After — {{ $caption ?: $item->title }}">
             <span class="compare-label compare-before" aria-hidden="true">Before</span>
             <span class="compare-label compare-after" aria-hidden="true">After</span>
             <input type="range" min="0" max="100" value="50" data-compare aria-label="Before / After" aria-valuetext="50% before, 50% after">

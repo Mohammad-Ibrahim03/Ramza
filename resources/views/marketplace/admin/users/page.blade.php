@@ -1,5 +1,12 @@
 @extends('layouts.app')
-@section('title', 'Users')
+@php
+    $pageLabel = match ($screen) {
+        'detail' => 'User details',
+        'form' => $user->exists ? 'Edit account' : 'Create client account',
+        default => 'Users',
+    };
+@endphp
+@section('title', $pageLabel.' | Admin')
 @section('admin-glass', '1')
 @section('content')
 <div class="admin-console" data-sidebar-shell="admin" data-sidebar-breakpoint="730">

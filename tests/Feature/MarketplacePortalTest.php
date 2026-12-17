@@ -236,6 +236,14 @@ class MarketplacePortalTest extends TestCase
         $this->get(route('notifications.index'))->assertOk()->assertSee($url);
         $this->getJson(route('notifications.summary'))->assertOk()->assertJsonFragment(['destination'=>$url]);
         $this->get($url)->assertOk()->assertSee('Earlier request for a brochure')->assertSee('Jump to latest messages');
+        $this->get(route('conversations.show', ['conversation'=>$thread, 'message'=>'invalid']))->assertNotFound();
+        $this->get(route('conversations.show', ['conversation'=>$thread, 'message'=>PHP_INT_MAX]))->assertNotFound();
+        $this->get($url.'&proposals=99999')->assertNotFound();
+        $this->get($url.'&threads=99999')->assertNotFound();
+        $newer = \App\Models\Message::where('conversation_id', $thread->id)->where('id','>=',$first->id)
+            ->orderBy('id')->skip(30)->value('id');
+        $this->get(route('conversations.show', ['conversation'=>$thread, 'message'=>$newer]))
+            ->assertOk()->assertSee('Newer reply')->assertDontSee('Earlier request for a brochure');
         $notice->payload = ['conversation_id'=>$thread->id];
         $this->assertSame(route('conversations.show',$thread), $notice->destination());
         $id = (string) \Illuminate\Support\Str::uuid();

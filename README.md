@@ -7,12 +7,16 @@ RAMZA connects international clients with creative professionals in Jordan. A cl
 
 ## Review path
 
+[View the 17-slide presentation on Canva](https://canva.link/x7fbt1iwkdbglc6) · [Download the slides as PDF](docs/RAMZA-Pitch.pdf)
+
 1. Try a project brief in **Find talent**. Compare work samples and open a profile.
 2. Inspect a proposal, its payment milestones and the private delivery flow using the demo accounts below.
 3. Compare the support queue with the administrator’s oversight tools. On phones and tablets up to 1024 px wide, open the staff menu from the header. Use the arrow, the backdrop or Escape to close it.
 4. Review [database benchmarks](docs/query-benchmark.md), [responsive coverage](docs/responsive-review.md) and the [schema reference](docs/RAMZA-schema.md).
 
 ## Deployment boundary
+
+Before the first migration on a new installation, run `php -r "echo bin2hex(random_bytes(32));"` and set `ROLE_SIGNING_KEY` in the local `.env` to the resulting 64 lowercase hex characters. Back up this key separately. When restoring an existing database, use its original key so stored role signatures remain valid.
 
 This repository contains a demonstration. Stripe sandbox transactions, simulated payouts and seeded profiles do not establish live payment readiness. Run `php artisan ramza:release-check` for configuration checks. Validate mail, backups, settlement reconciliation, worker health and provider approval separately. Set `RAMZA_CLAMSCAN` to the absolute path of a maintained ClamAV executable. The upload gate fails closed outside local and testing environments if scanning is unavailable. Keep the signature database and scanner binaries outside version control.
 

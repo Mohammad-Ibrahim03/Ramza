@@ -27,12 +27,12 @@
     @if(request()->routeIs('talent.show','talent.short'))<link rel="stylesheet" href="{{ asset('css/profile.css') }}?v=portfolio-picker-colors">@endif
     @php
         $freelancerShell = auth()->user()?->role === 'freelancer' && request()->routeIs(
-            'home', 'workspace.projects', 'cv-lab.*', 'calendar.*', 'portfolio.edit', 'portfolio.create', 'conversations.*', 'jobs.*',
+            'home', 'workspace.projects', 'cv-lab.*', 'calendar.*', 'portfolio.edit', 'portfolio.create', 'blocks.edit', 'conversations.*', 'jobs.*',
             'subscriptions.*', 'support.*', 'tickets.*', 'projects.*', 'proposals.*', 'notifications.*', 'account.*', 'account-data.*'
         );
     @endphp
     @if($freelancerShell)
-        <link rel="stylesheet" href="{{ asset('css/freelancer-workspace.css') }}?v=mobile-projects3">
+        <link rel="stylesheet" href="{{ asset('css/freelancer-workspace.css') }}?v=add-work5">
         <link rel="stylesheet" href="{{ asset('css/project-pulse.css') }}?v=assistant-icon">
         <script src="{{ asset('js/project-pulse.js') }}?v=manual-pulse" defer></script>
     @endif
@@ -42,7 +42,7 @@
         <script src="{{ asset('js/record-layout.js') }}" defer></script>
     @endif
     @stack('styles')
-    <link rel="stylesheet" href="{{ asset('css/theme.css') }}?v=client-directory5">
+    <link rel="stylesheet" href="{{ asset('css/theme.css') }}?v=balanced-stats">
     <script src="{{ asset('js/local-time.js') }}?v=account-timezone" defer></script>
     <script src="{{ asset('js/interface.js') }}?v=drawer4" defer></script>
     <script src="{{ asset('js/return-position.js') }}" defer></script>

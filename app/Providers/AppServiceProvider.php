@@ -23,6 +23,15 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        \Illuminate\Support\Facades\Auth::provider('signed-users', static fn ($app, $config) =>
+            new \App\Services\VerifiedUserProvider($app['hash'], $config['model']));
+        \Laravel\Sanctum\Sanctum::authenticateAccessTokensUsing(static fn ($token, $valid) =>
+            $valid && $token->tokenable instanceof \App\Models\User
+                && \App\Services\RoleIntegrity::verified($token->tokenable) !== null
+                && (!\App\Services\StaffMfa::staff($token->tokenable)
+                    || ((!\App\Services\StaffMfa::required($token->tokenable) || \App\Services\StaffMfa::active($token->tokenable))
+                        && in_array('mfa:'.\App\Services\StaffMfa::proof($token->tokenable), $token->abilities, true))));
+
         if (!$this->app->runningInConsole()) {
             \Illuminate\Support\Facades\DB::listen(static function (\Illuminate\Database\Events\QueryExecuted $query) {
                 if ($query->time >= 150) {
@@ -36,6 +45,14 @@ class AppServiceProvider extends ServiceProvider
             });
         }
         Paginator::useBootstrapFive();
+        Paginator::currentPageResolver(static function (string $key = 'page'): int {
+            $request = request();
+            return $request->isMethod('GET')
+                ? \App\Support\RequestedPage::number($request, $key)
+                : max(1, $request->integer($key, 1));
+        });
+        $this->app->afterResolving(\Illuminate\Pagination\AbstractPaginator::class,
+            static fn ($result) => \App\Support\RequestedPage::check($result));
         Paginator::defaultView('layouts.partials.pagination');
         RateLimiter::for('site-ip', fn (Request $request) => [
             Limit::perSecond(75, 5)->by('burst:'.$request->ip()),

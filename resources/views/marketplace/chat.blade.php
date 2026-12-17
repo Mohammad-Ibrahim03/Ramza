@@ -28,8 +28,14 @@
                 <button class="btn btn-sm btn-outline-primary" type="submit">Start project from here</button>
             </form>
         @endif
-        <div class="chat-transcript" data-chat-transcript @if($messages->onFirstPage()) data-active-thread="{{ $conversation->id }}" data-updates-url="{{ route('conversations.updates', $conversation) }}" @endif>
-            @if($messages->onFirstPage() && $messages->hasMorePages())
+        <div class="chat-transcript" data-chat-transcript @if(!$historical && $messages->onFirstPage()) data-active-thread="{{ $conversation->id }}" data-updates-url="{{ route('conversations.updates', $conversation) }}" @endif>
+            @if($historical)
+                <nav class="actions" aria-label="Message history">
+                    @if($older)<a class="text-link" href="{{ request()->fullUrlWithQuery(['message' => $older]) }}">Older messages</a>@endif
+                    <a class="text-link" href="{{ request()->fullUrlWithQuery(['message' => $newer]) }}">Newer messages</a>
+                    <a class="text-link" href="{{ route('conversations.show', $conversation) }}">Jump to latest messages</a>
+                </nav>
+            @elseif($messages->onFirstPage() && $messages->hasMorePages())
                 <div class="chat-load-control"><a class="text-link" data-older-messages href="{{ $messages->withQueryString()->nextPageUrl() }}">Load older messages</a></div>
             @elseif(!$messages->onFirstPage())
                 <a class="text-link" href="{{ route('conversations.show', $conversation) }}">Jump to latest messages</a>

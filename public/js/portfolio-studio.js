@@ -11,17 +11,43 @@ if (form) {
         palette:['','Up to 10 hex colours separated by commas. Example: #412663, #D8A7FF'],
         text:['','Write in English or Arabic. Paragraph breaks are preserved.']
     };
+    const image = form.querySelector('.work-sample img');
+    let previewFile;
+    function preview() {
+        const {type, caption, file, content, after} = form.elements;
+        const format = type.selectedOptions[0].text;
+        const selected = file.disabled ? null : file.files[0];
+        for (const input of [file,after]) {
+            input.parentElement.querySelector('[data-filename]').textContent = input.files[0]?.name || 'No file chosen';
+        }
+        form.querySelector('[data-title]').textContent = caption.value.trim() || 'Untitled section';
+        form.querySelector('[data-service]').textContent = format;
+        form.querySelector('[data-placeholder]').textContent = selected?.name || (!content.disabled && content.value.trim().slice(0,200)) || format;
+        if (previewFile === selected) return;
+        previewFile = selected;
+        if (image.src) URL.revokeObjectURL(image.src);
+        image.hidden = true;
+        image.removeAttribute('src');
+        if (selected && selected.size <= 10*1024*1024 && ['image/jpeg','image/png','image/webp'].includes(selected.type)) {
+            image.src = URL.createObjectURL(selected);
+        }
+    }
+    image.onload = () => image.hidden = false;
+    form.addEventListener('input',preview);
     function refresh() {
         const type = form.elements.type.value;
         const [accept,note] = formats[type];
         form.querySelector('[data-format-note]').textContent = note;
         form.elements.file.accept = accept;
+        for (const tip of form.querySelectorAll('[data-tip]')) tip.hidden = tip.dataset.tip !== type;
         for (const [field,enabled] of Object.entries({file:!!accept,after:type==='compare',content:!accept})) {
             const input = form.elements[field];
             input.closest('label').hidden = input.disabled = !enabled;
             input.required = enabled;
         }
+        preview();
     }
+    window.addEventListener('pageshow', refresh);
     form.elements.type.addEventListener('change',refresh);
     refresh();
 }

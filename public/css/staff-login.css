@@ -10,3 +10,10 @@ input,button {display:block;width:100%;font:inherit;padding:.85rem 1rem;border-r
 input {margin:.4rem 0 1.3rem;background:#100d19;border:1px solid #695981;color:inherit}
 button {background:var(--accent);color:#1a102d;font-weight:700;cursor:pointer;border:0;border-radius:2rem}
 :focus-visible {outline:3px solid var(--accent);outline-offset:3px}
+canvas:not([hidden]){display:block;width:min(100%,232px);margin:1rem auto;image-rendering:pixelated}
+code{display:block;overflow-wrap:anywhere;color:var(--accent);text-align:center;letter-spacing:.07em;font-size:1rem;margin:.5rem 0}
+.codes,canvas+code{margin-bottom:1.5rem}
+.continue{display:block;text-align:center;text-decoration:none;background:var(--accent);color:#100d19;font-weight:700;padding:.9rem;border-radius:2rem}
+.restart{background:transparent;color:var(--accent);margin-top:.5rem}
+main{min-width:0}
+
