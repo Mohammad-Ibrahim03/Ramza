@@ -19,6 +19,15 @@ final class StaffMfa
         return $user->role === 'admin' || ($user->role === 'support' && config('roles.support_mfa'));
     }
 
+    public static function requiredForWeb(User $user): bool
+    {
+        if ($user->role === 'admin' && app()->environment('local')) {
+            return config('roles.admin_web_mfa', true) !== false;
+        }
+
+        return self::required($user);
+    }
+
     public static function secret(): string
     {
         $text = '';
