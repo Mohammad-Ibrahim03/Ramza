@@ -9,7 +9,7 @@ final class VerifiedUserProvider extends EloquentUserProvider
     public function retrieveById($identifier)
     {
         $user = RoleIntegrity::verified(parent::retrieveById($identifier));
-        if ($user && StaffMfa::staff($user) && ((StaffMfa::required($user) && !StaffMfa::active($user)) || !$user->is_active
+        if ($user && StaffMfa::staff($user) && ((StaffMfa::requiredForWeb($user) && !StaffMfa::active($user)) || !$user->is_active
             || !hash_equals(StaffMfa::proof($user), (string) session('staff_proof')))) {
             return null;
         }

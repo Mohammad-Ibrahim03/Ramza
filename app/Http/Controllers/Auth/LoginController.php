@@ -95,7 +95,7 @@ class LoginController extends Controller
                 return $this->sendFailedLoginResponse($request);
             }
             $this->clearLoginAttempts($request);
-            if (!StaffMfa::required($user)) {
+            if (!StaffMfa::requiredForWeb($user)) {
                 $request->session()->forget('mfa');
                 $request->session()->put('staff_proof', StaffMfa::proof($user));
                 $this->guard()->login($user, false);
@@ -110,7 +110,7 @@ class LoginController extends Controller
 
         $pending = $this->pending($request, $portal);
         $user = $pending ? RoleIntegrity::verified(User::find($pending['id'])) : null;
-        if (!$user?->is_active || $user->role !== $portal || !StaffMfa::required($user)
+        if (!$user?->is_active || $user->role !== $portal || !StaffMfa::requiredForWeb($user)
             || !hash_equals($pending['session_marker'] ?? '', hash('sha256', (string) $user->remember_token))
             || !hash_equals($pending['proof'], StaffMfa::proof($user))) {
             $request->session()->forget("mfa.$portal");

@@ -11,6 +11,26 @@ class StaffMfaTest extends TestCase
 {
     use DatabaseTransactions;
 
+    public function test_admin_password_only_is_opt_in_for_local_web_sessions_only(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->app['env'] = 'local';
+        config(['roles.admin_web_mfa' => true]);
+        $this->assertTrue(MFA::requiredForWeb($admin));
+        config(['roles.admin_web_mfa' => false]);
+        $this->assertFalse(MFA::requiredForWeb($admin));
+        $this->assertTrue(MFA::required($admin));
+
+        foreach (['staging', 'production'] as $environment) {
+            $this->app['env'] = $environment;
+            $this->assertTrue(MFA::requiredForWeb($admin));
+        }
+        $this->app['env'] = 'testing';
+        $credentials = ['email' => $admin->email, 'password' => 'password'];
+        $this->post('/admin/login', $credentials)->assertRedirect('/admin/login');
+        $this->assertGuest();
+    }
+
     public function test_rfc_vectors(): void
     {
         foreach ([59 => '287082', 1111111109 => '081804', 1234567890 => '005924', 2000000000 => '279037'] as $t => $value) {
