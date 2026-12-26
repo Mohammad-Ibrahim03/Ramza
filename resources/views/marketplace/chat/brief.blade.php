@@ -35,7 +35,7 @@
                 @endforeach
             </fieldset>
         @endif
-        <button type="button" class="btn btn-primary" data-brief-generate>Explain what the client needs</button>
+        <button type="button" class="btn btn-primary" data-brief-generate>Generate project brief</button>
         <p class="mt-3" role="status" data-brief-status></p>
         <div data-brief-result></div>
         @if(auth()->id() === $conversation->freelancer_id)

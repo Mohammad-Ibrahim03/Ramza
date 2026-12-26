@@ -5,7 +5,10 @@
 @section('content')
 @include('marketplace.partials.account-cover', ['editable' => true])
 @include('marketplace.partials.edit-image', ['field' => 'avatar', 'heading' => 'Edit profile photo'])
-@if($company) @include('marketplace.partials.edit-image', ['field' => 'cover', 'heading' => 'Edit company cover']) @endif
+@if($account->role === 'client')
+    <div class="actions mb-4"><a class="btn btn-primary" href="{{ route('members.edit') }}">Edit {{ $company?'company':'client' }} profile</a>
+    <a class="btn btn-outline-primary" href="{{ route('account.member',$account) }}">View profile ↗</a></div>
+@endif
 <div class="tile-grid">
     <section class="panel">
         <h2>Profile settings</h2>
@@ -39,6 +42,7 @@
         </form>
     </section>
 </div>
+@include('marketplace.partials.display-settings')
 <section class="section panel" id="device-settings">
     <h2>Other devices</h2>
     <p>Keep this browser signed in. Sign out everywhere else and revoke all API tokens.</p>

@@ -15,14 +15,12 @@
             <div>
                 <dt>{{ $label }}</dt><dd>{{ filled($value) ? $value : 'Not set' }}</dd>
                 <div class="actions">
-                    <button type="button" class="btn btn-outline-primary" data-open-dialog="field-{{ $field }}" aria-label="Edit {{ $label }}">@include('layouts.partials.icon', ['icon' => 'edit']) Edit</button>
+                    <button type="button" class="btn btn-outline-primary" data-inline-toggle aria-expanded="false" aria-controls="field-{{ $field }}" aria-label="Edit {{ $label }}">@include('layouts.partials.icon', ['icon' => 'edit']) Edit</button>
                     @if($field === 'cv' && $profile->cv_url)
                         @include('marketplace.partials.delete-entry', ['dialogId'=>'remove-cv', 'entryLabel'=>'profile CV', 'deleteUrl'=>route('portfolio.cv.remove'), 'withIcon'=>true, 'deleteHint'=>'Earlier job applications keep their own copies.'])
                     @endif
                 </div>
-                <dialog class="operation-dialog" id="field-{{ $field }}" aria-labelledby="heading-{{ $field }}" @if($errors->has($field)) data-auto-dialog @endif>
-                    <form method="dialog" class="dialog-close"><button class="btn btn-outline-primary" aria-label="Close">&times;</button></form>
-                    <h3 id="heading-{{ $field }}">Edit {{ $label }}</h3>
+                <div class="inline-work-edit" id="field-{{ $field }}" data-inline-work @unless($errors->has($field)) hidden @endunless>
                     <form class="form-grid" method="POST" enctype="multipart/form-data" action="{{ route('portfolio.update') }}">@csrf @method('PATCH')
                         @if($field === 'cv')
                             <label>Replace CV (PDF)<input class="form-control" type="file" name="cv" accept=".pdf"></label>
@@ -39,7 +37,8 @@
                         @endif
                         <button class="btn btn-primary">Save {{ $label }}</button>
                     </form>
-                </dialog>
+                    <button type="button" class="btn btn-outline-primary mt-2" data-inline-close>Close</button>
+                </div>
             </div>
         @endforeach
     </dl>

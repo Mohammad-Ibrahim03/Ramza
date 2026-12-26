@@ -1,7 +1,11 @@
 {
-  "scripts": {"build":"esbuild index.js --bundle --minify --format=esm --outfile=../../public/js/studio-viewer.js"},
-  "dependencies" : {
+  "scripts": {
+    "build": "esbuild index.js --bundle --minify --format=esm --outfile=../../public/js/studio-viewer.js",
+    "postbuild": "node copy-proof-pdf.cjs"
+  },
+  "dependencies": {
     "esbuild": "^0.25.12",
+    "pdfjs-dist": "^5.7.284",
     "three": "^0.180.0"
   }
 }

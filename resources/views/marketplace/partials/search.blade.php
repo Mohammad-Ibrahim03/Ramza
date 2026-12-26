@@ -15,6 +15,7 @@
         <label>Category<select class="form-select" name="category"><option value="">All categories</option>@foreach($categories as $category)
             <option @selected(request('category') === $category)>{{ $category }}</option>@endforeach</select></label>
         <label>Sort by<select name="sort" class="form-select"><option value="rank">Best match</option><option value="rating" @selected(request('sort') === 'rating')>Rating</option></select></label>
+        <label>City<input class="form-control" name="city" maxlength="80" value="{{ request('city') }}" placeholder="All cities"></label>
         <label class="choice"><input type="checkbox" name="verified" value="1" @checked(request()->boolean('verified'))> Verified badge only</label>
     @endisset
     @if($reviewBrief ?? false)

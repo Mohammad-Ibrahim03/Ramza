@@ -1,0 +1,38 @@
+.buyer-page{display:grid;grid-template-columns:minmax(0,1fr);gap:1.3rem;container-type:inline-size;overflow-wrap:anywhere}
+.buyer-page .panel{margin:0;min-width:0;padding:clamp(18px,2.2vw,32px);border:1px solid var(--line);border-radius:24px;background-color:var(--surface)}
+.buyer-page .member-card{padding:0;overflow:hidden}
+.buyer-page .member-cover{height:clamp(140px,19cqw,260px)}
+.buyer-page [data-brand=dusk]{background:linear-gradient(125deg,#211632,#723f75,#e58d70)}
+.buyer-page [data-brand=forest]{background:linear-gradient(125deg,#122e3d,#245451,#8ab88f)}
+.buyer-page .member-identity{padding:0 clamp(16px,3vw,36px) 26px;align-items:center;flex-wrap:wrap}
+.buyer-page .member-portrait{align-self:flex-start;margin-top:-36px}
+.buyer-page .member-portrait .person-avatar{width:clamp(82px,11cqw,120px);height:auto;aspect-ratio:1;border:5px solid var(--surface)}
+.buyer-page .member-portrait img{width:100%;height:100%;object-fit:cover}
+.buyer-name{flex:1 1 240px;min-width:0}
+.buyer-page .buyer-name h1{font:700 clamp(1.65rem,3.6cqw,3rem)/1.1 var(--heading,sans-serif);letter-spacing:-.035em}
+.buyer-meta,.buyer-pair,.buyer-stats{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}
+.buyer-meta,.buyer-row small,.buyer-stats{font-size:.88rem;color:var(--muted)}
+.buyer-name .buyer-meta{margin-top:.65rem}
+.buyer-stats{align-items:stretch;gap:14px}
+.buyer-stats .panel{flex:1 1 135px;padding:20px}
+.buyer-stats strong{display:block;color:var(--text);font-size:clamp(1.2rem,2cqw,1.8rem);margin-top:6px}
+.buyer-layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(295px,1fr);gap:1.3rem;align-items:start}
+.buyer-column,.buyer-page .form-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:1.15rem;min-width:0}
+.buyer-page h2{font-size:1.35rem;font-weight:700;margin-bottom:.9rem}
+.buyer-pair{justify-content:space-between}
+.buyer-row{display:block;padding:1rem 0;border-top:1px solid var(--line)}
+.buyer-pair.buyer-row{display:flex}
+.buyer-row:last-child{padding-bottom:0}
+.buyer-row small{display:block;margin-top:6px}
+.buyer-page .message{white-space:pre-line;line-height:1.7;margin:.5rem 0}
+.buyer-page .form-grid label{min-width:0}
+.buyer-page .form-control,.buyer-page .form-select{margin-top:.4rem;resize:none;width:100%}
+.buyer-page label.buyer-option{display:flex;align-items:flex-start;gap:.7rem;cursor:pointer;font-weight:500}
+.buyer-option input{width:18px;height:18px;margin-top:3px;flex:none;accent-color:var(--accent)}
+@container(max-width:740px){.buyer-layout{grid-template-columns:minmax(0,1fr)}.buyer-page .member-identity{gap:10px}.buyer-page .buyer-name{flex-basis:100%}.buyer-stats .panel{padding:14px}.buyer-page .member-identity .btn{width:100%}.buyer-page .member-identity form{flex:1 1 100%}}
+@container(max-width:480px){.buyer-stats .panel{flex-basis:40%}.buyer-stats{gap:9px}.buyer-page .member-portrait{margin-bottom:-8px}}
+
+.commission-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr));gap:1.2rem;margin-block:1rem}
+.commission-grid .commission{display:flex;flex-direction:column;gap:.35rem;overflow-wrap:anywhere;min-width:0}
+.commission img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:16px;margin-bottom:.4rem}
+.commission small{font-weight:500;color:var(--text)}

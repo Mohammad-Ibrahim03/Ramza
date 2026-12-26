@@ -266,6 +266,26 @@ class PortfolioController extends Controller
         return back()->with('status', 'Service removed from your offers.');
     }
 
+    public function orderServices(Request $request)
+    {
+        $data = $request->validate(['order' => 'required|array|list|max:500', 'order.*' => 'required|integer|min:1|distinct']);
+        $ids = array_map('intval', $data['order']);
+        DB::transaction(function () use ($request, $ids) {
+            $offers = DB::table('freelancer_services')->where('freelancer_id', $request->user()->id);
+            $current = (clone $offers)->join('services', 'services.id', '=', 'freelancer_services.service_id')
+                ->where('services.is_active', true)->orderBy('service_id')->lockForUpdate()->pluck('service_id')->all();
+            $sorted = $ids;
+            sort($sorted, SORT_NUMERIC);
+            if ($sorted !== array_map('intval', $current)) {
+                throw ValidationException::withMessages(['order' => 'Services changed. Refresh and try again.']);
+            }
+            $cases = array_map(fn ($id, $position) => 'WHEN '.$id.' THEN '.($position + 1), $ids, array_keys($ids));
+            $offers->whereIn('service_id', $ids)->update(['display_order' => DB::raw('CASE service_id '.implode(' ', $cases).' END')]);
+        });
+
+        return back()->with('status', 'Service order saved.');
+    }
+
     public function price(Request $request)
     {
         $batch = $request->input('profile_section') === 'edit-profile-services';
@@ -288,27 +308,33 @@ class PortfolioController extends Controller
             $existing = DB::table('freelancer_services')->where('freelancer_id', $userId)
                 ->whereIn('service_id', array_keys($prices))->pluck('service_id')->flip();
             foreach ($prices as $id => $price) {
-                $field = (string) $id === (string) ($data['service_id'] ?? '') ? 'price_from_cents' : 'prices.'.$id;
-                if (!ctype_digit((string) $id) || ($field !== 'price_from_cents' && !$existing->has($id))) {
-                    throw ValidationException::withMessages([$field => 'This service is unavailable.']);
+                if (!ctype_digit((string) $id) || ((string) $id !== (string) ($data['service_id'] ?? '') && !$existing->has($id))) {
+                    throw ValidationException::withMessages(['prices' => 'This service is unavailable.']);
                 }
-                $service = Service::where('is_active', true)->lockForUpdate()->find($id);
+            }
+            $services = Service::where('is_active', true)->whereKey(array_keys($prices))
+                ->orderBy('id')->lockForUpdate()->get(['id', 'name', 'min_price_cents'])->keyBy('id');
+            $ordered = $plain = [];
+            foreach ($prices as $id => $price) {
+                $field = (string) $id === (string) ($data['service_id'] ?? '') ? 'price_from_cents' : 'prices.'.$id;
+                $service = $services->get($id);
                 if (!$service) {
                     throw ValidationException::withMessages([$field => 'This service is unavailable.']);
                 }
                 if ($price < $service->min_price_cents) {
                     throw ValidationException::withMessages([$field => 'Price for '.$service->name.' must be at least '.$service->min_price_cents.' cents.']);
                 }
-                $offer = [
-                    'freelancer_id' => $userId, 'service_id' => $service->id, 'price_from_cents' => $price,
-                ];
-                $columns = ['price_from_cents'];
+                $offer = ['freelancer_id' => $userId, 'service_id' => $id, 'price_from_cents' => $price];
                 if ($batch && array_key_exists($id, $data['display_orders'] ?? [])) {
-                    $offer['display_order'] = $data['display_orders'][$id] ?? 100001;
-                    $columns[] = 'display_order';
+                    $ordered[] = $offer + ['display_order' => $data['display_orders'][$id] ?? 100001];
+                } else {
+                    $plain[] = $offer;
                 }
-                DB::table('freelancer_services')->upsert($offer, ['freelancer_id', 'service_id'], $columns);
             }
+            // Keep the current order for price-only edits.
+            $key = ['freelancer_id', 'service_id'];
+            if ($ordered) DB::table('freelancer_services')->upsert($ordered, $key, ['price_from_cents', 'display_order']);
+            if ($plain) DB::table('freelancer_services')->upsert($plain, $key, ['price_from_cents']);
         });
 
         return back()->with('status', $batch ? 'Services saved.' : 'Service price saved.');

@@ -16,7 +16,7 @@
             ['subscriptions.index', 'Membership', 'billing'],
             ['support.index', 'Support', 'shield'],
         ] as [$destination, $label, $icon])
-            <a href="{{ route($destination) }}" aria-label="{{ $label }}" title="{{ $label }}"
+            <a draggable="false" data-menu-item="{{ $destination }}" href="{{ route($destination) }}" aria-label="{{ $label }}" title="{{ $label }}"
                 @if(request()->routeIs($destination) || ($destination === 'portfolio.edit' && request()->routeIs('portfolio.create', 'blocks.edit')) || ($destination === 'workspace.projects' && request()->routeIs('projects.*', 'proposals.*')) || ($destination === 'support.index' && request()->routeIs('tickets.*'))) aria-current="page" @endif>
                 @include('layouts.partials.icon', ['icon' => $icon])
                 <span class="freelancer-rail-label" aria-hidden="true">{{ $label }}</span>

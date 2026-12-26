@@ -18,13 +18,27 @@
                 sessionStorage.removeItem(key);
         }
     });
+    // Remember only a restorable editor on a same-tab reload.
+    const modalKey = prefix + 'dialog:' + location.pathname + location.search;
+    const editor = dialog => dialog?.id && [...dialog.querySelectorAll('form')].some(form => initialized.has(form));
+    window.addEventListener('pagehide', () => safe(() => {
+        const dialog = document.querySelector('dialog[open]');
+        if (editor(dialog)) sessionStorage.setItem(modalKey, dialog.id);
+        else sessionStorage.removeItem(modalKey);
+    }));
+    window.addEventListener('load', () => safe(() => {
+        const dialog = document.getElementById(sessionStorage.getItem(modalKey));
+        sessionStorage.removeItem(modalKey);
+        if (!confirmed && performance.getEntriesByType('navigation')[0]?.type === 'reload'
+            && editor(dialog) && !document.querySelector('dialog[open]')) dialog.showModal();
+    }));
     function setup(form) {
         if (initialized.has(form) || form.method !== 'post' || (form.querySelector('[type=password]') && !form.matches('[data-analytics=signup]')) ||
             form.matches('[data-no-draft]') || new URL(form.action).origin !== location.origin) return;
         const fields = editable(form);
         if (!fields.length || !fields.some(el => !['checkbox','radio'].includes(el.type))) return;
         const key = prefix + JSON.stringify([location.pathname, new URL(form.action).pathname, form.elements.kind?.value,
-            form.closest('dialog')?.id, form.id, form.elements._method?.value, form.elements.account_type?.value, fields.map(el => el.name)]);
+            form.closest('dialog,[data-inline-work],[data-editor]')?.id, form.id, form.elements._method?.value, form.elements.account_type?.value, fields.map(el => el.name)]);
         const get = el => ['checkbox','radio'].includes(el.type) ? el.checked :
             el.multiple ? [...el.selectedOptions].map(o => o.value) : el.value;
         let old = safe(() => JSON.parse(sessionStorage.getItem(key)));
@@ -37,6 +51,7 @@
         const initial = fields.map(get);
         const id = old?.id || Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,'0')).join('');
         if (old) {
+            if (form.closest('[data-inline-profile]') && performance.getEntriesByType('navigation')[0]?.type === 'reload') form.closest('[data-inline-profile]').open = true;
             fields.forEach((el,i) => {
                 const v = old.values[i];
                 if (el.multiple && Array.isArray(v)) {

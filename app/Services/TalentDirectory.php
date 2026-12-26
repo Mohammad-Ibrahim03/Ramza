@@ -29,6 +29,9 @@ final class TalentDirectory
             $name = strtr(preg_replace('/\s+/u', ' ', trim($data['name'])), ['!' => '!!', '%' => '!%', '_' => '!_']);
             $query->whereRaw("LOWER(full_name) LIKE LOWER(?) ESCAPE '!'", ['%'.$name.'%']);
         }
+        if (filled($data['city'] ?? null)) {
+            $query->where('city', trim($data['city']));
+        }
         if (! empty($data['category'])) {
             $query->whereExists(function ($query) use ($data) {
                 $query->selectRaw('1')->from('freelancer_services')->join('services', 'services.id', '=', 'freelancer_services.service_id')

@@ -29,12 +29,14 @@ class TicketController extends Controller
     public function show(Request $request, Ticket $ticket, PaymentLedger $ledger)
     {
         $project = $this->authorizeTicket($request, $ticket);
-        $project->load(['proposal.invoice', 'client', 'freelancer']);
+        $project->load('proposal.invoice');
+        $participants = \App\Models\User::whereKey([$project->client_id, $project->freelancer_id])->get()->keyBy('id');
+        $project->setRelation('client', $participants->get($project->client_id));
+        $project->setRelation('freelancer', $participants->get($project->freelancer_id));
         $proposal = $project->proposal;
         $invoice = $proposal->invoice;
         abort_unless($invoice, 404);
         $service = Service::whereKey($proposal->service_id)->value('name');
-        $participants = collect([$project->client, $project->freelancer])->keyBy('id');
         $payments = Payment::where('project_id', $project->id)->whereIn('kind', ['deposit', 'final', 'refund'])
             ->latest('created_at')->paginate(10, ['*'], 'payments_page')->withQueryString();
         $messages = Message::with('sender')->where('ticket_id', $ticket->id)
@@ -58,6 +60,10 @@ class TicketController extends Controller
                 'Client' => $this->participantHistory($project->client_id, $archive->client_filed, $archive->client_received),
                 'Freelancer' => $this->participantHistory($project->freelancer_id, $archive->freelancer_filed, $archive->freelancer_received),
             ];
+            // Load both pages together without dropping reports that appear on both sides.
+            $reports = $data['history']['Client']->reports->getCollection()
+                ->concat($data['history']['Freelancer']->reports->getCollection());
+            $reports->load(['actor:id,full_name', 'moderationDecision']);
             $data['deliveryRecords'] = \App\Models\Deliverable::where('project_id', $project->id)->count();
             $data['caseHighlights'] = $messages->onFirstPage()
                 ? $messages->getCollection()->take(3)
@@ -138,7 +144,7 @@ class TicketController extends Controller
             ->selectRaw("COUNT(CASE WHEN md.decision = 'restore_comment' THEN 1 END) AS restored")
             ->selectRaw('COUNT(CASE WHEN md.decision IS NULL THEN 1 END) AS pending')->toBase()->first();
         $stats->reports = $reports->leftJoin('users as authors', 'authors.id', '=', 'reviews.reviewer_id')
-            ->with(['actor', 'moderationDecision'])->latest('audit_logs.id')
+            ->latest('audit_logs.id')
             ->paginate(6, ['audit_logs.*', 'authors.full_name as author_name', 'reviews.project_id'], 'reports_'.$userId);
         return (object) array_merge((array) $stats, (array) $counts);
     }

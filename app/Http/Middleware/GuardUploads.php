@@ -17,6 +17,7 @@ class GuardUploads
     {
         $files = Arr::dot($request->allFiles());
         abort_if(count($files) > 12, 413, 'Too many files in one request.');
+        $imageTypes = ['jpg' => IMAGETYPE_JPEG, 'jpeg' => IMAGETYPE_JPEG, 'png' => IMAGETYPE_PNG, 'webp' => IMAGETYPE_WEBP];
         foreach ($files as $field => $file) {
             if (! $file instanceof UploadedFile || ! $file->isValid()) {
                 $this->reject($field);
@@ -25,6 +26,13 @@ class GuardUploads
             if (! in_array($ext, ['jpg','jpeg','png','webp','mp4','webm','mp3','wav','ogg','m4a','glb','pdf','zip'], true)
                 || $file->getSize() > 30 * 1024 * 1024) {
                 $this->reject($field);
+            }
+            if (isset($imageTypes[$ext])) {
+                // Reject invalid headers and oversized rasters before decoding pixels.
+                $image = @getimagesize($file->getRealPath());
+                if (! $image || $image[2] !== $imageTypes[$ext] || $image[0] * $image[1] > 50000000) {
+                    $this->reject($field);
+                }
             }
             if ($ext === 'zip') {
                 $this->archive($file, $field);
@@ -84,17 +92,31 @@ class GuardUploads
         $unavailable = 'File scanning is unavailable. Please retry later.';
         abort_unless($binary && is_file($binary) && is_executable($binary), 503, $unavailable);
         $paths = array_map(static fn (UploadedFile $file) => $file->getRealPath(), array_values($files));
-        $process = new Process([$binary, '--no-summary', '--alert-exceeds-max=yes', '--max-filesize=100M', '--max-scansize=150M', ...$paths]);
-        $process->disableOutput()->setTimeout(30);
+        // Artisan serve can omit TEMP/TMP. ClamAV needs writable scratch space for archives.
+        $scratch = storage_path('app/private/clam-tmp');
+        if ((!is_dir($scratch) && !@mkdir($scratch, 0700, true) && !is_dir($scratch)) || !is_writable($scratch)) {
+            logger()->warning('Upload scanner temporary directory unavailable');
+            abort(503, $unavailable);
+        }
+        $process = new Process([$binary, '--tempdir='.$scratch, '--no-summary', '--alert-exceeds-max=yes', '--max-filesize=100M', '--max-scansize=150M', ...$paths]);
+        // Local clamscan loads its signature database on every invocation.
+        $timeout = app()->environment('local') ? 90 : 30;
+        $process->disableOutput()->setTimeout($timeout);
         try {
             $code = $process->run();
-        } catch (\Symfony\Component\Process\Exception\ExceptionInterface) {
+        } catch (\Symfony\Component\Process\Exception\ExceptionInterface $error) {
+            logger()->warning('Upload scanner did not finish', [
+                'reason' => $error::class, 'timeout_seconds' => $timeout,
+            ]);
             abort(503, $unavailable);
         }
         if ($code === 1) {
             $this->reject(array_key_first($files));
         }
-        abort_unless($code === 0, 503, $unavailable);
+        if ($code !== 0) {
+            logger()->warning('Upload scanner unavailable', ['exit_code' => $code]);
+            abort(503, $unavailable);
+        }
     }
 
     private function reject(string $field): never

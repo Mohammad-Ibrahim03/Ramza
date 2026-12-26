@@ -9,6 +9,37 @@ use Illuminate\Support\Facades\DB;
 
 final class LandingHighlights
 {
+    public function reels(): array
+    {
+        $reels = config('landing-reels');
+        $works = PortfolioItem::withTrashed()
+            ->join('users as u', 'u.id', '=', 'portfolio_items.freelancer_id')
+            ->join('freelancer_profiles as f', 'f.user_id', '=', 'u.id')
+            ->whereIn('portfolio_items.id', array_column($reels, 'work_id'))
+            ->get(['portfolio_items.*', 'f.profile_slug', 'u.full_name', 'u.is_active', 'u.role'])
+            ->keyBy('id');
+
+        foreach ($reels as $slug => $reel) {
+            $item = $works->get($reel['work_id']);
+            if (!$item) {
+                continue; // Standalone demo installations without the optional portfolio seed.
+            }
+            if ($item->trashed() || !$item->is_public || !$item->is_active || $item->role !== 'freelancer'
+                || !$item->isDemoReel() || $item->media_url !== "/demo-media/$slug.webm" || $item->storage_path) {
+                unset($reels[$slug]);
+                continue;
+            }
+            $reels[$slug]['title'] = $item->title;
+            $reels[$slug]['creator'] = $item->full_name;
+            $reels[$slug]['project'] = route('talent.short', [
+                $item->profile_slug, 'section' => 'portfolio', 'work' => $item->id,
+            ], false);
+            $reels[$slug]['video'] = route('portfolio.reel', $item, false);
+        }
+
+        return $reels;
+    }
+
     public function warm(): void
     {
         if (!Cache::has('landing:star-work:v2')) {

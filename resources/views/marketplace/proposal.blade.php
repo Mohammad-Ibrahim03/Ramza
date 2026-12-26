@@ -17,7 +17,7 @@
 @include('marketplace.partials.freelancer-page-stats')
 <section class="panel section">
     <h2>Parties</h2>
-    <dl class="contract-details"><div><dt>Client</dt><dd>{{ $client }}@if($company) · {{ $company }}@endif</dd></div>
+    <dl class="contract-details"><div><dt>Client</dt><dd><a class="text-link" href="{{ route('account.member',$conversation->client_id) }}">{{ $client }}@if($company) · {{ $company }}@endif</a></dd></div>
         <div><dt>Freelancer</dt><dd>{{ $freelancer }}</dd></div></dl>
     <h2>Scope of work</h2>
     @foreach($proposal->requirements as $requirement)<p class="message">{{ $requirement['task'] }}</p>@endforeach

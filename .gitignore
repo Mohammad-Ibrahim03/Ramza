@@ -29,3 +29,13 @@ yarn-error.log
 /resources/viewer/node_modules/
 /storage/browser-check/
 /storage/mary-tools/
+/storage/tayf/
+/storage/saha/
+/storage/framework/ramza-local.pid
+/RAMZA-Defense/
+/RAMZA-*.zip
+/docs/RAMZA-Review/
+/docs/RAMZA-Review.zip
+/docs/RAMZA-PDF/
+/.postman/
+/postman/globals/

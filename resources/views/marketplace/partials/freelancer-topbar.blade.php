@@ -18,7 +18,7 @@
             </summary>
             <div class="nav-account-menu">
                 @include('layouts.partials.theme-switch', ['inMenu' => true])
-                <a href="{{ \App\Support\ProfileUrl::to($viewer->id) }}">@include('layouts.partials.icon', ['icon' => 'profile']) Profile</a>
+                @include('layouts.partials.profile-link', ['viewer' => auth()->user()])
                 <a href="{{ route('portfolio.edit') }}">@include('layouts.partials.icon', ['icon' => 'catalog']) My work</a>
                 <form method="POST" action="{{ route('logout') }}">@csrf <button type="submit">@include('layouts.partials.icon', ['icon' => 'logout']) Log out</button></form>
             </div>

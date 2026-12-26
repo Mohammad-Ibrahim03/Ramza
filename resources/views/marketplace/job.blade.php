@@ -66,7 +66,7 @@
                 </section>
             @endif
     @if($job->client_id === auth()->id())
-        <button class="btn btn-outline-primary" type="button" data-open-dialog="edit-opening">@include('layouts.partials.icon', ['icon'=>'edit']) Edit opening</button>
+        <button class="btn btn-outline-primary" type="button" data-editor-toggle="edit-opening" aria-controls="edit-opening" aria-expanded="false">@include('layouts.partials.icon', ['icon'=>'edit']) Edit opening</button>
         @include('marketplace.partials.job-form', ['openingJob' => $job])
         @include('marketplace.partials.delete-entry', ['dialogId' => 'delete-opening', 'deleteUrl' => route('jobs.destroy', $job), 'entryLabel' => 'opening', 'withIcon'=>true])
     @endif

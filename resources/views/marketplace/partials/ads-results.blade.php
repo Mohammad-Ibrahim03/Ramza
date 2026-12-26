@@ -23,7 +23,7 @@
                 @if($ad->starts_at)<p>Starts @include('layouts.partials.local-time', ['value' => $ad->starts_at])</p>@endif
                 @if($ad->ends_at)<p>Ends @include('layouts.partials.local-time', ['value' => $ad->ends_at])</p>@endif
                 <div class="actions">
-                    <button class="btn btn-outline-primary" type="button" data-open-dialog="edit-ad-{{ $ad->id }}">Edit ad</button>
+                    <button class="btn btn-outline-primary" type="button" data-editor-toggle="edit-ad-{{ $ad->id }}" aria-controls="edit-ad-{{ $ad->id }}" aria-expanded="false">Edit ad</button>
                     @include('marketplace.partials.delete-entry', ['dialogId' => 'delete-ad-'.$ad->id, 'deleteUrl' => route('admin.ads.destroy', $ad), 'entryLabel' => 'ad'])
                 </div>
                 @include('marketplace.admin.ad-editor', ['dialogId' => 'edit-ad-'.$ad->id])

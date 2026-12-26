@@ -12,6 +12,22 @@ class AdminMarketplaceApiTest extends TestCase
 {
     use DatabaseTransactions;
 
+    public function test_external_origin_does_not_grant_admin_access(): void
+    {
+        $admin = User::factory()->admin()->create();
+        foreach (['client', 'freelancer', 'support'] as $role) {
+            app('auth')->forgetGuards();
+            $member = User::factory()->create(compact('role'));
+            $this->withToken($member->createToken('outside', ['ramza:read'])->plainTextToken)
+                ->getJson('/api/admin/users', ['Origin' => 'https://example.org'])
+                ->assertNotFound()->assertDontSee($admin->email)->assertJsonMissingPath('data');
+        }
+        app('auth')->forgetGuards();
+        $response = $this->withToken($this->staffToken($admin, 'ramza:admin'))
+            ->getJson('/api/admin/dashboard')->assertOk();
+        $this->assertTrue($response->headers->hasCacheControlDirective('no-store'));
+    }
+
     public function test_admin_api_uses_existing_accounts_and_catalogue(): void
     {
         $admin = User::factory()->admin()->create();

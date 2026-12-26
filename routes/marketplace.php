@@ -25,6 +25,8 @@ Route::get('/portfolio/covers/{item}', [PortfolioMediaController::class, 'cover'
 Route::get('/portfolio/media/{item}', [PortfolioMediaController::class, 'show'])->middleware('throttle:60,1,portfolio.media')->name('portfolio.media');
 Route::get('/portfolio/reels/{item}', [PortfolioMediaController::class, 'reel'])->whereUuid('item')
     ->middleware('throttle:60,1,portfolio.reel')->name('portfolio.reel');
+Route::get('/members/@{slug}', [\App\Http\Controllers\MemberController::class, 'named'])->where('slug','[a-z0-9-]+')->middleware('throttle:60,1,member.view')->name('members.named');
+Route::get('/members/@{slug}/{image}', [\App\Http\Controllers\MemberController::class, 'image'])->whereIn('image',['avatar','cover'])->middleware('throttle:120,1,member.images')->name('members.image');
 Route::get('/accounts/{user}/avatar', [AccountController::class, 'avatar'])->middleware('throttle:120,1,account.avatar')->name('account.avatar');
 Route::get('/accounts/{user}/portfolio-cover', [AccountController::class, 'cover'])->middleware('throttle:120,1,account.portfolio-cover')->name('account.portfolio-cover');
 Route::get('/portfolio/{profile}/cv', [PortfolioController::class, 'cv'])->middleware('throttle:20,1,portfolio.cv')->name('portfolio.cv');
@@ -45,6 +47,12 @@ Route::middleware(['auth', 'role:client,freelancer'])->group(function () {
     Route::get('/proposals/{proposal}/invoice.pdf', [ProposalController::class, 'download'])->defaults('document', 'invoice')
         ->middleware('throttle:8,1,invoices.pdf')->name('invoices.pdf');
     Route::get('/projects/{project}', [ProjectController::class, 'show'])->name('projects.show');
+    Route::post('/projects/{project}/proof', [\App\Http\Controllers\ProjectProofController::class, 'store'])
+        ->middleware('throttle:16,1,projects.proof.store')->name('projects.proof.store');
+    Route::delete('/projects/{project}/proof/{proof}', [\App\Http\Controllers\ProjectProofController::class, 'destroy'])
+        ->middleware('throttle:20,1,projects.proof.destroy')->name('projects.proof.destroy');
+    Route::get('/projects/{project}/proof', [\App\Http\Controllers\ProjectProofController::class, 'show'])
+        ->middleware(['signed','throttle:180,1,projects.proof'])->name('projects.proof');
     Route::get('/projects/{project}/files/{deliverable}', [ProjectController::class, 'download'])->middleware(['signed', 'throttle:20,1,projects.download'])->name('projects.download');
     Route::get('/projects/{project}/preview/{deliverable}', [ProjectController::class, 'preview'])->middleware(['signed', 'throttle:40,1,projects.preview'])->name('projects.preview');
     Route::post('/projects/{project}/cancel', [ProjectController::class, 'cancel'])->name('projects.cancel');
@@ -114,6 +122,7 @@ Route::middleware(['auth', 'role:freelancer'])->group(function () {
     Route::patch('/my-work/items/{item}', [PortfolioController::class, 'visibility'])->name('portfolio.visibility');
     Route::patch('/my-work/items/{item}/details', [PortfolioController::class, 'updateItem'])->name('portfolio.items.update');
     Route::delete('/my-work/items/{item}', [PortfolioController::class, 'destroyItem'])->name('portfolio.items.destroy');
+    Route::patch('/my-work/service-order', [PortfolioController::class, 'orderServices'])->middleware('throttle:10,1,portfolio.order')->name('portfolio.order');
     Route::post('/my-work/prices', [PortfolioController::class, 'price'])->middleware('throttle:10,1,portfolio.price')->name('portfolio.price');
     Route::delete('/my-work/services/{service}', [PortfolioController::class, 'removeService'])->whereNumber('service')->name('portfolio.services.destroy');
     Route::patch('/jobs/{job}/applications/{application}', [JobBoardController::class, 'editApplication'])->middleware('throttle:10,1,jobs.apply')->name('jobs.application.update');
@@ -124,8 +133,12 @@ Route::middleware(['auth', 'role:freelancer'])->group(function () {
 
 Route::middleware(['auth', 'role'])->group(function () {
     Route::get('/account', [AccountController::class, 'show'])->name('account.show');
-    Route::get('/members/{user}', [AccountController::class, 'member'])->name('account.member');
+    Route::get('/members/{user}', [\App\Http\Controllers\MemberController::class, 'show'])->whereUuid('user')->name('account.member');
+    Route::get('/account/member-profile', [\App\Http\Controllers\MemberController::class, 'edit'])->middleware('role:client')->name('members.edit');
+    Route::patch('/account/member-profile', [\App\Http\Controllers\MemberController::class, 'update'])->middleware(['role:client','throttle:10,1,member.edit'])->name('members.update');
+    Route::post('/members/{user}/contact', [\App\Http\Controllers\MemberController::class, 'contact'])->middleware(['role:freelancer','throttle:6,1,member.contact'])->name('members.contact');
     Route::get('/members/{user}/cover', [AccountController::class, 'cover'])->name('account.cover');
+    Route::patch('/account/display', [AccountController::class, 'display'])->middleware('throttle:10,1,account.display')->name('account.display');
     Route::patch('/account', [AccountController::class, 'update'])->middleware('throttle:10,1,account.update')->name('account.update');
     Route::post('/account/logout-others', [AccountController::class, 'logoutOthers'])->middleware('throttle:5,1,account.logout-others')->name('account.logout-others');
     Route::patch('/account/password', [AccountController::class, 'password'])->middleware('throttle:6,1,account.password')->name('account.password');

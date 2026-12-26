@@ -33,6 +33,7 @@ class AccountDataController extends Controller
         $data = [
             'account' => $user->only(['id', 'email', 'full_name', 'role', 'country', 'locale', 'timezone', 'created_at']),
             'company' => ClientProfile::find($id),
+            'member_profile' => $user->role === 'client' ? $user->only(['member_slug','member_details','member_views']) : null,
             'freelancer' => FreelancerProfile::find($id)?->makeHidden(['cv_url', 'search_embedding']),
             'applications' => Application::where('applicant_email', $user->email)
                 ->get(['id', 'kind', 'portfolio_url', 'status', 'submitted_at', 'due_at', 'decided_at', 'barred_until', 'reject_reason']),

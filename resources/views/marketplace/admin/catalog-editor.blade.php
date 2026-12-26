@@ -1,8 +1,8 @@
-<dialog class="operation-dialog admin-catalog-dialog" id="{{ $editorId }}" @if($isPlan && old('plan_editor') === $editorId && $errors->any()) data-auto-dialog @endif aria-label="{{ $entry ? 'Edit' : 'Add' }} {{ $kind }}">
-    <form method="dialog" class="dialog-close"><button class="btn btn-outline-primary" aria-label="Close">&times;</button></form>
+<section id="{{ $editorId }}" data-editor @if($errors->any() && (old('plan_editor') === $editorId || old('service_editor') === $editorId)) data-errors @endif>
+    <h2 tabindex="-1">{{ $entry ? 'Edit' : 'Add' }} {{ $kind }}</h2>
     @if($isPlan)
         @include('marketplace.partials.plan-form', ['plan' => $entry])
     @else
         @include('marketplace.partials.service-form', ['service' => $entry])
     @endif
-</dialog>
+</section>

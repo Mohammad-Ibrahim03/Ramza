@@ -2,7 +2,7 @@
     const lab = document.querySelector('.cv-lab');
     if (!lab) return;
     const get = key => lab.querySelector('[data-' + key + ']');
-    const form = lab.querySelector('form');
+    const form = lab.querySelector('.cv-editor');
     const inputs = [...form.querySelectorAll('[data-field]')];
     const paper = lab.querySelector('.cv-paper');
     const status = get('status');
@@ -11,6 +11,28 @@
     const field = name => form.elements.namedItem(name);
     const value = name => field(name).value.trim();
     const csrf = field('_token').value;
+
+    const panels = [...form.querySelectorAll(':scope > section')];
+    const pageFor = el => panels.indexOf(el.closest('section')) < 2 ? 0 : 1;
+    const pageKey = 'ramza:forms:' + document.querySelector('script[data-session]').dataset.session + ':cv-step';
+    function step(page, scroll = true) {
+        panels.forEach(panel => panel.hidden = pageFor(panel) !== page);
+        get('steps').hidden = false;
+        get('step').textContent = page ? '2 / 2 · Work and skills' : '1 / 2 · Basics';
+        get('back').hidden = !page;
+        get('next').hidden = !!page;
+        get('export').hidden = !page;
+        try { sessionStorage.setItem(pageKey, String(page)); } catch {}
+        if (scroll) form.scrollIntoView({block: 'start'});
+    }
+    get('back').onclick = () => step(0);
+    get('next').onclick = () => {
+        if (inputs.filter(el => !pageFor(el)).every(el => el.reportValidity())) step(1);
+    };
+    form.addEventListener('invalid', e => step(pageFor(e.target), false), true);
+    let page = 0;
+    try { if (performance.getEntriesByType('navigation')[0]?.type === 'reload' && sessionStorage.getItem(pageKey) === '1') page = 1; } catch {}
+    step(page, false);
 
     function projectParts(text) {
         if (text.includes('\n')) return text.split('\n').map(line => line.trim());
@@ -24,6 +46,7 @@
         get('ring').style.strokeDasharray = (100*(inputs.length-missing.length)/inputs.length)+' 100';
         get('missing').textContent = missing.length ? 'Still blank. Only name and email are required.' : 'All fields filled. Check dates, contact details and spelling.';
         get('gaps').replaceChildren(...missing.map(el=>button(el.dataset.field,()=>{
+            step(pageFor(el), false);
             if(el.name==='skills') return get('new-skill').focus();
             if(el.closest('details')) el.closest('details').open=true;
             if(el.hidden) el.parentElement.querySelector('button').click();
@@ -157,6 +180,8 @@
         const controls = lab.querySelectorAll('[data-import],[data-read-current]');
         controls.forEach(el=>el.disabled=true);
         suggestions.replaceChildren();
+        get('alternatives').hidden = true;
+
         readStatus.textContent = 'Reading CV…';
         try {
             const response = await post(lab.dataset.reader,body);
@@ -182,14 +207,21 @@
                     use.type = 'button';
                     use.className = 'btn btn-outline-primary';
                     use.textContent = 'Use ' + input.dataset.field.toLowerCase();
-                    use.onclick = () => {input.value=text;row.remove();preview()};
+                    use.onclick = () => {input.value=text;row.remove();
+                        if (!suggestions.childElementCount) {
+                            get('alternatives').hidden = true;
+                            readStatus.textContent = 'All suggestions applied. Review your CV before exporting.';
+                            suggestions.textContent = 'All suggestions applied.';
+                        }
+                        get('alternatives').textContent = 'Suggestions (' + suggestions.childElementCount + ')';preview()};
                     row.append(use);
                 } else copy.prepend('Too long. Copy the parts you need.\n');
                 suggestions.append(row);
             }
             preview();
-            suggestions.hidden = !suggestions.childElementCount;
-            readStatus.textContent = filled + ' blank fields filled. Check the extracted text before exporting.' + (suggestions.hidden?'':' Review alternatives below.');
+            get('alternatives').hidden = suggestions.hidden = !suggestions.childElementCount;
+            get('alternatives').textContent = 'Suggestions (' + suggestions.childElementCount + ')';
+            readStatus.textContent = filled + ' blank fields filled. Check the extracted text before exporting.' + (suggestions.hidden?'':' Open Suggestions to compare.');
         } catch(error) {readStatus.textContent = error.message;}
         finally {controls.forEach(el=>el.disabled=false);}
     }

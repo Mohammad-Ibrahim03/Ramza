@@ -67,6 +67,9 @@ final class PageMetadata
                 $description = 'Explore projects and selected work by '.$user->full_name.' on RAMZA.';
                 $canonical = ProfileUrl::to([$user->id, 'section' => 'portfolio'] + ($page > 1 ? ['page' => $page] : []));
             } else {
+                if (request('section') === 'overview' && (\App\Support\DisplayPreferences::read($user)['start'] ?? '') === 'portfolio') {
+                    $canonical = ProfileUrl::to([$user->id, 'section' => 'overview']);
+                }
                 $type = 'ProfilePage';
                 $title .= ' · '.($profile->headline ?: 'Creative freelancer');
                 $description = $profile->bio ?: 'Explore services, portfolio and client reviews for '.$user->full_name.' on RAMZA.';

@@ -30,17 +30,14 @@
         ],
     ];
 @endphp
-<dialog class="terms-dialog glass-surface job-editor" id="{{ $dialog }}" aria-labelledby="{{ $dialog }}-heading" @if($errors->any()) data-auto-dialog @endif>
-    <div class="terms-dialog-header">
-        <h2 id="{{ $dialog }}-heading">{{ $openingJob ? 'Edit opening' : 'Post an opening' }}</h2>
-        <form method="dialog"><button class="round-arrow" aria-label="Close job form">&times;</button></form>
-    </div>
-    <form class="terms-dialog-body form-grid" method="POST" action="{{ $openingJob ? route('jobs.update', $openingJob) : route('jobs.store') }}">
+<section class="panel job-editor" id="{{ $dialog }}" aria-labelledby="{{ $dialog }}-heading" data-editor @if($errors->any()) data-errors @endif>
+    <h2 tabindex="-1" id="{{ $dialog }}-heading">{{ $openingJob ? 'Edit opening' : 'Post an opening' }}</h2>
+    <form class="form-grid" method="POST" action="{{ $openingJob ? route('jobs.update', $openingJob) : route('jobs.store') }}">
         @csrf
         @if($openingJob) @method('PATCH') @endif
         <small>Only the job title and overview are required. Empty sections stay hidden.</small>
         @foreach($blocks as $heading => $inputs)
-            <fieldset>
+            <fieldset data-stage="{{ intdiv($loop->index, 2) }}">
                 <legend>{{ $heading }}</legend>
                 @foreach($inputs as $name => $spec)
                     @php
@@ -63,6 +60,6 @@
                 @endforeach
             </fieldset>
         @endforeach
-        <button class="btn btn-primary">{{ $openingJob ? 'Save changes' : 'Post job' }}</button>
+        <button class="btn btn-primary" data-finish>{{ $openingJob ? 'Save changes' : 'Post job' }}</button>
     </form>
-</dialog>
+</section>

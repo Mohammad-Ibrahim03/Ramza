@@ -32,6 +32,115 @@ class MarketplaceFlowTest extends TestCase
         Storage::fake('local');
     }
 
+    public function test_only_participants_can_view_flattened_proofs_without_releasing_the_original(): void
+    {
+        $client = $this->user('martin');
+        $owner = $this->user('mohammed');
+        $project = $this->approve();
+        $store = route('projects.proof.store', $project);
+        $this->actingAs($owner)->post($store)->assertNotFound();
+        $this->actingAs($client)->post(route('projects.pay', $project), ['kind'=>'deposit'])->assertRedirect();
+        $this->post($store)->assertNotFound();
+        $this->actingAs($owner)->get(route('projects.show', $project))->assertOk()->assertSee('Add preview');
+        $this->post($store, ['frames'=>UploadedFile::fake()->create('model.glb', 10)])->assertSessionHasErrors('frames');
+        $frames = UploadedFile::fake()->image('frames.jpg', 2304, 2304);
+        $hash = hash_file('sha256', $frames->getRealPath());
+        $this->post($store, ['frames'=>$frames])->assertSessionHasNoErrors()->assertRedirect();
+        $items = app(\App\Services\ProjectProofs::class)->all($project);
+        $id = array_key_first($items);
+        $url = URL::temporarySignedRoute('projects.proof', now()->addMinutes(15), [$project,'proof'=>$id,'revision'=>$items[$id]['revision']]);
+        $this->actingAs($client)->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->get(route('projects.show', $project))->assertOk()->assertSee('Drag to rotate')->assertDontSee('Preview angle')->assertDontSee('Add preview');
+        $this->get(route('projects.proof', $project))->assertNotFound();
+        $this->actingAs($this->user('lina'))->get($url)->assertNotFound();
+        $path = $items[$id]['files'][0];
+        $this->assertNotSame($hash, hash('sha256', Storage::disk('local')->get($path)));
+        $this->assertSame('in_progress', $project->fresh()->status);
+        $this->assertFalse(Deliverable::where('project_id', $project->id)->exists());
+        $this->travel(16)->minutes();
+        $this->actingAs($client)->get($url)->assertNotFound();
+    }
+
+    public function test_preview_gallery_preserves_legacy_and_locks_at_delivery(): void
+    {
+        $project = $this->approve();
+        $client = $this->user('martin');
+        $owner = $this->user('mohammed');
+        $this->actingAs($client)->post(route('projects.pay', $project), ['kind'=>'deposit'])->assertRedirect();
+        $gallery = app(\App\Services\ProjectProofs::class);
+        $disk = Storage::disk('local');
+        $legacy = $gallery->legacy($project);
+        $disk->put($legacy, 'old sheet');
+        $oldUrl = URL::temporarySignedRoute('projects.proof', now()->addMinutes(10), [$project]);
+        $this->get($oldUrl)->assertOk();
+        $store = route('projects.proof.store', $project);
+        $sample = 'The first line only. The second is private.';
+        $this->actingAs($owner)->post($store, ['kind'=>'text','sample'=>$sample])->assertSessionHasNoErrors();
+        $items = $gallery->all($project);
+        $this->assertCount(2, $items);
+        $id = array_key_last($items);
+        $file = $items[$id]['files'][0];
+        $this->assertStringNotContainsString('private', $disk->get($file));
+        $edit = ['proof'=>$id,'revision'=>$items[$id]['revision'],'title'=>'Revised'];
+        $delete = route('projects.proof.destroy', [$project,$id]);
+        $url = URL::temporarySignedRoute('projects.proof', now()->addMinutes(10), [$project]+$edit);
+        $response = $this->actingAs($client)->get($url)->assertOk();
+        foreach (['private','no-store'] as $directive) {
+            $this->assertTrue($response->headers->hasCacheControlDirective($directive));
+        }
+        $this->delete($delete, $edit)->assertNotFound();
+        $this->post($store, $edit+['rename'=>1])->assertNotFound();
+        $this->actingAs($owner)->post($store, $edit+['rename'=>1])->assertSessionHasNoErrors();
+        $this->get($url)->assertNotFound();
+        $this->assertSame('Revised', $gallery->all($project)[$id]['title']);
+        $this->delete($delete, $edit)->assertSessionHasErrors('proof');
+        $this->flushSession();
+        $edit['revision'] = $gallery->all($project)[$id]['revision'];
+        $this->actingAs($owner)->post($store, $edit+['kind'=>'image','media'=>UploadedFile::fake()->image('cover.jpg', 800, 600)])->assertSessionHasNoErrors();
+        $disk->assertMissing($file);
+        $current = $gallery->all($project)[$id];
+        $edit['revision'] = $current['revision'];
+        $url = URL::temporarySignedRoute('projects.proof', now()->addMinutes(10), [$project]+$edit);
+        $this->get($url)->assertOk();
+        $this->delete($delete, $edit)->assertRedirect();
+        $disk->assertMissing($current['files'][0]);
+        $this->get($url)->assertNotFound();
+        $this->get($oldUrl)->assertOk();
+        $project->refresh()->forceFill(['status'=>'delivered'])->save();
+        $this->post($store, ['kind'=>'text','sample'=>$sample])->assertNotFound();
+        $this->post($store, ['proof'=>'legacy','revision'=>'legacy','rename'=>1,'title'=>'New'])->assertNotFound();
+        $this->delete(route('projects.proof.destroy', [$project,'legacy']), ['revision'=>'legacy'])->assertNotFound();
+        $this->assertSame('old sheet', $disk->get($legacy));
+    }
+
+    public function test_document_panorama_and_archive_previews_store_only_derivatives(): void
+    {
+        $project = $this->approve();
+        $this->actingAs($this->user('martin'))->post(route('projects.pay', $project), ['kind'=>'deposit'])->assertRedirect();
+        $this->actingAs($this->user('mohammed'));
+        $store = route('projects.proof.store', $project);
+        $path = Storage::disk('local')->path('bundle.zip');
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($path, \ZipArchive::CREATE));
+        $zip->addFromString('private/logo.svg', 'original-design');
+        $zip->close();
+        $archive = new UploadedFile($path, 'bundle.zip', null, null, true);
+        $this->post($store, ['kind'=>'zip','media'=>$archive])->assertSessionHasNoErrors();
+        $this->post($store, ['kind'=>'panorama','media'=>UploadedFile::fake()->image('room.png',1800,900)])->assertSessionHasNoErrors();
+        $this->post($store, ['kind'=>'pdf','pages'=>[UploadedFile::fake()->image('page.jpg',900,1200)]])->assertSessionHasNoErrors();
+        $items = array_column(app(\App\Services\ProjectProofs::class)->all($project), null, 'kind');
+        $disk = Storage::disk('local');
+        $listing = $disk->get($items['zip']['files'][0]);
+        $this->assertStringContainsString('logo.svg', $listing);
+        $this->assertStringNotContainsString('private', $listing);
+        $this->assertStringNotContainsString('original-design', $listing);
+        foreach (['panorama'=>1536,'pdf'=>640] as $kind=>$limit) {
+            $image = getimagesize($disk->path($items[$kind]['files'][0]));
+            $this->assertSame('image/jpeg', $image['mime']);
+            $this->assertLessThanOrEqual($limit, $image[0]);
+        }
+    }
+
     public function test_original_zip_is_not_repacked(): void
     {
         $path=Storage::disk('local')->path('artwork.zip');
@@ -257,6 +366,12 @@ class MarketplaceFlowTest extends TestCase
         $this->post(route('projects.pay', $project), ['kind' => 'deposit'])->assertRedirect();
         $this->post(route('projects.pay', $project), ['kind' => 'deposit'])->assertRedirect();
         $this->assertSame(1, Payment::where('project_id', $project->id)->where('kind', 'deposit')->count());
+        // A partial upload must leave the project ready for a clean retry.
+        $partial = new UploadedFile(__FILE__, 'logo.pdf', 'application/pdf', UPLOAD_ERR_PARTIAL, true);
+        $this->actingAs($freelancer)->post(route('projects.deliver', $project), [
+            'deliverable' => $partial,
+        ])->assertSessionHasErrors('deliverable');
+        $this->assertDatabaseMissing('deliverables', ['project_id' => $project->id]);
         $this->actingAs($freelancer)->post(route('projects.deliver', $project), [
             'deliverable' => UploadedFile::fake()->create('logo.pdf', 20, 'application/pdf'),
         ])->assertRedirect();

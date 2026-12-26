@@ -4,16 +4,16 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <script defer src="{{ asset('js/form-drafts.js') }}" data-session="{{ hash_hmac('sha256', session()->getId().'|'.auth()->id(), config('app.key')) }}" data-confirmed="{{ session('confirmed_draft') }}"></script>
+    <script defer src="{{ asset('js/form-drafts.js') }}?v=reload2" data-session="{{ hash_hmac('sha256', session()->getId().'|'.auth()->id(), config('app.key')) }}" data-confirmed="{{ session('confirmed_draft') }}"></script>
     <meta name="theme-color" content="#11101b">
-    <script src="{{ asset('js/theme.js') }}"></script>
+    <script src="{{ asset('js/theme.js') }}?v=preview-wave"></script>
     @include('layouts.partials.seo')
     <link rel="icon" type="image/png" sizes="96x96" href="{{ asset('images/ramza-icon.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/ramza-icon.png') }}">
     @if(file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
         @vite(['resources/sass/app.scss', 'resources/js/app.js'])
     @else
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+        <link rel="stylesheet" href="{{ asset('css/bootstrap-5.3.3.min.css') }}" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
     @endif
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Bricolage+Grotesque:wght@500;600;700;800&amp;display=swap">
     <link rel="stylesheet" href="{{ asset('css/sanaa.css') }}?v=cookies2">
@@ -34,7 +34,7 @@
     @if($freelancerShell)
         <link rel="stylesheet" href="{{ asset('css/freelancer-workspace.css') }}?v=add-work5">
         <link rel="stylesheet" href="{{ asset('css/project-pulse.css') }}?v=assistant-icon">
-        <script src="{{ asset('js/project-pulse.js') }}?v=manual-pulse" defer></script>
+        <script src="{{ asset('js/project-pulse.js') }}?v=pulse-draft" defer></script>
     @endif
     @if(auth()->check())
         <link rel="stylesheet" href="{{ asset('css/workspace-loading.css') }}">
@@ -42,9 +42,12 @@
         <script src="{{ asset('js/record-layout.js') }}" defer></script>
     @endif
     @stack('styles')
-    <link rel="stylesheet" href="{{ asset('css/theme.css') }}?v=balanced-stats">
+    <link rel="stylesheet" href="{{ asset('css/theme.css') }}?v=menu-dialog-1">
     <script src="{{ asset('js/local-time.js') }}?v=account-timezone" defer></script>
-    <script src="{{ asset('js/interface.js') }}?v=drawer4" defer></script>
+    @auth
+        <script defer src="{{ asset('js/workspace-display.js') }}?v=menu-dialog-1" data-owner="{{ hash('sha256', auth()->id()) }}"></script>
+    @endauth
+    <script src="{{ asset('js/interface.js') }}?v=dialogs5" defer></script>
     <script src="{{ asset('js/return-position.js') }}" defer></script>
     <script src="{{ asset('js/money-inputs.js') }}" defer></script>
     @auth
@@ -64,10 +67,10 @@
 </head>
 @php
     $viewer = auth()->user();
-    $publicPage = request()->routeIs('landing', 'about', 'talent.*', 'terms', 'applications.*');
+    $publicPage = request()->routeIs('landing', 'preview.ramza','preview.logo', 'about', 'talent.*', 'terms', 'applications.*');
     $workspace = $viewer && !$publicPage;
 @endphp
-<body data-banner-group="{{ $workspace ? $viewer->role : 'public' }}" data-scroll-scope="{{ $viewer ? hash('sha256', (string) $viewer->id) : 'guest' }}" @class(['landing-page' => request()->routeIs('landing'), 'workspace-page' => $workspace && !$freelancerShell && !View::hasSection('admin-glass'), 'admin-glass-page' => View::hasSection('admin-glass'), 'freelancer-shell-page' => $freelancerShell])>
+<body data-banner-group="{{ $workspace ? $viewer->role : 'public' }}" data-scroll-scope="{{ $viewer ? hash('sha256', (string) $viewer->id) : 'guest' }}" @class(['landing-page' => request()->routeIs('landing','preview.ramza','preview.logo'), 'workspace-page' => $workspace && !$freelancerShell && !View::hasSection('admin-glass'), 'admin-glass-page' => View::hasSection('admin-glass'), 'freelancer-shell-page' => $freelancerShell])>
 <a class="skip-link" href="#main">Skip to content</a>
 @auth
     <div class="notification-toast-region" role="status" aria-live="polite" aria-atomic="true" data-notification-toasts></div>

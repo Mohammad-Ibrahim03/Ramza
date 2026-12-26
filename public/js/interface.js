@@ -201,17 +201,14 @@ document.querySelectorAll('.work-star[popovertarget]').forEach(button => {
     });
 });
 
-const triggeredDialogs = new WeakSet();
+document.addEventListener('cancel', event => {
+    if (event.target.matches('dialog')) event.preventDefault();
+}, true);
 document.addEventListener('click', (event) => {
-    if (triggeredDialogs.has(event.target)) {
-        event.target.close();
-        return;
-    }
     const button = event.target.closest?.('[data-open-dialog]');
     if (!button) return;
     const dialog = document.getElementById(button.dataset.openDialog);
     if (!dialog || dialog.open || typeof dialog.showModal !== 'function') return;
-    triggeredDialogs.add(dialog);
     dialog.showModal();
 });
 const inlineDialog = document.querySelector('[data-auto-dialog]');
@@ -286,9 +283,7 @@ if (terms && typeof terms.showModal === 'function') {
             if (!terms.open) terms.showModal();
         });
     });
-    terms.addEventListener('click', (event) => {
-        if (event.target === terms) terms.close();
-    });
+
 }
 
 // Preview only records already rendered for this viewer. Server results remain authoritative.

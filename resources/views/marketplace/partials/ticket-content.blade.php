@@ -76,7 +76,7 @@
         </form>
     @endif
 </section>
-<section class="panel" id="support-conversation"><h2>Support conversation</h2><p class="text-muted">The client, freelancer and support team can read replies in this ticket.</p>
+<section class="panel" id="support-conversation"><h2>Support conversation</h2><p class="text-break"><strong>{{ $project->proposal?->displayTitle() }}</strong> · Proposal ID {{ $project->proposal_id }}</p><p class="text-muted">The client, freelancer and support team can read replies in this ticket.</p>
     @include('marketplace.partials.messages')
     @if($ticket->status !== 'resolved' && auth()->user()->role !== 'admin')
     <form class="form-grid" method="POST" action="{{ route(($adminTicket ?? false) ? 'admin.support.message' : 'tickets.message', $ticket) }}">@csrf

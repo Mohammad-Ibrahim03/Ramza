@@ -24,26 +24,112 @@ class TalentController extends Controller
 
     public function home(LandingHighlights $highlights)
     {
-        $talent = DB::table('v_find_talent')->orderByDesc('rank_score')->limit(3)->get([
-            'user_id', 'full_name', 'headline', 'city', 'rank', 'rating_avg', 'boost', 'has_badge',
-        ]);
-        $this->attachPortraits($talent);
+        $rankedGroups = null;
+        $demo = ['description' => 'Logo design for a coffee shop', 'deadline_days' => 14];
+        $quotes = collect();
+        $services = Service::where('is_active', true);
+        if (!request()->routeIs('preview.ramza')) {
+            $rankedGroups = $this->rankedShowcase();
+            // Anonymous local demo avoids client brief history and external AI calls.
+            $directory = app()->makeWith(TalentDirectory::class, ['ai' => app(\App\Services\Ai\LocalAiProvider::class)]);
+            $talent = $directory->search($demo, 1, route('talent.index'), null)['talent']->getCollection()->take(3);
+            $this->attachPortraits($talent);
+            $quotes = Review::join('v_find_talent as t', 't.user_id', '=', 'reviews.reviewee_id')
+                ->join('users as author', 'author.id', '=', 'reviews.reviewer_id')
+                ->leftJoin('client_profiles as client', 'client.user_id', '=', 'author.id')
+                ->where('author.role', 'client')->where('author.is_active', true)
+                ->where('reviews.rating', 5)->whereNull('reviews.comment_hidden_at')
+                ->whereRaw('CHAR_LENGTH(TRIM(reviews.comment)) BETWEEN 12 AND 240')
+                ->latest('reviews.created_at')->orderBy('reviews.id')->limit(60)
+                ->select('reviews.comment', 'reviews.reviewer_id','author.member_slug')
+                ->selectRaw("JSON_UNQUOTE(JSON_EXTRACT(author.member_details, '$.public')) = 'true' AS member_public")
+                ->selectRaw("COALESCE(NULLIF(TRIM(client.company_name), ''), author.full_name) AS reviewer")
+                ->get()->unique('comment')->take(15);
+            $authors = User::whereIn('id', $quotes->pluck('reviewer_id'))->get(['id', 'email', 'role'])
+                ->mapWithKeys(function (User $author) {
+                    $picture = $author->portraitUrl();
+                    if (!request()->user()?->is_active && $picture !== User::demoPortraitFor($author->email)) {
+                        $picture = null;
+                    }
+                    return [$author->id => $picture];
+                });
+            foreach ($quotes as $quote) {
+                $quote->picture = $authors->get($quote->reviewer_id);
+            }
+            if (request()->has('company')) {
+                $id = request()->query('company');
+                abort_unless(is_string($id), 404);
+                $published = $quotes->whereStrict('reviewer_id', $id);
+                abort_if($published->isEmpty(), 404);
+                return view('marketplace.company-preview', ['company' => $published->first(), 'published' => $published]);
+            }
+        } else {
+            $talent = DB::table('v_find_talent')->orderByDesc('rank_score')->limit(3)->get([
+                'user_id', 'full_name', 'headline', 'city', 'rank', 'rating_avg', 'boost', 'has_badge',
+            ]);
+            $this->attachPortraits($talent);
+
+        }
 
         return view('marketplace.landing', [
-            'services' => Service::where('is_active', true)->get(['id','category','name','min_price_cents']),
+            'demo' => $demo,
+            'quotes' => $quotes,
+            'services' => $services->get(['id','category','name','min_price_cents']),
             'talent' => $talent,
+            'rankedGroups' => $rankedGroups,
             'plans' => Plan::available()->orderBy('price_cents')->get(),
-            'reels' => config('landing-reels'),
+            'reels' => $highlights->reels(),
             'stars' => $highlights->starWork(),
-            'popularWork' => $highlights->popularWork(),
+            'popularWork' => $quotes->isEmpty() ? $highlights->popularWork() : collect(),
             'ads' => LandingAd::live()->orderBy('sort_order')->orderBy('id')->get(['id', 'title', 'sponsor_name', 'category', 'image_path']),
         ]);
+    }
+
+    private function rankedShowcase(): \Illuminate\Support\Collection
+    {
+        $base = DB::table('v_find_talent as t')
+            ->join('freelancer_profiles as fp', 'fp.user_id', '=', 't.user_id')
+            ->select(['t.user_id', 't.full_name', 't.headline', 't.city', 't.rank', 't.rating_avg',
+                't.boost', 't.has_badge', 'fp.rating_count', 'fp.points'])
+            ->selectRaw("FIELD(fp.rank, 'bronze', 'silver', 'gold', 'platinum') as tier")
+            ->orderByDesc('tier')->orderByDesc('fp.points')
+            ->orderByDesc('fp.rating_avg')->orderByDesc('fp.rating_count')->orderBy('fp.user_id')
+            ->limit(3);
+
+        // Each branch returns at most three rows, independent of subscription boosts.
+        $query = null;
+        foreach (['written' => ['writing'], 'audio' => ['audio'],
+            'visual' => ['design', 'architecture', 'video', 'art', 'photography', 'digital']] as $medium => $categories) {
+            $offers = DB::table('freelancer_services as f')->join('services as s', 's.id', '=', 'f.service_id')
+                ->selectRaw('1')->whereColumn('f.freelancer_id', 't.user_id')
+                ->where('s.is_active', true)->whereIn('s.category', $categories);
+            $works = DB::table('portfolio_items as i')->join('services as s', 's.id', '=', 'i.service_id')
+                ->selectRaw('1')->whereColumn('i.freelancer_id', 't.user_id')
+                ->whereNull('i.deleted_at')->where('i.is_public', true)->whereIn('s.category', $categories);
+            $branch = (clone $base)->selectRaw('? as medium', [$medium])
+                ->where(fn ($q) => $q->whereExists($offers)->orWhereExists($works));
+            $query = $query ? $query->unionAll($branch) : $branch;
+        }
+
+        $rows = $query->orderByDesc('tier')->orderByDesc('points')
+            ->orderByDesc('rating_avg')->orderByDesc('rating_count')->orderBy('user_id')->get();
+        $this->attachPortraits($rows);
+        $ids = $rows->pluck('user_id')->unique()->values();
+        $work = DB::table('portfolio_items')->select('freelancer_id', 'service_id')
+            ->whereIn('freelancer_id', $ids)->where('is_public', true);
+        $byPerson = DB::table('freelancer_services')->select('freelancer_id', 'service_id')
+            ->whereIn('freelancer_id', $ids)->union($work)->get()->groupBy('freelancer_id');
+        foreach ($rows as $person) {
+            $person->serviceIds = $byPerson->get($person->user_id, collect())->pluck('service_id')->filter();
+        }
+
+        return $rows->groupBy('medium');
     }
 
     public function index(Request $request, TalentDirectory $directory)
     {
         $page = RequestedPage::number($request);
-        $filters = Validator::make($request->query(), ['name' => 'nullable|string|max:120', 'description' => 'nullable|string|max:3000', 'deadline_days' => 'nullable|integer|min:1|max:365', 'category' => 'nullable|string|max:80', 'verified' => 'nullable|boolean', 'sort' => 'nullable|in:rank,rating']);
+        $filters = Validator::make($request->query(), ['name' => 'nullable|string|max:120', 'description' => 'nullable|string|max:3000', 'deadline_days' => 'nullable|integer|min:1|max:365', 'category' => 'nullable|string|max:80', 'city' => 'nullable|string|max:80', 'verified' => 'nullable|boolean', 'sort' => 'nullable|in:rank,rating']);
         if ($filters->fails() && !$request->expectsJson()) {
             return redirect()->route('talent.index')->withErrors($filters);
         }
@@ -59,11 +145,15 @@ class TalentController extends Controller
     private function attachPortraits(\Illuminate\Support\Collection $talent): void
     {
         $accounts = User::join('freelancer_profiles as fp', 'fp.user_id', '=', 'users.id')
-            ->whereIn('users.id', $talent->pluck('user_id'))->get(['users.id', 'users.email', 'fp.profile_slug'])->keyBy('id');
+            ->whereIn('users.id', $talent->pluck('user_id'))->get(['users.id', 'users.email', 'users.role', 'fp.profile_slug'])->keyBy('id');
         \App\Support\ProfileUrl::remember($accounts->pluck('profile_slug', 'id')->all());
 
         foreach ($talent as $person) {
-            $person->avatar = $accounts->get($person->user_id)?->portraitUrl();
+            $account = $accounts->get($person->user_id);
+            $person->avatar = $account?->portraitUrl();
+            if ($account && ! $person->avatar) {
+                $person->gradient = \App\Support\DisplayPreferences::gradient($account);
+            }
         }
     }
 
@@ -93,7 +183,8 @@ class TalentController extends Controller
         $options = $options->validated();
         $page = RequestedPage::number($request);
         $reviewPage = RequestedPage::number($request, 'reviews');
-        $section = $options['section'] ?? (isset($options['layout']) ? 'portfolio' : 'overview');
+        $default = \App\Support\DisplayPreferences::read($user)['start'] ?? 'overview';
+        $section = $options['section'] ?? (isset($options['layout']) ? 'portfolio' : ($request->hasAny(['reviews', 'work', 'page']) ? 'overview' : $default));
         $section = $section === 'portfolio' ? 'portfolio' : 'overview';
         $profile = FreelancerProfile::select('user_id', 'profile_slug', 'portfolio_layout', 'headline')
             ->when($section === 'overview', fn ($q) => $q->addSelect(['kind','bio','city','university','skills',
@@ -170,6 +261,7 @@ class TalentController extends Controller
     private function profileReviews(string $id): \Illuminate\Database\Eloquent\Builder
     {
         return Review::where('reviewee_id', $id)
+            ->with('clientAuthor:id,member_slug,full_name,member_details')
             ->withCount(['reactions' => fn ($query) => $query
                 ->whereNotNull('reviews.comment')->whereNull('reviews.comment_hidden_at')])
             ->withExists(['reactions as reacted' => fn ($query) => $query->where('user_id', auth()->id())])

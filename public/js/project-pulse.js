@@ -101,11 +101,24 @@
         launcher.focus();
     }
 
-    launcher.addEventListener('click', () => panel.hidden ? open(true) : close());
-    get('close').addEventListener('click', close);
-    panel.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') close();
+    const draftKey = 'ramza:forms:' + document.querySelector('script[data-session]').dataset.session + ':pulse:' + location.pathname;
+    const question = panel.querySelector('input');
+    window.addEventListener('pagehide', () => {
+        try {
+            if (panel.hidden) sessionStorage.removeItem(draftKey);
+            else sessionStorage.setItem(draftKey, question.value);
+        } catch {}
     });
+    try {
+        const saved = sessionStorage.getItem(draftKey);
+        sessionStorage.removeItem(draftKey);
+        if (saved !== null && performance.getEntriesByType('navigation')[0]?.type === 'reload') {
+            question.value = saved;
+            open();
+        }
+    } catch {}
+    launcher.addEventListener('click', () => { if (panel.hidden) open(true); });
+    get('close').addEventListener('click', close);
     function selectTab(selected, options = {}, inArabic = false) {
         tab = selected;
         filters = options;

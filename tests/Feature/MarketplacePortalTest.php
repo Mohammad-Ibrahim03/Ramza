@@ -160,6 +160,44 @@ class MarketplacePortalTest extends TestCase
         $this->assertStringContainsString('Your request is complete.', $mail->getTextBody());
     }
 
+    public function test_service_order_is_a_complete_permutation_and_never_changes_prices(): void
+    {
+        $user = $this->user('mohammed');
+        $this->actingAs($user);
+        $offers = \Illuminate\Support\Facades\DB::table('freelancer_services')
+            ->join('services','services.id','=','freelancer_services.service_id')
+            ->where('freelancer_id', $user->id)->where('is_active', true);
+        $prices = (clone $offers)->pluck('price_from_cents', 'service_id')->sortKeys()->all();
+        $order = array_reverse(array_keys($prices));
+        $this->assertNotEmpty($order);
+        $url = route('portfolio.order');
+        $this->patchJson($url, ['order' => [...$order, 9999999]])->assertUnprocessable();
+        $this->patchJson($url, ['order' => [...$order, $order[0]]])->assertUnprocessable();
+        $this->patch($url, ['order' => $order])->assertSessionHasNoErrors();
+        $this->assertSame($order, (clone $offers)->orderBy('display_order')->pluck('service_id')->all());
+        $this->assertSame($prices, $offers->pluck('price_from_cents','service_id')->sortKeys()->all());
+    }
+
+    public function test_mosaic_can_open_first_and_explicit_grid_still_wins(): void
+    {
+        $user = $this->user('mohammed');
+        $this->actingAs($user)->patch(route('account.display'), [
+            'scope' => 'portfolio', 'start' => 'portfolio', 'portfolio_layout' => 'mosaic',
+        ])->assertSessionHasNoErrors();
+        $photo = 'account-avatars/'.$user->id;
+        Storage::disk('local')->put($photo, 'test portrait');
+        $this->patch(route('account.display'), ['preset' => '2', 'use_initials' => '1'])->assertSessionHasNoErrors();
+        $this->assertNull($user->portraitUrl());
+        Storage::disk('local')->assertExists($photo);
+        $this->patch(route('account.display'), ['preset' => '2'])->assertSessionHasNoErrors();
+        $this->assertSame(route('account.avatar', $user), $user->portraitUrl());
+        $this->actingAs($this->user('martin'));
+        $url = route('talent.show', $user->id);
+        $this->get($url)->assertOk()->assertSee('portfolio-catalogue is-mosaic', false);
+        $this->get($url.'?layout=grid')->assertOk()->assertDontSee('portfolio-catalogue is-mosaic', false);
+        $this->get($url.'?section=overview')->assertOk()->assertSee('Selected work');
+    }
+
     public function test_profile_sections_render_separately_and_hide_private_portfolio_work(): void
     {
         $freelancer = $this->user('mohammed');

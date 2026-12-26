@@ -11,7 +11,7 @@ final class StaffPages
         'admin.projects.show', 'admin.operations'];
 
     public const PAGES = ['landing', 'about', 'terms', 'talent.index', 'talent.short', 'talent.show', 'talent.reviews',
-        'account.show', 'account.member', 'notifications.index', 'account-data.show'];
+        'account.show', 'account.member', 'members.named', 'notifications.index', 'account-data.show'];
 
     public function handle(Request $request, Closure $next)
     {

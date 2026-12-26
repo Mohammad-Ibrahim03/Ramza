@@ -1,8 +1,9 @@
+@unless($paymentsOnly ?? false)
 <section class="panel section project-contract" id="project-contract">
     <div class="section-head"><h2>Project agreement</h2><span class="pill">{{ $invoice->number }}</span></div>
     <div class="project-parties">
         @foreach(['Client' => $project->client_id, 'Freelancer' => $project->freelancer_id] as $role => $id)
-            <div>@include('marketplace.partials.user-avatar', ['person' => $participants[$id]])<div><small>{{ $role }}</small><strong>{{ $participants[$id]->full_name }}</strong></div></div>
+        <div>@include('marketplace.partials.user-avatar', ['person' => $participants[$id]])<div><small>{{ $role }}</small><strong>@if($role==='Client' && request()->routeIs('projects.show'))<a class="text-link" href="{{ route('account.member',$id) }}">{{ $participants[$id]->full_name }}</a>@else{{ $participants[$id]->full_name }}@endif</strong></div></div>
         @endforeach
     </div>
     <h3>Agreed scope</h3>
@@ -18,6 +19,8 @@
         <div><dt>Total incl. client fee</dt><dd>${{ number_format($invoice->client_total_cents / 100, 2) }} USD</dd></div>
     </dl>
 </section>
+@endunless
+@unless($agreementOnly ?? false)
 <section class="panel section">
     <h2>Payment activity</h2>
     <div class="table-responsive"><table class="table"><thead><tr><th>Payment</th><th>Amount</th><th>State</th><th>Date</th></tr></thead><tbody>
@@ -27,3 +30,5 @@
     </tbody></table></div>
     {{ $payments->links() }}
 </section>
+
+@endunless

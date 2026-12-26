@@ -53,3 +53,9 @@ html[data-bs-theme=light] .cv-lab{--box:white;--fill:#faf7ff;--edge:#e4d8f3;--so
 html .freelancer-workspace-main .cv-lab .panel{background:var(--box);border-radius:22px;border-color:var(--edge);box-shadow:none}
 .cv-lab [data-projects]>div{display:flow-root}
 .cv-lab [data-projects] strong:only-of-type{line-height:1.7}
+
+.cv-lab [hidden]{display:none!important}
+.cv-editor{scroll-margin-top:6rem}
+.cv-lab [data-steps]{justify-content:space-between;align-items:center}
+.cv-lab [data-alternatives] summary{cursor:pointer;font-weight:700;padding:1rem 0}
+.cv-lab [data-export]{margin-top:1.25rem}

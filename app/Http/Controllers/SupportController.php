@@ -29,6 +29,14 @@ class SupportController extends Controller
     {
         $status = $request->validate(['ticket_status' => 'nullable|in:open,in_review,resolved'])['ticket_status'] ?? null;
         $query = $this->ticketList($status);
+        if ($request->filled('proposal')) {
+            $proposal = $request->query('proposal');
+            if (is_string($proposal) && \Illuminate\Support\Str::isUuid(trim($proposal))) {
+                $query->whereHas('project', fn ($project) => $project->where('proposal_id', trim($proposal)));
+            } else {
+                $query->whereRaw('1 = 0');
+            }
+        }
         $workload = [];
         if ($request->user()->role === 'support') {
             $query->reorder()->orderByRaw("status = 'resolved'")->orderBy('resolve_by')->orderBy('id');

@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'preview_encoder' => env('RAMZA_PREVIEW_ENCODER', is_file(storage_path('mary-tools/encode.exe')) ? storage_path('mary-tools/encode.exe') : 'ffmpeg'),
+    'contact_email' => env('RAMZA_CONTACT_EMAIL'),
     'clamscan' => env('RAMZA_CLAMSCAN'),
     'pdftotext' => env('SANAA_PDFTOTEXT_PATH'),
     'pdf_python' => env('SANAA_PDF_PYTHON_PATH'),
