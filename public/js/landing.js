@@ -36,14 +36,30 @@ if (collection) {
         const running = reelsVisible && !paused && !document.hidden;
         cards.forEach((card) => {
             const video = card.querySelector('video');
-            if (running) video.play().catch(() => {});
+            if (running && (!filmDeck || card.hasAttribute('data-active'))) video.play().catch(() => {});
             else video.pause();
         });
-        videoToggle.textContent = paused ? 'Play reels' : 'Pause reels';
+        if (videoToggle) videoToggle.textContent = paused ? 'Play reels' : 'Pause reels';
     }
 
-    videoToggle.hidden = false;
-    videoToggle.addEventListener('click', () => { paused = !paused; updateVideos(); });
+    const filmDeck = collection.querySelector('.film-deck');
+    if (filmDeck) {
+        cards.forEach(card => {
+            const select = () => {
+                cards.forEach(item => {
+                    item.toggleAttribute('data-active', item === card);
+                    item.querySelector('button').setAttribute('aria-pressed', String(item === card));
+                });
+                updateVideos();
+            };
+            card.querySelector('button').addEventListener('click', select);
+            card.addEventListener('pointerenter', event => {
+                if (event.pointerType === 'mouse' && innerWidth >= 992) select();
+            });
+        });
+    }
+    if (videoToggle) videoToggle.hidden = false;
+    videoToggle?.addEventListener('click', () => { paused = !paused; updateVideos(); });
     reducedMotion.addEventListener('change', () => { paused = reducedMotion.matches; updateVideos(); });
     document.addEventListener('visibilitychange', updateVideos);
     new IntersectionObserver(([entry]) => {
@@ -57,6 +73,21 @@ document.querySelectorAll('[data-sponsored-slider]').forEach((slider) => {
     const track = slider.querySelector('.sponsored-track');
     const cards = Array.from(track.children);
     const controls = slider.querySelector('[data-sponsored-controls]');
+    // Wait for the section, including any ticker copies, to approach the viewport.
+    const preload = new IntersectionObserver(entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        preload.disconnect();
+        slider.querySelectorAll('[data-sponsor-src]').forEach(slot => {
+            const image = new Image();
+            image.className = slot.className;
+            image.alt = '';
+            image.decoding = 'async';
+            image.src = slot.dataset.sponsorSrc;
+            slot.replaceWith(image);
+        });
+    }, {rootMargin: '800px 0px'});
+    slider.querySelectorAll('[data-sponsor-src]').forEach(slot => { slot.hidden = false; });
+    preload.observe(slider);
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const copies = [];
     const counted = new Set();

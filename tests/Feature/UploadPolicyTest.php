@@ -16,6 +16,14 @@ class UploadPolicyTest extends TestCase
         Route::middleware('web')->post('/policy-check', fn () => response()->noContent());
     }
 
+    public function test_raster_headers_must_match_the_requested_format(): void
+    {
+        $this->postJson('/policy-check', ['image' => UploadedFile::fake()->createWithContent('photo.png', 'sample')])
+            ->assertUnprocessable();
+        $this->postJson('/policy-check', ['image' => UploadedFile::fake()->image('photo.jpg', 40, 40)])
+            ->assertNoContent();
+    }
+
     public function test_zip_policy_checks_nested_uploads_without_extracting(): void
     {
         foreach (['assets/notes.txt' => 204, 'other.zip' => 422, 'unknown.xyz' => 422, '../notes.txt' => 422] as $entry => $status) {

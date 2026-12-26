@@ -13,10 +13,13 @@ class LocalAiProvider implements AiProvider
     {
         $keywords = $this->words($text);
         $services = Service::where('is_active', true)->get()->keyBy('id');
-        $service = $services
-            ->mapWithKeys(fn (Service $service) => [
-                $service->id => count(array_intersect($keywords, $this->words($service->name.' '.$service->category))),
-            ])->filter()->sortDesc()->keys()->first();
+        // On equal keyword counts, prefer a complete service name over incidental overlap.
+        $service = $services->mapWithKeys(function (Service $service) use ($keywords, $text) {
+            $matches = count(array_intersect($keywords, $this->words($service->name.' '.$service->category)));
+            $exact = $matches && preg_match('/(?<![\pL\pN])'.preg_quote(trim($service->name), '/').'(?![\pL\pN])/iu', $text);
+
+            return [$service->id => 2 * $matches + (int) $exact];
+        })->filter()->sortDesc()->keys()->first();
         $service = $services->get($service);
         $result = ['service_id' => $service?->id, 'service' => $service?->name, 'keywords' => array_slice($keywords, 0, 12)];
         $result += \App\Services\ScopePricing::quantities($text);

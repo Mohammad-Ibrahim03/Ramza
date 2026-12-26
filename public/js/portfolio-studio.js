@@ -6,7 +6,7 @@ if (form) {
         video:['.mp4,.webm','MP4 (H.264) or WebM, up to 30 MB.'],
         audio:['.wav,.mp3,.ogg,.m4a','MP3, WAV, OGG or M4A, up to 15 MB.'],
         pdf:['.pdf','PDF up to 10 MB.'],
-        model:['.glb','Self-contained static GLB 2.0 with simple materials, no textures or extensions, up to 10 MB.'],
+        model:['.glb','Self-contained static GLB 2.0 with simple materials, no textures or extensions, up to 10 MB. For woven cotton, include UVs in metres and start fabric material names with CottonTwill_Atelier. For interactive floors, export Custom Properties with ramzaFloor (integer) on each floor group and ramzaRoom (text) on room groups. For products use ramzaPart (integer), ramzaLabel and ramzaSize (text) on each part.'],
         panorama:['.jpg,.jpeg,.png,.webp','Equirectangular image, 2:1, up to 6000 px wide and 10 MB.'],
         palette:['','Up to 10 hex colours separated by commas. Example: #412663, #D8A7FF'],
         text:['','Write in English or Arabic. Paragraph breaks are preserved.']
@@ -117,7 +117,7 @@ document.addEventListener('click',async e=>{
     button.disabled=true;
     button.textContent='Loading preview…';
     try{
-        const viewer=await import('./studio-viewer.js?v=spatial1');
+        const viewer=await import('./studio-viewer.js?v=atelier1');
         const dispose=await viewer.open(button);
         button.setAttribute('aria-expanded','true');
         button.textContent='Close preview';
@@ -134,7 +134,7 @@ document.addEventListener('click',async e=>{
 });
 if (document.querySelector('.track-card,.film-stage')) import('./story-player.js?v=2');
 
-if ('IntersectionObserver' in window && !navigator.connection?.saveData) {
+if ('IntersectionObserver' in window && !navigator.connection?.saveData && !navigator.connection?.effectiveType?.match(/2g|3g/)) {
     const previews = new IntersectionObserver(entries => {
         for (const {target, isIntersecting} of entries) {
             if (!isIntersecting) continue;
@@ -142,7 +142,7 @@ if ('IntersectionObserver' in window && !navigator.connection?.saveData) {
             if (target.hasAttribute('data-viewer') && !target.disabled) target.click();
         }
     }, {rootMargin:'180px'});
-    document.querySelectorAll('.spatial-panel [data-viewer]').forEach(button => {
+    document.querySelectorAll('.spatial-panel [data-viewer=panorama]').forEach(button => {
         button.addEventListener('click', () => previews.unobserve(button), {once:true});
         previews.observe(button);
     });

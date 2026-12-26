@@ -1,0 +1,85 @@
+@import "tailwindcss" source(none);
+@source "./index.jsx";
+@import "lenis/dist/lenis.css";
+:root{--paper:#f5f3ee;--ink:#22231e;--line:#27272235;--pad:clamp(22px,5vw,100px)}
+body{background:var(--paper);color:var(--ink);font:16px/1.5 Arial,Helvetica,sans-serif}
+button,a{cursor:pointer}
+header,footer,.wrap{padding-inline:var(--pad)}
+header{padding-block:24px;color:white;font-size:14px}
+.wordmark{font-size:22px;letter-spacing:.17em;font-weight:900}
+.pill{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 24px;background:var(--ink);color:white;border-radius:40px;font-weight:600;font-size:14px;transition:transform .3s}
+header .pill{background:var(--paper);color:var(--ink)}
+.pill:hover{transform:translateY(-3px)}
+nav a:hover,footer a:hover{text-decoration:underline;text-underline-offset:6px}
+.hamburger{width:42px;height:44px;display:grid;place-content:center;gap:7px}
+.hamburger i{width:26px;height:1px;background:currentColor}
+dialog{margin:auto;width:min(90vw,460px);padding:32px;color:var(--ink);background:var(--paper)}
+dialog::backdrop{background:#100f0dc9}
+dialog a{display:block;padding:14px 0;border-bottom:1px solid var(--line);font-size:22px}
+dialog button{display:block;margin-left:auto;width:44px;font-size:32px}
+.story{isolation:isolate}
+.scene{position:sticky;top:0;height:100svh;margin-bottom:-100svh;z-index:1;pointer-events:none}
+.scene canvas{width:100%;height:100%}
+.hero,.statement{position:relative;isolation:auto;display:grid;place-items:center;text-align:center;color:white;overflow:hidden}
+.hero{min-height:100svh;padding:116px 0}
+.sky{position:absolute;inset:-12% 0;background:linear-gradient(#1a1918aa,#28231f73 55%,#171715db),url('/demo-media/ibrahim-amman.webp') center/cover;filter:saturate(.48)}
+.headline,.edge,.philosophy,ol,.strip{position:relative;z-index:2}
+.headline{text-shadow:0 2px 18px #100c08ab}
+small,.edge,.arrow,.strip{font-size:11px;text-transform:uppercase;font-weight:600;letter-spacing:.17em}
+h1,h2{font-weight:800;text-transform:uppercase;letter-spacing:.065em;line-height:1.02}
+h1{font-size:clamp(36px,7.25vw,152px);margin:32px 0 26px;padding-left:.065em}
+em{font:italic clamp(22px,2.1vw,38px)/1.22 Georgia,serif;letter-spacing:-.025em;text-transform:none}
+.headline em{display:block}
+.arrow{display:inline-flex;align-items:center;gap:22px;margin-top:34px;border-bottom:1px solid #fff9;padding:8px 0}
+.arrow span{font-size:20px;transition:transform .35s}
+.arrow:hover span{transform:translate(4px,4px)}
+.edge{position:absolute;bottom:30px;inset-inline:var(--pad);display:flex;justify-content:space-between}
+.strip{overflow:hidden;background:#e6e3d9;border-bottom:1px solid var(--line)}
+.track,.track div,.track span{display:flex;align-items:center;width:max-content}
+.track{animation:glide 38s linear infinite}
+@media(hover:hover){.strip:hover .track{animation-play-state:paused}}
+.track span{gap:21px;padding:18px 0 18px 40px;font-size:14px;letter-spacing:.12em}
+.track b{margin-left:20px;font-size:22px}
+.track img{width:76px;height:48px;object-fit:cover}
+.strip button{position:absolute;right:0;top:0;height:100%;width:50px;background:#e6e3d9}
+@keyframes glide{to{transform:translateX(-50%)}}
+.wrap{padding-block:clamp(70px,9vw,165px)}
+h2{font-size:clamp(34px,5.25vw,110px);margin:32px 0 48px;letter-spacing:.035em}
+.philosophy h2 span{display:block}
+.philosophy em{display:block;max-width:33ch;color:#555444}
+ol{margin-top:clamp(70px,10vw,180px);background:var(--paper)}
+li{border-top:1px solid var(--line);padding:24px 28px 22px 0}
+h3{font-weight:bold;margin:24px 0 10px;font-size:20px}
+p{color:#5d5b53}
+#disciplines{background:#e8e6df}
+.crop{overflow:hidden;margin-bottom:22px}
+.crop img{width:100%;aspect-ratio:4/5;object-fit:cover;transition:transform 1s cubic-bezier(.2,.6,.3,1)}
+.card:hover img{transform:scale(1.065)}
+.card p{margin-top:12px;font:italic 23px/1.25 Georgia,serif}
+.statement{min-height:65svh}
+.statement img{position:absolute;width:100%;height:120%;object-fit:cover;filter:brightness(.48) saturate(.6)}
+.statement h2{position:relative;font-size:6vw}
+.statement em{font-size:1.1em}
+form{display:grid;gap:26px}
+label{font-weight:600}
+label span{font-weight:400}
+input:not([type=checkbox]),textarea{display:block;width:100%;border-bottom:1px solid var(--ink);font-size:18px;font-weight:400;padding:12px 0;resize:none;border-radius:0}
+.consent{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:400}
+.consent input{width:18px;height:18px;accent-color:var(--ink)}
+form .pill{justify-self:start}
+form p{font-size:14px}
+footer{border-top:1px solid var(--line);padding-block:36px;font-size:14px}
+@media(max-width:800px){
+  header{padding-block:14px}.wordmark{font-size:17px}header .pill{padding:0 15px;font-size:12px}
+  h1{font-size:9.6vw;letter-spacing:.03em}.headline{padding-inline:12px}.headline small,.edge{font-size:9px}
+  .headline em{max-width:24ch;margin:auto}.edge span{display:none}
+  .statement{min-height:46svh}.statement h2{font-size:8vw}
+  h2{font-size:8vw}.philosophy em{max-width:26ch}
+  li{padding-right:12px}.track span{font-size:12px;padding-block:12px}
+}
+@media(prefers-reduced-motion:reduce){.track{animation:none}.strip{overflow:auto}.strip button,.track div+div{display:none}*{transition:none!important}.scene{position:relative}}
+
+
+.switcher button{padding-bottom:8px;border-bottom:2px solid transparent;color:#615e54}
+.switcher button[aria-pressed=true]{border-color:currentColor;color:var(--ink);font-weight:bold}
+.hero:after{content:"";position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse at center,#140e0838,transparent 75%);pointer-events:none}

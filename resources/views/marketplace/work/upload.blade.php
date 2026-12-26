@@ -40,7 +40,7 @@
             @endforeach
             <small data-or>OR</small>
             <label>HTTPS media URL<input class="form-control" type="url" name="media_url" placeholder="https://" value="{{ old('media_url') }}"></label>
-            <small class="work-tip">For a multi-section project, start with an image and add video, 3D, 360°, audio, documents or process notes on the next screen.</small>
+            <small class="work-tip" data-help-tip="cover">For a multi-section project, start with an image and add video, 3D, 360°, audio, documents or process notes on the next screen.</small>
         </section>
         <section class="panel">
             <div class="work-heading"><b>3</b><div><h2>Link to a project</h2>Optional.</div></div>

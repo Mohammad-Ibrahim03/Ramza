@@ -29,7 +29,7 @@ class SecurityResponseHeaders
         }
 
         $authPage = $request->is('login', 'admin/login', 'support/login', 'logout', 'admin/logout', 'support/logout', 'register', 'password/*', 'email/verify*');
-        if ($authPage || ($request->user() && ($html || str_contains($contentType, 'json')))) {
+        if ($authPage || $request->is('admin', 'admin/*', 'support', 'support/*', 'api/*') || ($request->user() && ($html || str_contains($contentType, 'json')))) {
             $response->headers->set('Cache-Control', 'private, no-store');
         }
         if ($authPage || $response->getStatusCode() >= 400) {

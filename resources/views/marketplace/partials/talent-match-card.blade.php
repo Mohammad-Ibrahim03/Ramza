@@ -3,6 +3,8 @@
     <div class="directory-match-heading">
         @if($person->avatar ?? null)
             <img src="{{ $person->avatar }}" width="64" height="64" loading="lazy" alt="">
+        @else
+            <span class="person-avatar" aria-hidden="true" style="{{ $person->gradient ?? '' }}">{{ mb_substr($person->full_name, 0, 1) }}</span>
         @endif
         <div>
             <h3><a href="{{ \App\Support\ProfileUrl::to($person->user_id) }}">{{ $person->full_name }}</a></h3>

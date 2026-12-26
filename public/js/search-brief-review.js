@@ -21,6 +21,41 @@
     let answers = [];
     let pending;
 
+    const key = 'ramza:forms:' + document.querySelector('script[data-session]').dataset.session + ':review-panel';
+    window.addEventListener('pagehide', () => {
+        try {
+            if (panel.hidden) sessionStorage.removeItem(key);
+            else sessionStorage.setItem(key, JSON.stringify({message:message.value, brief:brief.value, ready:!result.hidden, description, questions, answers, pending, log:[...transcript.children].slice(1).map(el=>[el.textContent,el.classList.contains("is-user")])}));
+        } catch {}
+    });
+    try {
+        const draft = JSON.parse(sessionStorage.getItem(key));
+        sessionStorage.removeItem(key);
+        if (draft && performance.getEntriesByType('navigation')[0]?.type === 'reload') {
+            message.value = draft.message;
+            brief.value = draft.brief;
+            result.hidden = !draft.ready;
+            compose.hidden = draft.ready;
+            description = draft.description;
+            questions = draft.questions ?? [];
+            answers = draft.answers ?? [];
+            pending = draft.pending;
+            for (const entry of draft.log ?? []) append(...entry);
+            send.hidden = draft.ready;
+            use.hidden = !draft.ready;
+            message.required = !draft.ready && !questions.length;
+            message.maxLength = questions.length ? 350 : 1800;
+            skip.hidden = draft.ready || !questions.length || Boolean(pending);
+            if (pending) {
+                message.disabled = true;
+                send.title = 'Retry';
+                send.setAttribute('aria-label', 'Retry');
+                status.textContent = 'Request paused. Select Retry to continue.';
+            }
+            setOpen(true);
+        }
+    } catch {}
+
     function alignPanel() {
         if (!panel.hidden) {
             const bottom = Math.max(0, header?.getBoundingClientRect().bottom ?? 0);
@@ -129,13 +164,10 @@
         ask();
     }
 
-    opener.addEventListener('click', () => setOpen(panel.hidden));
+    opener.addEventListener('click', () => setOpen(true));
     window.addEventListener('scroll', alignPanel, { passive: true });
     if (header) new ResizeObserver(alignPanel).observe(header);
     close.addEventListener('click', () => setOpen(false));
-    panel.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') setOpen(false);
-    });
     form.addEventListener('submit', (event) => {
         event.preventDefault();
         if (send.disabled) return;

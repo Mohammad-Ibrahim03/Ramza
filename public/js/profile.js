@@ -123,3 +123,84 @@ if (allReviews) {
     allReviews.addEventListener('close', () => observer?.disconnect());
     more.addEventListener('click', loadReviews);
 }
+
+;(() => {
+    const list = document.querySelector('.profile-service-list');
+    const more = document.querySelector('[data-more-services]');
+    if (!list || !more) return;
+    function hint() {
+        const extra = list.scrollHeight - list.clientHeight;
+        more.hidden = extra < 2;
+        more.textContent = list.scrollTop >= extra - 2 ? 'Top ↑' : 'More ↓';
+    }
+    more.onclick = () => list.scrollTo({top: list.scrollTop + list.clientHeight >= list.scrollHeight - 2 ? 0 : list.scrollTop + list.clientHeight * .85});
+    list.addEventListener('scroll', hint, {passive:true});
+    new ResizeObserver(hint).observe(list);
+    const toggle = document.querySelector('[data-order-toggle]');
+    if (!toggle) return;
+    const form = document.getElementById('service-order');
+    const original = [...list.children];
+    const key = 'ramza:forms:' + document.querySelector('script[data-session]').dataset.session + ':offer-order';
+    let drag;
+    function update() {
+        [...list.children].forEach((row, i) => {
+            row.querySelector('[data-shift="-1"]').disabled = !i;
+            row.querySelector('[data-shift="1"]').disabled = i === original.length - 1;
+        });
+        try {
+            if (form.hidden) sessionStorage.removeItem(key);
+            else sessionStorage.setItem(key, JSON.stringify([...list.children].map(row => row.dataset.offer)));
+        } catch {}
+    }
+    function edit(open) {
+        toggle.hidden = open;
+        toggle.setAttribute('aria-expanded',String(open));
+        form.hidden = !open;
+        list.classList.toggle('is-ordering', open);
+        document.querySelector('[data-order-save]').hidden = !open;
+        for (const row of original) {
+            row.draggable = open;
+            row.querySelector('.offer-move').hidden = !open;
+        }
+        update();
+    }
+    function move(row, target) {
+        if (!target || row === target || !row) return;
+        const down = Boolean(row.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING);
+        if (down) target.after(row); else target.before(row);
+        update();
+        form.querySelector('[data-move-status]').textContent = row.querySelector('strong').textContent + ' moved to position ' + ([...list.children].indexOf(row)+1);
+        row.scrollIntoView({block:'nearest'});
+    }
+    toggle.onclick = () => edit(true);
+    document.querySelector('[data-order-cancel]').onclick = () => {list.append(...original);edit(false);toggle.focus()};
+    list.addEventListener('click', e => {
+        const button = e.target.closest('[data-shift]');
+        if (!button) return;
+        const row = button.closest('[data-offer]');
+        move(row, button.dataset.shift === '1' ? row.nextElementSibling : row.previousElementSibling);
+        (button.disabled ? row.querySelector('[data-shift]:enabled') : button).focus();
+    });
+    list.addEventListener('dragstart', e => {
+        if (form.hidden) return;
+        drag = e.target.closest('[data-offer]');
+        e.dataTransfer.setData('text/plain',drag.dataset.offer);
+    });
+    list.addEventListener('dragover', e => {if (drag) e.preventDefault()});
+    list.addEventListener('dragend', () => drag = null);
+    list.addEventListener('drop', e => {
+        if (!drag) return;
+        e.preventDefault();
+        move(drag,e.target.closest('[data-offer]'));
+        drag = null;
+    });
+    try {
+        const saved = JSON.parse(sessionStorage.getItem(key));
+        const rows = new Map(original.map(row => [row.dataset.offer,row]));
+        if (performance.getEntriesByType('navigation')[0]?.type === 'reload' && Array.isArray(saved) &&
+            saved.length === rows.size && new Set(saved).size === rows.size && saved.every(id => rows.has(id))) {
+            list.append(...saved.map(id => rows.get(id)));
+            edit(true);
+        } else sessionStorage.removeItem(key);
+    } catch {}
+})();

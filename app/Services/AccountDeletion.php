@@ -26,7 +26,7 @@ class AccountDeletion
                     throw ValidationException::withMessages(['deletion' => 'This account has an open Stripe checkout. Close the checkout before deleting the account.']);
                 }
 
-                $files = ['account-avatars/'.$user->id, 'account-covers/'.$user->id, $user->freelancerProfile?->cv_url];
+                $files = [\App\Support\DisplayPreferences::path($user), 'account-avatars/'.$user->id, 'account-covers/'.$user->id, $user->freelancerProfile?->cv_url];
                 $files = [...$files, ...PortfolioItem::withTrashed()->where('freelancer_id', $user->id)
                     ->where('cover_url', 'like', 'portfolio/blocks/%')->toBase()->pluck('cover_url')->all()];
                 $blocks = \App\Models\PortfolioBlock::withTrashed()->whereIn('portfolio_item_id',

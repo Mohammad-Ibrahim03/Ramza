@@ -51,3 +51,5 @@ main.talent-directory.container{max-width:1200px;padding-top:1.6rem;padding-inli
 #talent-search .btn{height:3rem}
 #talent-search .choice{font-size:.82rem}
 }
+
+@container(min-width:981px){#talent-search .choice{grid-column:2/4}}

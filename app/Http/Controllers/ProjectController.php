@@ -91,8 +91,7 @@ class ProjectController extends Controller
         try {
             $preview = $previews->create($data['preview'] ?? $data['deliverable']);
             if (!$preview && isset($data['preview'])) {
-                $preview = $data['preview']->store('previews', 'local');
-                abort_unless($preview, 500);
+                throw ValidationException::withMessages(['preview'=>'Could not protect this preview. Please choose another image.']);
             }
             $workflow->deliver($project->id, $request->user()->id, [
                 'file_url' => $file, 'preview_url' => $preview, 'sha256' => $checksum,

@@ -22,9 +22,33 @@ This repository contains a demonstration. Stripe sandbox transactions, simulated
 
 The [membership catalogue](MEMBERSHIPS.md) describes the default plans. The live catalogue and permissions are managed in **Admin → Billing**.
 
+### Company and individual client profiles
+
+Clients can open **Profile → Edit profile** or visit `/account/member-profile`. A row in `client_profiles` identifies a company. Individual accounts do not need a company row. Existing member links continue to work. A custom link uses `/members/@{slug}` and has a separate namespace from freelancer links.
+
+Profiles start with signed-in visibility. Public access requires a unique link and explicit opt-in. Incoming conversations, published collaborations and the total value of completed company projects are separate choices. The total uses invoice subtotals before fees. Collaboration links require a completed project and a public portfolio item from the assigned freelancer. Private files and project terms are excluded. Email verification indicates mailbox verification only.
+
+Paid company plans enable cover customization and an owner-only visit count. Visits count signed-in viewers once per session and exclude the owner. Existing conversations remain available when a member turns off new inquiries.
+
+Run the profile migration with `php artisan migrate`. If the web database account uses column-scoped grants, allow updates to `users.member_slug`, `users.member_details` and `users.member_views`. Keep the existing restrictions on account IDs, roles and role signatures. No additional tables are required.
+
 The [RAMZA assessment and Postman guide](POSTMAN-COMMERCE-GUIDE.md) explains how the assignment maps to our existing accounts, freelancers, services, projects, invoices and deliverables. The web dashboard is at `/admin` and the Sanctum API is under `/api/admin`.
 
 ## Run locally on Windows
+
+### Daily startup after setup
+
+Start MySQL in XAMPP, then double-click [Start-RAMZA.cmd](Start-RAMZA.cmd) in the project root. Open [RAMZA](http://127.0.0.1:8136/) and keep the launcher open. Ctrl+C stops the processes it started. A server already running on 8136 is reused. Stop any manually started scheduler or queue worker before using the launcher.
+
+| Process | Responsibility |
+| --- | --- |
+| `php artisan serve` | Four PHP workers with OPcache on local Windows, shared database sessions and cache locks |
+| `php artisan schedule:work` | Minute-by-minute maintenance, deadlines, subscription expiry, eligible payouts, landing highlights and daily token pruning |
+| `php artisan queue:work --sleep=1 --tries=1 --timeout=60` | Pending database queue jobs when the database queue is configured |
+
+An open, visible conversation checks for new messages about every four seconds. This does not require a separate WebSocket service. Email delivery uses the configured mail transport. The launcher does not install dependencies, migrate, seed or change configuration. To check prerequisites without starting workers, run `node scripts/start-local.mjs --check`.
+
+### First installation
 
 1. Start MySQL in XAMPP. In phpMyAdmin, create `graduated_project` with collation `utf8mb4_unicode_ci` if it does not exist.
 2. On a new checkout, install dependencies and copy the environment example.
@@ -45,6 +69,8 @@ The [RAMZA assessment and Postman guide](POSTMAN-COMMERCE-GUIDE.md) explains how
 
    Open the URL printed by Artisan. Set `APP_URL` to the same address so password setup and reset links point to the running app. If the default port is in use, choose another with `php artisan serve --port=49232`.
 
+   On Windows with `APP_ENV=local`, plain `php artisan serve` runs four local PHP workers with OPcache at `http://127.0.0.1:8136/`. The main URL opens the 3D landing page. The launcher starts Node internally, so keep PHP and Node on PATH. It uses shared database sessions and cache locks. Use uncached configuration and restart after environment changes. Stop with Ctrl+C. Explicit host, port or retry options use Laravel's standard server instead. Run `node scripts/check-local.mjs` for an optional smoke check. This launcher is for local development only.
+
    On Windows, if Artisan serves another checkout, start PHP with an explicit document root.
 
    ```powershell
@@ -58,16 +84,18 @@ The [RAMZA assessment and Postman guide](POSTMAN-COMMERCE-GUIDE.md) explains how
    php artisan schedule:work
    ```
 
-   Run `php artisan marketplace:maintain` to process currently due work on demand. Email uses Laravel's log mailer locally. Password setup messages are written to `storage/logs/laravel.log`. Set an SMTP mailer in the target environment to deliver them.
+   Run `php artisan marketplace:maintain` to process currently due work on demand. The log mailer writes messages to local logs. Set up SMTP to deliver email.
 
-The Blade layout can use Bootstrap from the CDN when Vite assets are absent. To serve Bootstrap through the regular Vite build, run `npm install` then `npm run build`.
+The Blade layout includes a local Bootstrap fallback. Rebuild the landing and 3D bundles with `npm ci` and `npm run build` inside their respective directories under `resources/studio` and `resources/viewer`. For media proofs, put FFmpeg on PATH or set `RAMZA_PREVIEW_ENCODER` to its executable. Database content, private uploads and local tools are separate from the Git checkout.
 
 ## Marketplace walkthrough
 
 - **New accounts and freelancer applications** require a six-digit email code in the same browser session before account or application eligibility is checked. Configure a working mail transport and persistent cache. Codes expire after ten minutes. For a local demo, use a test inbox you control.
 - **Private links** return the same 404 page or JSON message as an unknown URL when access is denied. Sign in through the correct portal first. Error diagnostics belong in the server logs.
 
-After pulling an update, run `php artisan migrate` against the intended local database before starting the server. The standard development URL is `http://127.0.0.1:8000`. The local serve command checks PHP file timestamps so edits are picked up during development.
+After pulling an update, run `php artisan migrate` against the intended local database before starting the server. The Windows demo opens at `http://127.0.0.1:8136/`. The local serve command checks PHP file timestamps so edits are picked up during development.
+
+The homepage links public video work to the corresponding freelancer portfolios. See [interactive floors](docs/interactive-floors.md) and [local verification results](docs/QA-TRACKER.md). Members can manage display preferences and profile visibility. Project workspaces keep review previews separate from the final delivery.
 
 - **Sign-in**. Clients and freelancers use `/login`, administrators use `/admin/login`, and support agents use `/support/login`. Staff pages have separate routes and role checks.
 - **Portfolio**. In **My Work → Add work**, start with a cover or a video, then add up to 24 sections. Preview privately before publishing. **Edit selected work** orders the first three public projects. The available layouts are Mosaic and Grid. See the [portfolio guide in Arabic](docs/maryam-portfolio-guide.md) for formats, limits and 16 examples.

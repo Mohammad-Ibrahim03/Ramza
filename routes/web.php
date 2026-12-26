@@ -22,6 +22,13 @@ Route::get('/robots.txt', fn () => response("User-agent: *\nAllow: /\nSitemap: "
     ->header('Content-Type', 'text/plain; charset=UTF-8'));
 
 Route::get('/', [TalentController::class, 'home'])->middleware('throttle:90,1,landing')->name('landing');
+if (app()->environment('local')) {
+    Route::get('/preview/ramza', [TalentController::class, 'home'])->middleware('throttle:90,1,landing')->name('preview.ramza');
+    Route::get('/preview/logo', [TalentController::class, 'home'])->middleware('throttle:90,1,landing')->name('preview.logo');
+    Route::view('/preview/editorial', 'marketplace.editorial');
+    Route::view('/preview/studio', 'marketplace.studio-preview');
+}
+
 Route::view('/about', 'marketplace.about')->name('about');
 Route::get('/ads/{ad}/image', [LandingAdController::class, 'image'])->name('ads.image');
 Route::post('/ads/{ad}/impression', [LandingAdController::class, 'impression'])->middleware('throttle:60,1,ads.impression')->name('ads.impression');

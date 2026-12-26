@@ -5,11 +5,11 @@
         </a>
         <button type="button" class="nav-toggle glass-surface" aria-expanded="false" aria-controls="landing-nav-links" hidden data-nav-toggle aria-label="Menu"><span class="menu-label">Menu </span><span aria-hidden="true">&#9776;</span></button>
         <div class="nav-links glass-surface landing-nav-links" id="landing-nav-links">
-            @include('layouts.partials.nav-link', ['destination' => 'landing', 'activeOn' => ['landing'], 'label' => 'Home', 'icon' => ''])
+            @include('layouts.partials.nav-link', ['destination' => 'landing', 'activeOn' => ['landing','preview.ramza','preview.logo'], 'label' => 'Home', 'icon' => ''])
             @include('layouts.partials.nav-link', ['destination' => 'talent.index', 'activeOn' => ['talent.*'], 'label' => 'Find talent', 'icon' => ''])
             @guest
-                <a class="nav-link-item" href="{{ route('landing') }}#craft">Disciplines</a>
-                <a class="nav-link-item" href="{{ route('landing') }}#plans">Plans</a>
+                <a class="nav-link-item" href="{{ request()->routeIs('preview.ramza','preview.logo') ? '' : route('landing') }}#craft">Disciplines</a>
+                <a class="nav-link-item" href="{{ request()->routeIs('preview.ramza','preview.logo') ? '' : route('landing') }}#plans">Plans</a>
                 @include('layouts.partials.nav-link', ['destination' => 'applications.create', 'activeOn' => ['applications.*'], 'label' => 'Join as talent', 'icon' => ''])
             @else
                 @if($viewer->role === 'support')
@@ -41,9 +41,7 @@
                 </summary>
                 <div class="nav-account-menu">
                     @include('layouts.partials.theme-switch', ['inMenu' => true])
-                    @if(in_array($viewer->role, ['freelancer', 'client'], true))
-                        <a href="{{ $viewer->role === 'freelancer' ? \App\Support\ProfileUrl::to($viewer->id) : route('account.member', $viewer) }}">@include('layouts.partials.icon', ['icon' => 'profile']) Profile</a>
-                    @endif
+                    @include('layouts.partials.profile-link', ['viewer' => auth()->user()])
                     @if($viewer->role === 'freelancer')
                         <a href="{{ route('portfolio.edit') }}" @if(request()->routeIs('portfolio.edit')) aria-current="page" @endif>@include('layouts.partials.icon', ['icon' => 'workspace']) My work</a>
                     @endif

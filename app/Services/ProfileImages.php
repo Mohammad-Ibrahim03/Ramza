@@ -34,6 +34,13 @@ class ProfileImages
                 throw ValidationException::withMessages([$field => 'The image could not be saved.']);
             }
         }
+        if (isset($images['avatar'])) {
+            $prefs = \App\Support\DisplayPreferences::read($user);
+            if (isset($prefs['use_initials'])) {
+                unset($prefs['use_initials']);
+                \App\Support\DisplayPreferences::save($user, $prefs);
+            }
+        }
         foreach (['avatar'=>'account-avatars', 'cover'=>'account-covers'] as $field => $directory) {
             if (isset($data['remove_'.$field]) && !Storage::disk('local')->delete($directory.'/'.$user->id)) {
                 throw ValidationException::withMessages([$field => 'The image could not be removed.']);

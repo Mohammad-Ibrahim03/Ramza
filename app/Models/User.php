@@ -27,6 +27,10 @@ class User extends Authenticatable
 
     public function portraitUrl(): ?string
     {
+        if (\App\Support\DisplayPreferences::read($this)['use_initials'] ?? false) {
+            return null;
+        }
+
         return Storage::disk('local')->exists('account-avatars/'.$this->id)
             ? route('account.avatar', $this)
             : self::demoPortraitFor($this->email);
@@ -40,7 +44,7 @@ class User extends Authenticatable
     }
 
     protected $fillable = ['full_name', 'email', 'password', 'country'];
-    protected $hidden = ['password_hash', 'remember_token', 'role_signature', 'staff_mfa'];
+    protected $hidden = ['password_hash', 'remember_token', 'role_signature', 'staff_mfa', 'member_details', 'member_views', 'member_slug'];
 
     protected function getAttributesForInsert(): array
     {
@@ -52,7 +56,7 @@ class User extends Authenticatable
 
     protected function casts(): array
     {
-        return ['password_hash' => 'hashed', 'is_active' => 'boolean', 'email_verified_at' => 'datetime'];
+        return ['password_hash' => 'hashed', 'is_active' => 'boolean', 'email_verified_at' => 'datetime', 'member_details'=>'array'];
     }
 
     public function getAuthPasswordName(): string

@@ -1,13 +1,13 @@
 @extends('layouts.app')
 @section('title','CV Lab')
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/cv-lab.css') }}?v=type2">
-<script src="{{ asset('js/cv-lab.js') }}?v=type2" defer></script>
+<link rel="stylesheet" href="{{ asset('css/cv-lab.css') }}?v=steps3">
+<script src="{{ asset('js/cv-lab.js') }}?v=suggestions4" defer></script>
 @endpush
 @section('content')
 <header class="panel workspace-banner">
     <p class="eyebrow">Freelancer workspace</p><h1>CV Lab</h1>
-    <p>Build a single-column, ATS-friendly CV from your profile and selected work.</p>
+    <p data-help-tip="cv">Build a single-column, ATS-friendly CV from your profile and selected work.</p>
 </header>
 <section class="cv-lab" data-reader="{{ route('cv-lab.read') }}" data-adopt="{{ route('cv-lab.adopt') }}">
     <div class="panel cv-import">
@@ -17,7 +17,13 @@
             <label class="btn btn-outline-primary">Import PDF<input class="visually-hidden" type="file" accept="application/pdf" data-import></label>
         </div>
         <p role="status" data-read-status></p>
-        <div data-suggestions hidden></div>
+        <button class="btn btn-outline-primary" type="button" data-alternatives data-open-dialog="cv-suggestions" hidden>Suggestions</button>
+        <dialog id="cv-suggestions" class="terms-dialog" aria-labelledby="suggestions-title">
+            <div class="terms-dialog-header"><h2 id="suggestions-title">Suggestions</h2>
+                <form method="dialog"><button class="round-arrow" aria-label="Close suggestions">&times;</button></form>
+            </div>
+            <div class="terms-dialog-body" data-suggestions></div>
+        </dialog>
     </div>
     <div class="cv-columns">
         <form class="cv-editor" method="post" autocomplete="off">@csrf
@@ -74,6 +80,11 @@
                     @endforeach
                 </div>
             </section>
+            <div class="actions" data-steps hidden>
+                <button type="button" class="btn btn-outline-primary" data-back>Back</button>
+                <strong aria-live="polite" data-step></strong>
+                <button type="button" class="btn btn-primary" data-next>Next</button>
+            </div>
         </form>
         <div class="cv-output">
             <div class="panel cv-tools">
@@ -85,6 +96,12 @@
                     <div><h2>Live preview</h2><strong data-count></strong></div>
                 </div>
                 <p data-missing></p><div class="cv-tags" data-gaps></div>
+            </div>
+            <article class="cv-paper" aria-label="CV preview"></article>
+        </div>
+    </div>
+    <section class="panel cv-tools" data-export>
+        <h2>Review and export</h2>
                 <div class="actions">
                     <button type="button" class="btn btn-primary" data-download="{{ route('cv-lab.download','pdf') }}" data-format="pdf">Download PDF</button>
                     <button type="button" class="btn btn-outline-primary" data-download="{{ route('cv-lab.download','docx') }}" data-format="docx">Word (.docx)</button>
@@ -93,9 +110,6 @@
                 <label class="choice"><input type="checkbox" data-sync> Also replace my profile skills with the skills above</label>
                 <button type="button" class="btn btn-outline-primary" data-approve>Use this PDF on my profile</button>
                 <p role="status" data-status></p>
-            </div>
-            <article class="cv-paper" aria-label="CV preview"></article>
-        </div>
-    </div>
+    </section>
 </section>
 @endsection

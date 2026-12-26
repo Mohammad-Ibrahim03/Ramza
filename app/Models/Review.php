@@ -29,6 +29,11 @@ class Review extends Model
     protected $guarded = ['id', 'status', 'created_at'];
     const UPDATED_AT = null;
 
+    public function clientAuthor(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class,'reviewer_id')->where('role','client')->where('is_active',true);
+    }
+
     public function reactions(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(Reaction::class, 'review_id');

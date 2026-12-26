@@ -12,7 +12,8 @@
                 <li class="sponsored-card" data-ad-impression="{{ route('ads.impression', $ad) }}">
                     <a class="panel sponsored-card-link" href="{{ route('ads.visit', $ad) }}" target="_blank" rel="sponsored noopener noreferrer">
                     @if($ad->image_path)
-                        <img class="sponsored-image" src="{{ route('ads.image', $ad) }}" alt="" loading="lazy">
+                        <span class="sponsored-image" data-sponsor-src="{{ route('ads.image', $ad) }}" hidden></span>
+                        <noscript><img class="sponsored-image" src="{{ route('ads.image', $ad) }}" alt="" loading="lazy"></noscript>
                     @endif
                     <div class="section-head"><span class="pill">Sponsored</span><span>{{ $ad->category }}</span></div>
                     <h3>{{ $ad->title }}</h3><p>{{ $ad->sponsor_name }}</p>

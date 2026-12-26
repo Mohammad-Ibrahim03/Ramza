@@ -4,10 +4,46 @@ namespace App\Console\Commands;
 
 use Illuminate\Foundation\Console\ServeCommand as LaravelServeCommand;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Process\ExecutableFinder;
 
 #[AsCommand(name: 'serve')]
 class ServeCommand extends LaravelServeCommand
 {
+    private function usesPool(InputInterface $input): bool
+    {
+        return PHP_OS_FAMILY === 'Windows' && app()->environment('local')
+            && !$input->hasParameterOption(['--host', '--port', '--tries']);
+    }
+
+    protected function initialize(InputInterface $input, OutputInterface $output)
+    {
+        if ($this->usesPool($input)) {
+            $input->setOption('no-reload', true);
+        }
+        parent::initialize($input, $output);
+    }
+
+    public function handle()
+    {
+        // Keep explicit Artisan host/port options available for isolated servers.
+        if (!$this->usesPool($this->input)) {
+            return parent::handle();
+        }
+
+        $node = (new ExecutableFinder)->find('node');
+        if (!$node) {
+            $this->error('Node.js is required for the local four-worker server.');
+            return self::FAILURE;
+        }
+        $command = [$node, base_path('scripts/serve-pool.cjs'), '8136', PHP_BINARY,
+            extension_loaded('Zend OPcache') ? 'loaded' : 'load', (string) getmypid()];
+        $pool = proc_open($command, [STDIN, STDOUT, STDERR], $pipes, base_path());
+
+        return is_resource($pool) ? proc_close($pool) : self::FAILURE;
+    }
+
     protected function serverCommand(): array
     {
         $command = parent::serverCommand();

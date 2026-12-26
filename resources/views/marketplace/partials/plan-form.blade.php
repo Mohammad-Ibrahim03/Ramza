@@ -10,6 +10,7 @@
     @if($retry)
         @foreach($errors->all() as $error)<p role="alert">{{ $error }}</p>@endforeach
     @endif
+    <div class="form-grid" data-stage="0">
     <label>Code<input class="form-control" name="code" maxlength="40" value="{{ $value('code', $plan?->code) }}" @readonly($plan) required></label>
     <label>Name<input class="form-control" name="name" maxlength="100" value="{{ $value('name', $plan?->name) }}" required></label>
     <label>Audience<select class="form-select" name="audience">
@@ -19,6 +20,8 @@
     </select></label>
     <label>Monthly price (USD cents)<input class="form-control" type="number" min="0" max="1000000" name="price_cents" value="{{ $value('price_cents', $plan?->price_cents ?? 0) }}" required></label>
     <label>Headline<input class="form-control" name="headline" maxlength="150" value="{{ $value('headline', $features['headline'] ?? '') }}"></label>
+    </div>
+    <div class="form-grid" data-stage="1">
     <h4>Subscriber access</h4>
     <small>Changes apply to existing subscribers on their next request. Prices are locked while subscribers remain.</small>
     <div class="form-grid freelancer-settings">
@@ -37,5 +40,6 @@
     </div>
     <label>Additional benefits, one per line<textarea class="form-control" name="benefits" rows="3" maxlength="900">{{ $value('benefits', implode("\n", $features['extras'] ?? [])) }}</textarea></label>
     <small>Access benefits are listed automatically. Additional text is display only.</small>
-    <button class="btn btn-primary">Save plan</button>
+    </div>
+    <button class="btn btn-primary" data-finish>Save plan</button>
 </form></article>

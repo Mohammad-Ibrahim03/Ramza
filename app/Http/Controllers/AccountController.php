@@ -15,6 +15,42 @@ use Illuminate\Support\Str;
 
 class AccountController extends Controller
 {
+    public function display(Request $request)
+    {
+        $user = $request->user();
+        $freelancer = $user->role === 'freelancer';
+        $display = \App\Support\DisplayPreferences::read($user);
+        if ($request->input('scope') === 'portfolio') {
+            abort_unless($freelancer, 404);
+            $choice = $request->validate(['start' => 'required|in:overview,portfolio', 'portfolio_layout' => 'required|in:mosaic,grid']);
+            $user->freelancerProfile()->firstOrFail()->update(['portfolio_layout' => $choice['portfolio_layout']]);
+            $settings = ['start' => $choice['start']] + $display;
+        } else {
+            $settings = $this->avatarSettings($request, $freelancer);
+            if ($request->boolean('use_initials')) {
+                $settings['use_initials'] = true;
+            }
+            if ($freelancer) {
+                $settings['start'] ??= $display['start'] ?? 'overview';
+            }
+        }
+        \App\Support\DisplayPreferences::save($user, $settings);
+
+        return back()->with('status', 'Display preferences saved.');
+    }
+
+    private function avatarSettings(Request $request, bool $freelancer): array
+    {
+        $rules = ['preset' => 'required|string|in:0,1,2,3,4,5'.($freelancer ? ',custom' : '')];
+        if ($freelancer) {
+            $rules['start'] = 'sometimes|required|in:overview,portfolio';
+            foreach (['first', 'second'] as $key) {
+                $rules[$key] = ['exclude_unless:preset,custom', 'required', 'regex:/^#[a-f0-9]{6}$/iD'];
+            }
+        }
+        return $request->validate($rules);
+    }
+
     public function show(Request $request)
     {
         $account = $request->user();
@@ -37,12 +73,6 @@ class AccountController extends Controller
         return back()->with('status', 'Profile link updated. Your previous links still work.');
     }
 
-    public function member(User $user)
-    {
-        abort_unless($user->is_active && $user->role === 'client', 404);
-        return view('marketplace.member', ['account' => $user, 'company' => ClientProfile::find($user->id)]);
-    }
-
     public function cover(Request $request, User $user)
     {
         $path = 'account-covers/'.$user->id;
@@ -59,6 +89,9 @@ class AccountController extends Controller
             ...ProfileImages::RULES, ...ProfileImages::REMOVAL_RULES,
         ]);
         $user = $request->user();
+        if ($user->role === 'client' && isset($data['cover'])) {
+            abort_unless(ClientProfile::find($user->id) && \App\Models\Subscription::paidPlan($user->id,'company'), 404);
+        }
         $images->save($user, $data);
         DB::transaction(function () use ($user, $data) {
             if (isset($data['full_name'])) {

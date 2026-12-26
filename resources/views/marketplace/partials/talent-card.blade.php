@@ -2,10 +2,10 @@
     @if($person->avatar ?? null)
         <a class="talent-card-photo" href="{{ \App\Support\ProfileUrl::to($person->user_id) }}" aria-label="View {{ $person->full_name }}'s profile"><img src="{{ $person->avatar }}" alt="" loading="lazy" width="384" height="384"></a>
     @elseif(request()->routeIs('talent.index'))
-        <a class="talent-card-photo directory-initials" href="{{ \App\Support\ProfileUrl::to($person->user_id) }}" aria-label="View {{ $person->full_name }}'s profile">{{ str($person->full_name)->explode(' ')->take(2)->map(fn ($name) => mb_substr($name, 0, 1))->implode('') }}</a>
+        <a class="talent-card-photo directory-initials" style="{{ $person->gradient ?? '' }}" href="{{ \App\Support\ProfileUrl::to($person->user_id) }}" aria-label="View {{ $person->full_name }}'s profile">{{ str($person->full_name)->explode(' ')->take(2)->map(fn ($name) => mb_substr($name, 0, 1))->implode('') }}</a>
     @endif
     <div class="talent-card-top">
-        @unless(($person->avatar ?? null) || request()->routeIs('talent.index'))<div class="talent-avatar" aria-hidden="true">{{ str($person->full_name)->explode(' ')->take(2)->map(fn ($name) => mb_substr($name, 0, 1))->implode('') }}</div>@endunless
+        @unless(($person->avatar ?? null) || request()->routeIs('talent.index'))<div class="talent-avatar" style="{{ $person->gradient ?? '' }}" aria-hidden="true">{{ str($person->full_name)->explode(' ')->take(2)->map(fn ($name) => mb_substr($name, 0, 1))->implode('') }}</div>@endunless
         <div class="talent-badges">
             @if($person->boost)<span class="pill">Featured</span>@endif
             @if($person->has_badge)<span class="pill badge-verified">Verified</span>@endif

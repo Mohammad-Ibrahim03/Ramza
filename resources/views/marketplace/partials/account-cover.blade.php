@@ -2,7 +2,7 @@
     <div class="member-cover">
         @if($cover = $account->companyCoverUrl())<img src="{{ $cover }}" alt="Company cover">@endif
         {{ $editor ?? '' }}
-        @if(isset($editable) && $company)<button type="button" class="member-edit" data-open-dialog="edit-cover" aria-label="Edit company cover">@include('layouts.partials.icon', ['icon' => 'camera'])</button>@endif
+        @if(isset($editable) && $company)<a class="member-edit" href="{{ route('members.edit') }}" aria-label="Company branding">@include('layouts.partials.icon', ['icon' => 'camera'])</a>@endif
     </div>
     <div class="member-identity">
         <div class="member-portrait">@include('marketplace.partials.user-avatar', ['person' => $account])
