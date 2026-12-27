@@ -34,6 +34,8 @@ function logoGeometry(){
     })
     return solid.center()
 }
+// Use the same transition limits for draw calls and shader opacity.
+const dissolveStart=.72, dissolveEnd=.94
 const vertexShader=`
 attribute vec3 target;
 attribute vec3 start;
@@ -56,13 +58,14 @@ void main(){
     vec3 voxel=position*width;
     #else
     float seed=start.z;
-    float t=smoothstep(0.025+seed*.23,.83+seed*.09,progress);
+    float t=smoothstep(0.025+seed*.23,.71+seed*.09,progress);
     float wave=sin(t*3.14159);
     vec2 base=start.xy*viewport;
     vec2 drift=vec2(cos(time*.46+seed*62.),sin(time*.34+seed*83.))*12.;
     vec2 arc=turn(seed*6.283+progress*2.6)*vec2(viewport.x*.18,viewport.y*.12);
     vec2 origin=mix(base+drift,center,t)+arc*wave;
-    vec3 scale=vec3(1.,1.,1.+13.*smoothstep(.65,1.,t));
+    // Keep the pixel layer shallow so reversing never exposes long side faces.
+    vec3 scale=vec3(1.,1.,1.+.6*smoothstep(.65,1.,t));
     vec3 voxel=(target+position*scale)*width;
     #endif
     mat2 yaw=turn(-.37+1.75*(1.-t));
@@ -80,7 +83,7 @@ void main(){
     pos+=position.xy*(1.-t)*(.95+2.05*seed);
     #endif
     gl_Position=vec4((pos/viewport*2.-1.)*vec2(1.,-1.),-voxel.z/1600.,1.);
-    float blend=smoothstep(.82,.98,progress);
+    float blend=smoothstep(${dissolveStart},${dissolveEnd},progress);
     #ifdef SOLID
     float diagonal=clamp(.5+position.x*.005+position.y*.007,0.,1.);
     vec3 lavender=mix(vec3(1.,.81,1.),vec3(.53,.28,1.),diagonal);
@@ -98,7 +101,8 @@ void main(){
     float density=max(entrance,smoothstep(.01,.24,progress));
     float visibility=smoothstep(0.,.08,density*1.08-fract(seed*131.71));
     float contrast=mix(1.,.58+.42*smoothstep(.65,.95,t),light);
-    paint=vec4(mix(particle,face,t),visibility*mix(opacity,1.,smoothstep(.15,.9,t))*(1.-blend)*contrast);
+    float fade=1.-smoothstep(.12,.95,blend);
+    paint=vec4(mix(particle,face,t),visibility*mix(opacity,1.,smoothstep(.15,.9,t))*fade*contrast);
     #endif
 }`
 const fragmentShader=`
@@ -130,7 +134,7 @@ export function mount(host){
     solid.frustumCulled=false
     scene.add(solid)
     host.append(renderer.domElement)
-    let disposed=false,visible=false,frame=0,texture,revision=0
+    let disposed=false,visible=false,dirty=true,texture,revision=0
     const story=host.closest('.logo-story')
     const hero=story.querySelector('.landing-hero')
     function refresh(){
@@ -143,6 +147,7 @@ export function mount(host){
             texture=new THREE.Texture(img)
             texture.needsUpdate=true
             uniforms.sky.value=texture
+            resume()
             uniforms.light.value=document.documentElement.dataset.bsTheme==='light'?1:0
         }).catch(()=>{if(!disposed)story.classList.remove('has-object')})
     }
@@ -171,10 +176,12 @@ export function mount(host){
         }
         geometry.instanceCount=points.length
         scene.add(mesh)
+        resume()
     }).catch(()=>{if(!disposed)story.classList.remove('has-object')})
     let opening=true,startedAt
     function animate(now){
-        frame=0
+        if(!dirty)return
+        dirty=false
         if(!visible||disposed||document.hidden)return
         if(texture&&opening){
             startedAt??=now
@@ -182,10 +189,9 @@ export function mount(host){
         }
         uniforms.time.value=now/1000
         if(texture||solid.visible)renderer.render(scene,camera)
-        if(!mesh.visible)return
-        frame=requestAnimationFrame(animate)
+        dirty=mesh.visible
     }
-    function resume(){if(!frame&&!disposed)frame=requestAnimationFrame(animate)}
+    function resume(){dirty=true}
     const observer=new IntersectionObserver(([e])=>{visible=e.isIntersecting;resume()})
     observer.observe(host)
     document.addEventListener('visibilitychange',resume)
@@ -200,13 +206,14 @@ export function mount(host){
     resize.observe(host)
     return {
         refresh,
+        tick:animate,
         set(t,x,y,w){
             if(t>=.24){
                 opening=false
                 uniforms.entrance.value=0
             }
-            mesh.visible=t<.98 && (opening||t>.01)
-            solid.visible=t>.82
+            mesh.visible=t<dissolveEnd && (opening||t>.01)
+            solid.visible=t>dissolveStart
             renderer.domElement.hidden=!mesh.visible&&!solid.visible
             uniforms.progress.value=t
             if(visible)resume()
@@ -215,7 +222,6 @@ export function mount(host){
         },
         dispose(){
             disposed=true
-            cancelAnimationFrame(frame)
             document.removeEventListener('visibilitychange',resume)
             observer.disconnect()
             resize.disconnect()

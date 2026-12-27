@@ -47,9 +47,9 @@
                 @if($date !== $lastDate)<div class="chat-day"><time datetime="{{ $date }}">{{ $message->created_at->format('l, M j, Y') }}</time></div>@endif
                 @php($lastDate = $date)
                 @php($startable = $startAfter !== null && $message->sender_id === $conversation->client_id && $message->id > $startAfter && in_array($message->brief_scope, ['new', 'general', null], true))
-                <article @if($startable) data-startable @endif data-message-id="{{ $message->id }}" data-message-date="{{ $date }}" @class(['chat-bubble', 'is-sent' => $message->sender_id === auth()->id()])>
+                <article @if($startable) data-startable @endif data-message-id="{{ $message->id }}" data-time="{{ $message->created_at->timestamp }}" data-message-date="{{ $date }}" @class(['chat-bubble', 'is-sent' => $message->sender_id === auth()->id()])>
                     @if(data_get($message->attachments, '0.kind') === 'image')
-                        @php($imageUrl = route('conversations.image', [$conversation, $message]))
+                        @php($imageUrl = route('conversations.image', [$message->conversation_id, $message]))
                         <a class="chat-image" href="{{ $imageUrl }}" target="_blank" rel="noopener"><img src="{{ $imageUrl }}" alt="Attached image" loading="lazy"></a>
                     @endif
                     @if($message->body !== '')<p class="message">{{ $message->body }}</p>@endif
@@ -82,5 +82,5 @@
 @if(auth()->id() === $conversation->freelancer_id)
     @include('marketplace.chat.brief')
 @endif
-<script src="{{ asset('js/chat.js') }}?v=message-menu3" defer></script>
+<script src="{{ asset('js/chat.js') }}?v=timeline5" defer></script>
 @endsection

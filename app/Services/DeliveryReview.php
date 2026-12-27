@@ -14,17 +14,35 @@ class DeliveryReview
     public function review(Deliverable $delivery, array $scope, ?GeminiMarketplace $gemini): array
     {
         $tasks = collect($scope)->pluck('task')->filter(fn ($task) => is_string($task) && trim($task) !== '')->values()->all();
-        [$files, $limited, $transparent] = $this->inventory($delivery);
+        [$files, $limited, $transparent, $counts] = $this->inventory($delivery) + [3 => []];
         $candidates = array_slice($tasks, 0, 25);
-        $matches = $candidates && $files && $gemini
-            ? $this->match($delivery, $candidates, $files, $gemini)
-            : null;
-        $suggestions = array_map(fn (int $file) => $files[$file], $matches ?? []);
+        $exact = [];
+        $open = [];
+        if ($gemini && $files) {
+            foreach ($candidates as $index => $task) {
+                // An explicit filename is a constraint. Never guess a replacement.
+                $name = trim(explode(' - ', $task, 2)[0]);
+                if (preg_match('/^.+[.][a-z0-9]{1,10}$/i', $name) && ($name !== $task || isset($counts[$name]))) {
+                    if (!$limited && ($counts[$name] ?? 0) === 1) {
+                        $exact[$index] = $name;
+                    }
+                } else {
+                    $open[$index] = $task;
+                }
+            }
+        }
+
+        $matches = $open ? $this->match($delivery, array_values($open), $files, $gemini) : null;
+        $suggestions = $exact;
+        $indices = array_keys($open);
+        foreach ($matches ?? [] as $index => $file) {
+            $suggestions[$indices[$index]] = $files[$file];
+        }
 
         return ['rows' => collect($tasks)->map(fn ($task, $index) => [
-            'task' => $task, 'file' => $suggestions[$index] ?? null,
+            'task' => $task, 'exact' => isset($exact[$index]), 'file' => $suggestions[$index] ?? null,
         ]), 'files' => $files, 'transparentFiles' => $transparent, 'limited' => $limited || count($tasks) > count($candidates),
-            'aiResponded' => $matches !== null, 'suggestedCount' => count($suggestions)];
+            'exactCount' => count($exact), 'aiResponded' => $matches !== null, 'suggestedCount' => count($suggestions)];
     }
 
     private function match(Deliverable $delivery, array $tasks, array $files, GeminiMarketplace $gemini): ?array
@@ -108,7 +126,7 @@ class DeliveryReview
             $counts = array_count_values($files);
             $transparent = array_values(array_filter($transparent, fn ($name) => $counts[$name] === 1));
 
-            return [array_values(array_unique($files)), $zip->numFiles > 60, $transparent];
+            return [array_values(array_unique($files)), $zip->numFiles > 60, $transparent, $counts];
         } finally {
             $zip->close();
         }

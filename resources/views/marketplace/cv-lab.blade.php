@@ -2,7 +2,7 @@
 @section('title','CV Lab')
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/cv-lab.css') }}?v=steps3">
-<script src="{{ asset('js/cv-lab.js') }}?v=suggestions4" defer></script>
+<script src="{{ asset('js/cv-lab.js') }}?v=suggestions5" defer></script>
 @endpush
 @section('content')
 <header class="panel workspace-banner">

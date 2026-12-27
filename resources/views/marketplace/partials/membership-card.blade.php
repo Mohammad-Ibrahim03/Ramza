@@ -31,6 +31,6 @@
         @elseif(in_array(auth()->user()->role, ['client','freelancer'], true))
             <a class="btn btn-primary" href="{{ route('subscriptions.index') }}">View available plans <span aria-hidden="true">&nearr;</span></a>
         @endif
-        <a class="text-link" href="{{ route('terms') }}" data-terms-open>Terms</a>
+        <a class="text-link" href="{{ route('terms') }}#memberships">Terms</a>
     </div>
 </article>

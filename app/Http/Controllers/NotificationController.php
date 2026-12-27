@@ -82,7 +82,7 @@ class NotificationController extends Controller
 
         return response()->json([
             'unread' => $inbox->whereNull('read_at')->count(),
-            'unread_conversations' => $threads->count(),
+            'unread_conversations' => $threads->count() > 1 ? MarketplaceNotification::unreadConversationCount($viewer->id) : $threads->count(),
             'threads' => (object) $threads->all(),
             'previews' => (object) $previews->all(),
             'notification_revision' => $revision,

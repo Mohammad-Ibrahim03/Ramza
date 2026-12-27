@@ -1,0 +1,135 @@
+.project-desk .payout-hold {
+    border-inline-start:4px solid #f6a645;
+    background:color-mix(in srgb,#f4a942 11%,var(--surface));
+}
+.project-desk .record-layout .final-side {grid-area:auto}
+.project-desk .record-layout {grid-template-rows:auto}
+.project-desk .record-layout #project-contract {grid-area:auto}
+.record-layout .case-state {display:flex;flex-direction:column;gap:14px}
+.case-state p {margin:0;color:var(--muted)}
+.case-state .btn {margin-top:auto}
+.record-layout:not(:has(.case-state)) .final-delivery {grid-column:1/-1}
+.case-page {container-type:inline-size;overflow-wrap:anywhere;min-width:0}
+.case-page .panel {min-width:0;padding:clamp(16px,2cqw,28px);border-radius:24px}
+.case-heading,.case-people,.case-reply {display:flex;align-items:center}
+.case-heading {margin:18px 0 24px;justify-content:space-between;flex-wrap:wrap;gap:16px}
+.case-heading h1 {font:700 clamp(2rem,4cqw,2.8rem)/1.15 Georgia,serif;letter-spacing:-.035em;margin:10px 0}
+.case-heading strong,.case-heading small,.case-page small {color:var(--muted)}
+.case-people {flex-wrap:wrap}
+.case-people small {margin-inline-start:12px}
+.case-people .person-avatar+.person-avatar,.case-people .case-avatar {margin-inline-start:-8px}
+.case-page :is(.person-avatar,.case-avatar) {display:grid;place-items:center;flex:none;width:39px;height:39px;border-radius:50%;overflow:hidden;font-size:.78rem;font-weight:700}
+.case-avatar {background:#dec7f7;color:#301940}
+.case-page .person-avatar img {width:100%;height:100%;object-fit:cover}
+.case-columns,.case-columns aside,.case-summary {display:grid;gap:20px;min-width:0;align-content:start}
+.case-columns {grid-template-columns:minmax(0,1fr) minmax(275px,27%);gap:24px}
+.case-page .case-columns h2 {font-size:1.14rem;margin:0 0 14px}
+.case-progress {list-style:none;padding:0;margin:0;display:grid;gap:20px;font-size:.95rem}
+.case-progress li {position:relative;padding-inline-start:26px;font-weight:700}
+.case-progress small {display:block;font-weight:400;color:var(--muted)}
+.case-progress li:before,.case-progress li:not(:last-child):after {content:"";position:absolute;background:var(--line)}
+.case-progress li:before {left:0;top:5px;width:14px;height:14px;border-radius:50%}
+.case-progress li:not(:last-child):after {left:6px;top:21px;bottom:-22px;width:2px}
+.case-progress .done:before {background:#2d8959}
+.case-progress .active:before {background:#eea54a}
+.case-summary {gap:12px;font-size:.9rem}
+.case-summary dl {margin:0;display:grid;gap:10px}
+.case-summary dl div {background:var(--bg);border-radius:14px;padding:14px;border:1px solid var(--line)}
+.case-summary dt {font-size:.8rem;font-weight:400;color:var(--muted)}
+.case-summary dd {margin:0;font-weight:700}
+.case-page #support-conversation {display:flex;flex-direction:column;padding:0;overflow:hidden;scroll-margin-top:100px}
+.case-log {flex:1;min-height:270px;max-height:68svh;overflow:auto;padding:clamp(14px,2.5cqw,32px);display:flex;flex-direction:column;gap:20px}
+.case-log>* {flex-shrink:0}
+.case-event {align-self:center;font-size:.82rem;border-radius:20px;border:1px solid var(--line);background:var(--bg);padding:7px 14px;margin:0;text-align:center}
+.case-reply {align-items:flex-start;gap:12px}
+.case-reply.mine {flex-direction:row-reverse}
+.case-page #support-conversation article {border:1px solid var(--line);background:var(--surface);border-start-start-radius:4px;min-width:0}
+.case-page #support-conversation article.own-reply {background:color-mix(in srgb,var(--accent) 18%,var(--surface));border-radius:16px 4px 16px 16px}
+#support-conversation>form,#support-conversation>p {padding:18px 22px;margin:0;border-top:1px solid var(--line)}
+#support-conversation>form button {justify-self:end}
+#support-conversation textarea {min-height:84px}
+#case-details {margin-block:22px;scroll-margin-top:100px}
+.case-page #project-contract {scroll-margin-top:100px}
+@container(max-width:790px){
+    .case-columns {grid-template-columns:minmax(0,1fr)}
+    .case-columns aside {grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+    .case-log {max-height:54svh}
+    .case-reply {gap:6px}
+    .case-people small {font-size:.78rem}
+    .case-page #support-conversation article {padding:12px}
+}
+
+.case-main {display:grid;grid-template-columns:minmax(0,1fr);align-content:start;min-width:0;gap:24px}
+.case-tabs {display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:18px;border-bottom:1px solid var(--line)}
+.case-tabs strong {flex-basis:100%;font-size:.94rem}
+.case-tabs .btn {min-height:44px}
+.case-page #support-conversation .case-reason,.case-due {background:color-mix(in srgb,#eba542 13%,var(--surface));border-radius:14px;border-inline-start:4px solid #eba542;padding:16px}
+.case-due {margin-right:22px;font-weight:bold;font-size:.92rem}
+.staff-case .case-columns {align-items:start}
+.staff-case #case-details {margin:0}
+.staff-case aside .col-xl-6 {width:100%}
+.staff-case aside {grid-template-columns:minmax(0,1fr)}
+.staff-case h3 {font-size:1.18rem;margin-bottom:16px}
+.staff-case .panel {font-size:.92rem}
+.case-brief {container:brief / inline-size}
+.brief-grid {list-style:none;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:0;margin:0 0 22px}
+.brief-grid li {display:grid;grid-template-columns:7rem minmax(0,1fr);gap:6px 14px;align-items:start;line-height:1.5}
+.brief-grid li small {grid-column:2;margin:0}
+@container brief (max-width:420px) {
+    .brief-grid li {grid-template-columns:minmax(0,1fr)}
+    .brief-grid li small {grid-column:1}
+}
+.brief-grid li,.held-total {padding:14px;border-radius:14px;background:color-mix(in srgb,var(--accent) 7%,var(--surface));border-top:3px solid var(--accent)}
+.brief-grid li:nth-child(2){border-color:#299469}
+.brief-grid li:last-child {border-color:#eba542}
+.brief-grid small {font-size:.9rem}
+.held-total {display:grid;gap:10px;margin-block:18px;border:none}
+.held-total strong {font:700 1.8rem Georgia,serif}
+.held-total progress,.settlement button {width:100%;accent-color:var(--accent)}
+.settlement .pill {float:right}
+.settlement form+form {margin-top:18px;padding-top:20px;border-top:1px solid var(--line)}
+@container(min-width:791px){
+    .staff-case .case-columns {grid-template-columns:minmax(0,3fr) minmax(315px,2fr)}
+}
+@container(max-width:790px){
+    .staff-case .case-columns {display:flex;flex-direction:column}
+    .staff-case .case-columns>* {width:100%}
+}
+
+/* Staff ticket, light theme only. */
+[data-bs-theme="light"] .staff-case {
+    --muted: #514460;
+    --line: #cbbbdc;
+}
+[data-bs-theme="light"] .staff-case #case-details code {
+    color: #542484;
+    font-weight: 600;
+}
+[data-bs-theme="light"] .staff-case :is(.case-log,.case-tabs,.case-brief,.settlement,.case-progress,#case-details,.project-contract) :is(p,small,.text-muted,time) {
+    color: #493b58;
+}
+[data-bs-theme="light"] .staff-case .case-log {background: #f8f5fc}
+[data-bs-theme="light"] .staff-case #support-conversation .case-reply article {
+    background: #fff;
+    border-color: #c4b3d7;
+}
+[data-bs-theme="light"] .staff-case #support-conversation .case-reply .own-reply {
+    background: #ede1ff;
+    border-color: #ac8bd3;
+}
+[data-bs-theme="light"] .staff-case .case-reply p.message {color: #22152f}
+[data-bs-theme="light"] .staff-case :is(.case-due,.case-reason strong) {color: #783b06}
+[data-bs-theme="light"] .staff-case .case-progress li:not(.done,.active)::before {background: #89729e}
+[data-bs-theme="light"] .staff-case .case-progress li.active::before {background: #b75600}
+[data-bs-theme="light"] .staff-case :is(.form-control,.form-select,.btn-outline-primary) {
+    border-color: #89739e;
+}
+[data-bs-theme="light"] .staff-case :is(.form-control,.form-select):focus {
+    border-color: #632d9e;
+    box-shadow: 0 0 0 3px #e4d3f7;
+}
+[data-bs-theme="light"] .staff-case textarea::placeholder {color:#625272;opacity:1}
+[data-bs-theme="light"] .staff-case .brief-grid li:first-child strong {color:#56238c}
+[data-bs-theme="light"] .staff-case .brief-grid li:nth-child(2) strong {color:#126142}
+[data-bs-theme="light"] .staff-case .brief-grid li:last-child strong {color:#864107}
+[data-bs-theme="light"] .staff-case .held-total output {color:#40225e;font-weight:600}

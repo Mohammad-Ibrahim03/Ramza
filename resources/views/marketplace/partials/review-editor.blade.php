@@ -1,6 +1,7 @@
-<section class="panel section">
+<section class="panel section project-review-editor">
+    <small class="eyebrow">Your review</small>
     <h2>{{ $myReview ? 'Edit your review' : 'Leave a review' }}</h2>
-    <p>Rate {{ $participants[$revieweeId]->full_name }}. You can update the same review any time.</p>
+    <p>Rate {{ $participants[$revieweeId]->full_name }} for this project. Edits only affect this project's review.</p>
     <form class="form-grid" method="POST" action="{{ route('projects.review', $project) }}">@csrf
         @php($criteria = auth()->id() === $project->client_id ? \App\Models\Review::CRITERIA : ['rating' => 'Rating'])
         <div class="review-criteria-inputs">

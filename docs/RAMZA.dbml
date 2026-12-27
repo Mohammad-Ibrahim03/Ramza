@@ -1,0 +1,1127 @@
+Project RAMZA {
+  database_type: 'MySQL'
+  Note: 'MariaDB schema. Teal blue v_find_talent is a read-only view. Only declared foreign keys are drawn. Trigger and view SQL appear in comments.'
+}
+
+// Identity
+
+Enum users_role {
+  "admin"
+  "client"
+  "freelancer"
+  "support"
+}
+
+Table users [headercolor: #6741B0] {
+  "id" char(36) [pk, not null]
+  "email" varchar(255) [not null]
+  "password_hash" text [not null]
+  "role" users_role [not null]
+  "full_name" text [not null]
+  "country" char(2)
+  "locale" text [not null, default: 'en']
+  "is_active" tinyint(1) [not null, default: 1]
+  "created_at" datetime [not null, default: `current_timestamp()`]
+  "last_seen_at" datetime
+  "email_verified_at" datetime
+  "remember_token" varchar(100)
+  "timezone" varchar(64)
+  "role_signature" char(64) [not null]
+  "staff_mfa" text
+  indexes {
+    "email" [name: 'email', unique]
+  }
+}
+
+Table client_profiles [headercolor: #6741B0] {
+  "user_id" char(36) [pk, not null]
+  "company_name" text [not null]
+  "country" char(2) [not null]
+  "website" text
+  "industry" text
+}
+
+Enum freelancer_profiles_kind {
+  "student"
+  "graduate"
+}
+
+Enum freelancer_profiles_portfolio_layout {
+  "mosaic"
+  "grid"
+  "story"
+  "reel"
+}
+
+Enum freelancer_profiles_rank {
+  "bronze"
+  "silver"
+  "gold"
+  "platinum"
+}
+
+Table freelancer_profiles [headercolor: #6741B0] {
+  "user_id" char(36) [pk, not null]
+  "kind" freelancer_profiles_kind [not null]
+  "headline" text
+  "bio" text
+  "city" text
+  "university" text
+  "skills" longtext [not null, default: '[]']
+  "cv_url" text
+  "portfolio_layout" freelancer_profiles_portfolio_layout [not null, default: 'mosaic']
+  "is_verified" tinyint(1) [not null, default: 0]
+  "verified_at" datetime
+  "points" int(11) [not null, default: 0]
+  "rank" freelancer_profiles_rank [not null, default: 'bronze']
+  "rating_avg" decimal(3,2) [not null, default: 0.00]
+  "rating_count" int(11) [not null, default: 0]
+  "search_embedding" longtext
+  "public_cv" tinyint(1) [not null, default: 0]
+  "profile_slug" varchar(80)
+  indexes {
+    "profile_slug" [name: 'freelancer_profiles_profile_slug_unique', unique]
+  }
+  checks {
+    `json_valid(skills)` [name: 'skills']
+    `points >= 0` [name: 'points']
+    `json_valid(search_embedding)` [name: 'search_embedding']
+  }
+}
+
+Table profile_links [headercolor: #6741B0] {
+  "slug" varchar(80) [pk, not null]
+  "user_id" char(36) [not null]
+  indexes {
+    "user_id" [name: 'profile_links_user_id_foreign']
+  }
+}
+
+Enum applications_kind {
+  "student"
+  "graduate"
+}
+
+Enum applications_status {
+  "pending"
+  "approved"
+  "rejected"
+}
+
+Table applications [headercolor: #6741B0] {
+  "id" char(36) [pk, not null]
+  "applicant_email" varchar(255) [not null]
+  "applicant_name" text [not null]
+  "user_id" char(36)
+  "kind" applications_kind [not null]
+  "cv_url" text
+  "portfolio_url" text
+  "documents" longtext [not null, default: '[]']
+  "ai_result" longtext
+  "status" applications_status [not null, default: 'pending']
+  "submitted_at" datetime [not null, default: `current_timestamp()`]
+  "due_at" datetime [not null, default: `(current_timestamp() + interval 48 hour)`]
+  "decided_at" datetime
+  "decided_by" char(36)
+  "reject_reason" text
+  "barred_until" datetime
+  "pending_email" varchar(255) [note: 'STORED AS case when `status` = \'pending\' then `applicant_email` end']
+  indexes {
+    ("applicant_email", "barred_until") [name: 'applications_email_idx']
+    ("status", "due_at") [name: 'applications_queue_idx']
+    "decided_by" [name: 'decided_by']
+    "pending_email" [name: 'pending_email', unique]
+    ("status", "submitted_at", "id") [name: 'ramza_list_pending']
+    ("submitted_at", "id") [name: 'ramza_list_recent']
+    "user_id" [name: 'user_id']
+  }
+  checks {
+    `json_valid(documents)` [name: 'documents']
+    `json_valid(ai_result)` [name: 'ai_result']
+    `kind <> 'student' or cv_url is not null` [name: 'CONSTRAINT_1']
+    `kind <> 'graduate' or json_length(documents) > 0` [name: 'CONSTRAINT_2']
+    `kind <> 'student' or portfolio_url is not null` [name: 'CONSTRAINT_3']
+  }
+}
+
+// Portfolio
+
+Table services [headercolor: #C04785] {
+  "id" int(11) [pk, not null, increment]
+  "category" text [not null]
+  "name" varchar(255) [not null]
+  "min_price_cents" int(11) [not null]
+  "pricing_rules" longtext [not null, default: '{}']
+  "is_active" tinyint(1) [not null, default: 1]
+  "currency" char(3) [not null, default: 'USD']
+  "deleted_at" timestamp
+  indexes {
+    "name" [name: 'name', unique]
+  }
+  checks {
+    `min_price_cents > 0` [name: 'min_price_cents']
+    `json_valid(pricing_rules)` [name: 'pricing_rules']
+  }
+}
+
+Table freelancer_services [headercolor: #C04785] {
+  "freelancer_id" char(36) [not null]
+  "service_id" int(11) [not null]
+  "price_from_cents" int(11) [not null]
+  "currency" char(3) [not null, default: 'USD']
+  "display_order" "int(10) unsigned" [not null, default: 100001]
+  indexes {
+    ("freelancer_id", "service_id") [pk]
+    "service_id" [name: 'service_id']
+  }
+}
+
+Enum portfolio_items_media_kind {
+  "image"
+  "video_embed"
+  "link"
+}
+
+Table portfolio_items [headercolor: #C04785] {
+  "id" char(36) [pk, not null]
+  "freelancer_id" char(36) [not null]
+  "service_id" int(11)
+  "project_id" char(36)
+  "title" text [not null]
+  "description" text
+  "media_kind" portfolio_items_media_kind [not null]
+  "media_url" text [not null]
+  "cover_url" text
+  "position" int(11) [not null, default: 0]
+  "is_public" tinyint(1) [not null, default: 1]
+  "created_at" datetime [not null, default: `current_timestamp()`]
+  "storage_path" varchar(255)
+  "deleted_at" timestamp
+  indexes {
+    "project_id" [name: 'portfolio_items_project_fk']
+    ("freelancer_id", "position") [name: 'portfolio_owner_idx']
+    "service_id" [name: 'service_id']
+  }
+}
+
+Table portfolio_blocks [headercolor: #C04785] {
+  "id" char(36) [pk, not null]
+  "portfolio_item_id" char(36) [not null]
+  "type" varchar(24) [not null]
+  "storage_path" varchar(255)
+  "content" text
+  "metadata" longtext
+  "position" "int(10) unsigned" [not null]
+  "created_at" timestamp
+  "updated_at" timestamp
+  "deleted_at" timestamp
+  indexes {
+    ("portfolio_item_id", "deleted_at", "position") [name: 'portfolio_blocks_portfolio_item_id_deleted_at_position_index']
+  }
+  checks {
+    `json_valid(metadata)` [name: 'metadata']
+  }
+}
+
+Table reactions [headercolor: #C04785] {
+  "id" "bigint(20) unsigned" [pk, not null, increment]
+  "user_id" char(36) [not null]
+  "portfolio_item_id" char(36)
+  "review_id" char(36)
+  "created_at" datetime [not null, default: `current_timestamp()`]
+  indexes {
+    ("portfolio_item_id", "user_id") [name: 'portfolio_item_id', unique]
+    ("review_id", "user_id") [name: 'review_id', unique]
+    "user_id" [name: 'user_id']
+  }
+  checks {
+    `portfolio_item_id is null <> (review_id is null)` [name: 'reactions_one_target']
+  }
+}
+
+Table reviews [headercolor: #C04785] {
+  "id" char(36) [pk, not null]
+  "project_id" char(36) [not null]
+  "reviewer_id" char(36) [not null]
+  "reviewee_id" char(36) [not null]
+  "rating" smallint(6) [not null]
+  "comment" text
+  "created_at" datetime [not null, default: `current_timestamp()`]
+  "comment_hidden_at" timestamp
+  "quality_rating" "tinyint(3) unsigned"
+  "brief_alignment_rating" "tinyint(3) unsigned"
+  "communication_rating" "tinyint(3) unsigned"
+  "on_time_delivery_rating" "tinyint(3) unsigned"
+  "feedback_handling_rating" "tinyint(3) unsigned"
+  indexes {
+    ("project_id", "reviewer_id") [name: 'project_id', unique]
+    "reviewer_id" [name: 'reviewer_id']
+    ("reviewee_id", "created_at", "id") [name: 'reviews_recipient_page_idx']
+    ("reviewee_id", "rating", "created_at", "id") [name: 'reviews_recipient_rating_page_idx']
+  }
+  checks {
+    `rating between 1 and 5` [name: 'rating']
+  }
+}
+
+// Work
+
+Table briefs [headercolor: #2265AE] {
+  "id" char(36) [pk, not null]
+  "client_id" char(36) [not null]
+  "description" text [not null]
+  "deadline_days" int(11)
+  "ai_extracted" longtext
+  "embedding" longtext
+  "matches" longtext [not null, default: '[]']
+  "created_at" datetime [not null, default: `current_timestamp()`]
+  indexes {
+    ("client_id", "created_at") [name: 'briefs_client_idx']
+  }
+  checks {
+    `json_valid(ai_extracted)` [name: 'ai_extracted']
+    `json_valid(embedding)` [name: 'embedding']
+    `json_valid(matches)` [name: 'matches']
+  }
+}
+
+Table conversations [headercolor: #2265AE] {
+  "id" char(36) [pk, not null]
+  "client_id" char(36) [not null]
+  "freelancer_id" char(36) [not null]
+  "brief_id" char(36)
+  "last_message_at" datetime
+  "created_at" datetime [not null, default: `current_timestamp()`]
+  "brief_key" char(36) [note: 'STORED AS coalesce(`brief_id`,\'\')']
+  "brief_after_id" "bigint(20) unsigned"
+  indexes {
+    "brief_id" [name: 'brief_id']
+    ("client_id", "freelancer_id", "brief_id") [name: 'client_id', unique]
+    ("client_id", "freelancer_id", "brief_key") [name: 'client_id_2', unique]
+    ("client_id", "last_message_at", "id") [name: 'conversations_client_inbox_idx']
+    ("freelancer_id", "last_message_at", "id") [name: 'conversations_freelancer_inbox_idx']
+  }
+}
+
+Table messages [headercolor: #2265AE] {
+  "id" "bigint(20) unsigned" [pk, not null, increment]
+  "conversation_id" char(36)
+  "ticket_id" char(36)
+  "sender_id" char(36) [not null]
+  "body" text [not null]
+  "attachments" longtext [not null, default: '[]']
+  "created_at" datetime [not null, default: `current_timestamp()`]
+  "brief_scope" varchar(36)
+  indexes {
+    ("conversation_id", "brief_scope", "sender_id", "id") [name: 'chat_scope_recent']
+    ("conversation_id", "id") [name: 'messages_conversation_page_idx']
+    ("conversation_id", "created_at") [name: 'messages_conv_idx']
+    ("ticket_id", "created_at") [name: 'messages_ticket_idx']
+    ("ticket_id", "id") [name: 'messages_ticket_page_idx']
+    "sender_id" [name: 'sender_id']
+  }
+  checks {
+    `json_valid(attachments)` [name: 'attachments']
+    `(conversation_id is not null) + (ticket_id is not null) = 1` [name: 'CONSTRAINT_1']
+  }
+}
+
+Enum proposals_status {
+  "draft"
+  "sent"
+  "approved"
+  "rejected"
+  "expired"
+}
+
+Table proposals [headercolor: #2265AE] {
+  "id" char(36) [pk, not null]
+  "conversation_id" char(36) [not null]
+  "service_id" int(11) [not null]
+  "requirements" longtext [not null]
+  "price_cents" int(11) [not null]
+  "ai_min_price_cents" int(11) [not null]
+  "currency" char(3) [not null, default: 'USD']
+  "deadline_at" datetime [not null]
+  "status" proposals_status [not null, default: 'draft']
+  "no_use_agreement_at" datetime
+  "approved_at" datetime
+  "created_at" datetime [not null, default: `current_timestamp()`]
+  "parent_proposal_id" char(36)
+  "through_message_id" "bigint(20) unsigned"
+  indexes {
+    "parent_proposal_id" [name: 'proposals_parent_proposal_id_foreign']
+    ("conversation_id", "parent_proposal_id", "through_message_id") [name: 'proposal_scope_boundary']
+    "service_id" [name: 'service_id']
+  }
+  checks {
+    `json_valid(requirements)` [name: 'requirements']
+    `price_cents >= ai_min_price_cents` [name: 'CONSTRAINT_1']
+    `status <> 'approved' or no_use_agreement_at is not null and approved_at is not null` [name: 'CONSTRAINT_2']
+  }
+}
+
+Enum projects_status {
+  "awaiting_deposit"
+  "in_progress"
+  "delivered"
+  "awaiting_final_payment"
+  "released"
+  "completed"
+  "disputed"
+  "cancelled"
+}
+
+Table projects [headercolor: #2265AE] {
+  "id" char(36) [pk, not null]
+  "proposal_id" char(36) [not null]
+  "client_id" char(36) [not null]
+  "freelancer_id" char(36) [not null]
+  "status" projects_status [not null, default: 'awaiting_deposit']
+  "deadline_at" datetime [not null]
+  "deposit_paid_at" datetime
+  "delivered_at" datetime
+  "final_paid_at" datetime
+  "released_at" datetime
+  "objection_ends_at" datetime
+  "completed_at" datetime
+  "client_completed_at" timestamp
+  "completed_requirements" longtext
+  indexes {
+    ("freelancer_id", "deadline_at") [name: 'projects_calendar_idx']
+    ("client_id", "status") [name: 'projects_client_idx']
+    ("freelancer_id", "status") [name: 'projects_freelancer_idx']
+    "status" [name: 'projects_status_idx']
+    "proposal_id" [name: 'proposal_id', unique]
+  }
+  checks {
+    `json_valid(completed_requirements)` [name: 'completed_requirements']
+  }
+}
+
+Table deliverables [headercolor: #2265AE] {
+  "id" char(36) [pk, not null]
+  "project_id" char(36) [not null]
+  "version" int(11) [not null, default: 1]
+  "file_url" text [not null]
+  "sha256" text [not null]
+  "uploaded_at" datetime [not null, default: `current_timestamp()`]
+  "released_at" datetime
+  "preview_url" text
+  indexes {
+    ("project_id", "version") [name: 'project_id', unique]
+  }
+}
+
+Table points_ledger [headercolor: #2265AE] {
+  "id" "bigint(20) unsigned" [pk, not null, increment]
+  "freelancer_id" char(36) [not null]
+  "project_id" char(36)
+  "delta" int(11) [not null]
+  "reason" text [not null]
+  "created_at" datetime [not null, default: `current_timestamp()`]
+  indexes {
+    "freelancer_id" [name: 'freelancer_id']
+    "project_id" [name: 'project_id']
+  }
+}
+
+// Billing
+
+Table invoices [headercolor: #12816E] {
+  "id" char(36) [pk, not null]
+  "proposal_id" char(36) [not null]
+  "number" varchar(255) [not null]
+  "subtotal_cents" int(11) [not null]
+  "client_fee_bps" int(11) [not null, default: 1000]
+  "freelancer_fee_bps" int(11) [not null, default: 500]
+  "client_total_cents" int(11) [not null]
+  "terms_snapshot" longtext [not null]
+  "issued_at" datetime [not null, default: `current_timestamp()`]
+  "currency" char(3) [not null, default: 'USD']
+  indexes {
+    "number" [name: 'number', unique]
+    "proposal_id" [name: 'proposal_id', unique]
+  }
+  checks {
+    `json_valid(terms_snapshot)` [name: 'terms_snapshot']
+  }
+}
+
+Enum payments_kind {
+  "deposit"
+  "final"
+  "payout"
+  "refund"
+  "commission"
+  "tip"
+}
+
+Table payments [headercolor: #12816E] {
+  "id" char(36) [pk, not null]
+  "project_id" char(36) [not null]
+  "kind" payments_kind [not null]
+  "amount_cents" int(11) [not null]
+  "fee_cents" int(11) [not null, default: 0]
+  "status" text [not null, default: 'pending', note: 'payments_period_idx prefix 16']
+  "provider" varchar(191)
+  "provider_ref" varchar(191)
+  "created_at" datetime [not null, default: `current_timestamp()`]
+  "settled_at" datetime
+  "currency" char(3) [not null, default: 'USD']
+  indexes {
+    ("settled_at", "status") [name: 'payments_period_idx']
+    ("project_id", "kind") [name: 'payments_project_idx']
+    ("provider", "provider_ref") [name: 'provider', unique]
+  }
+  checks {
+    `amount_cents >= 0` [name: 'amount_cents']
+    `fee_cents >= 0` [name: 'CONSTRAINT_1']
+    `status in ('pending','settled','failed')` [name: 'CONSTRAINT_2']
+  }
+}
+
+Table stripe_checkouts [headercolor: #12816E] {
+  "id" char(36) [pk, not null]
+  "user_id" char(36) [not null]
+  "project_id" char(36)
+  "plan_id" int(11)
+  "active_scope" varchar(100)
+  "kind" varchar(20) [not null]
+  "amount_cents" "int(10) unsigned" [not null]
+  "currency" char(3) [not null]
+  "label" varchar(255) [not null]
+  "stripe_session_id" varchar(255)
+  "created_at" timestamp
+  "updated_at" timestamp
+  indexes {
+    "active_scope" [name: 'stripe_checkouts_active_scope_unique', unique]
+    "plan_id" [name: 'stripe_checkouts_plan_id_foreign']
+    "project_id" [name: 'stripe_checkouts_project_id_foreign']
+    "stripe_session_id" [name: 'stripe_checkouts_stripe_session_id_unique', unique]
+    "user_id" [name: 'stripe_checkouts_user_id_foreign']
+  }
+}
+
+Enum subscriptions_status {
+  "active"
+  "past_due"
+  "canceled"
+  "expired"
+}
+
+Table subscriptions [headercolor: #12816E] {
+  "id" char(36) [pk, not null]
+  "user_id" char(36) [not null]
+  "plan_id" int(11) [not null]
+  "status" subscriptions_status [not null, default: 'active']
+  "current_period_end" datetime [not null]
+  "provider_ref" varchar(191)
+  "created_at" datetime [not null, default: `current_timestamp()`]
+  "active_user_id" char(36) [note: 'STORED AS case when `status` = \'active\' then `user_id` end']
+  "cancel_at_period_end" tinyint(1) [not null, default: 0]
+  indexes {
+    "active_user_id" [name: 'active_user_id', unique]
+    "plan_id" [name: 'plan_id']
+    "user_id" [name: 'user_id']
+  }
+}
+
+Enum plans_audience {
+  "freelancer"
+  "company"
+}
+
+Table plans [headercolor: #12816E] {
+  "id" int(11) [pk, not null, increment]
+  "code" varchar(255) [not null]
+  "audience" plans_audience [not null]
+  "name" text [not null]
+  "price_cents" int(11) [not null]
+  "boost_weight" int(11) [not null, default: 0]
+  "gives_badge" tinyint(1) [not null, default: 0]
+  "features" longtext [not null, default: '{}']
+  "currency" char(3) [not null, default: 'USD']
+  "deleted_at" timestamp
+  indexes {
+    "code" [name: 'code', unique]
+  }
+  checks {
+    `price_cents >= 0` [name: 'price_cents']
+    `json_valid(features)` [name: 'features']
+  }
+}
+
+// Hiring
+
+Table job_openings [headercolor: #BD6422] {
+  "id" char(36) [pk, not null]
+  "client_id" char(36) [not null]
+  "title" varchar(150) [not null]
+  "description" text [not null]
+  "created_at" timestamp [not null, default: `current_timestamp()`]
+  "deleted_at" timestamp
+  "opening_details" longtext
+  indexes {
+    "client_id" [name: 'job_openings_client_id_foreign']
+    ("deleted_at", "created_at", "id") [name: 'ramza_list_jobs']
+  }
+  checks {
+    `json_valid(opening_details)` [name: 'opening_details']
+  }
+}
+
+Table job_applications [headercolor: #BD6422] {
+  "id" char(36) [pk, not null]
+  "job_opening_id" char(36) [not null]
+  "freelancer_id" char(36) [not null]
+  "cover_letter" text [not null]
+  "created_at" timestamp [not null, default: `current_timestamp()`]
+  "cv_path" varchar(255)
+  indexes {
+    "freelancer_id" [name: 'job_applications_freelancer_id_foreign']
+    ("job_opening_id", "freelancer_id") [name: 'job_applications_job_opening_id_freelancer_id_unique', unique]
+    ("job_opening_id", "created_at", "id") [name: 'ramza_list_candidates']
+  }
+}
+
+// Operations
+
+Table audit_logs [headercolor: #9F4152] {
+  "id" "bigint(20) unsigned" [pk, not null, increment]
+  "actor_id" char(36)
+  "action" text [not null]
+  "entity" varchar(191) [not null]
+  "entity_id" varchar(191) [not null]
+  "details" longtext [not null, default: '{}']
+  "created_at" datetime [not null, default: `current_timestamp()`]
+  indexes {
+    "actor_id" [name: 'actor_id']
+    ("entity", "entity_id") [name: 'audit_entity_idx']
+  }
+  checks {
+    `json_valid(details)` [name: 'details']
+  }
+}
+
+Table moderation_decisions [headercolor: #9F4152] {
+  "audit_log_id" "bigint(20) unsigned" [pk, not null]
+  "moderator_id" char(36) [not null]
+  "decision" varchar(32) [not null]
+  "note" text
+  "decided_at" timestamp [not null, default: `current_timestamp()`, note: 'on update current_timestamp()']
+  indexes {
+    "moderator_id" [name: 'moderation_decisions_moderator_id_foreign']
+  }
+}
+
+Table notifications [headercolor: #9F4152] {
+  "id" "bigint(20) unsigned" [pk, not null, increment]
+  "user_id" char(36) [not null]
+  "type" text [not null]
+  "payload" longtext [not null, default: '{}']
+  "read_at" datetime
+  "created_at" datetime [not null, default: `current_timestamp()`]
+  indexes {
+    ("user_id", "created_at", "id") [name: 'notifications_inbox_idx']
+    ("user_id", "id") [name: 'notifications_recipient_page_idx']
+    ("user_id", "read_at", "created_at") [name: 'notifications_user_idx']
+  }
+  checks {
+    `json_valid(payload)` [name: 'payload']
+  }
+}
+
+Enum tickets_status {
+  "open"
+  "in_review"
+  "resolved"
+}
+
+Table tickets [headercolor: #9F4152] {
+  "id" char(36) [pk, not null]
+  "project_id" char(36) [not null]
+  "opened_by" char(36) [not null]
+  "reason" text [not null]
+  "status" tickets_status [not null, default: 'open']
+  "opened_at" datetime [not null, default: `current_timestamp()`]
+  "resolve_by" datetime
+  "freelancer_share_cents" int(11)
+  "client_refund_cents" int(11)
+  "platform_cut_cents" int(11)
+  "resolved_by" char(36)
+  "resolved_at" datetime
+  indexes {
+    "opened_by" [name: 'opened_by']
+    "project_id" [name: 'project_id', unique]
+    ("opened_at", "id", "status") [name: 'ramza_list_tickets']
+    "resolved_by" [name: 'resolved_by']
+    ("status", "resolve_by") [name: 'tickets_queue_idx']
+  }
+  checks {
+    `status <> 'resolved' or freelancer_share_cents is not null and client_refund_cents is not null and platform_cut_cents is not null` [name: 'CONSTRAINT_1']
+    `freelancer_share_cents >= 0 and client_refund_cents >= 0 and platform_cut_cents >= 0` [name: 'CONSTRAINT_2']
+  }
+}
+
+Table landing_ads [headercolor: #9F4152] {
+  "id" "bigint(20) unsigned" [pk, not null, increment]
+  "title" varchar(140) [not null]
+  "sponsor_name" varchar(120) [not null]
+  "category" varchar(70) [not null]
+  "image_path" varchar(255)
+  "target_url" varchar(2048) [not null]
+  "sort_order" "smallint(5) unsigned" [not null, default: 0]
+  "starts_at" datetime
+  "ends_at" datetime
+  "deleted_at" timestamp
+  "impression_count" "bigint(20) unsigned" [not null, default: 0]
+  "click_count" "bigint(20) unsigned" [not null, default: 0]
+}
+
+Table analytics_events [headercolor: #9F4152] {
+  "id" "bigint(20) unsigned" [not null, increment]
+  "user_id" char(36)
+  "session_id" char(36) [not null]
+  "event" varchar(191) [not null]
+  "path" text [note: 'ramza_list_profile prefix 48']
+  "duration_ms" int(11)
+  "props" longtext [not null, default: '{}']
+  "created_at" datetime [not null, default: `current_timestamp()`]
+  indexes {
+    ("event", "created_at", "duration_ms") [name: 'analytics_dwell_idx']
+    ("created_at", "user_id") [name: 'analytics_period_idx']
+    ("id", "created_at") [pk]
+    ("user_id", "event", "created_at", "duration_ms") [name: 'ramza_list_activity']
+    ("path", "created_at") [name: 'ramza_list_profile']
+  }
+  checks {
+    `json_valid(props)` [name: 'props']
+  }
+}
+
+// Framework
+
+Table cache [headercolor: #52657A] {
+  "key" varchar(255) [pk, not null]
+  "value" mediumtext [not null]
+  "expiration" int(11) [not null]
+}
+
+Table cache_locks [headercolor: #52657A] {
+  "key" varchar(255) [pk, not null]
+  "owner" varchar(255) [not null]
+  "expiration" int(11) [not null]
+}
+
+Table sessions [headercolor: #52657A] {
+  "id" varchar(255) [pk, not null]
+  "user_id" char(36)
+  "ip_address" varchar(45)
+  "user_agent" text
+  "payload" longtext [not null]
+  "last_activity" int(11) [not null]
+  indexes {
+    "last_activity" [name: 'sessions_last_activity_index']
+    "user_id" [name: 'sessions_user_id_index']
+  }
+}
+
+Table password_reset_tokens [headercolor: #52657A] {
+  "email" varchar(255) [pk, not null]
+  "token" varchar(255) [not null]
+  "created_at" timestamp
+}
+
+Table personal_access_tokens [headercolor: #52657A] {
+  "id" "bigint(20) unsigned" [pk, not null, increment]
+  "tokenable_type" varchar(255) [not null]
+  "tokenable_id" char(36) [not null]
+  "name" text [not null]
+  "token" varchar(64) [not null]
+  "abilities" text
+  "last_used_at" timestamp
+  "expires_at" timestamp
+  "created_at" timestamp
+  "updated_at" timestamp
+  indexes {
+    "expires_at" [name: 'personal_access_tokens_expires_at_index']
+    ("tokenable_type", "tokenable_id") [name: 'personal_access_tokens_tokenable_type_tokenable_id_index']
+    "token" [name: 'personal_access_tokens_token_unique', unique]
+  }
+}
+
+Table migrations [headercolor: #52657A] {
+  "id" "int(10) unsigned" [pk, not null, increment]
+  "migration" varchar(255) [not null]
+  "batch" int(11) [not null]
+}
+
+Table jobs [headercolor: #52657A] {
+  "id" "bigint(20) unsigned" [pk, not null, increment]
+  "queue" varchar(255) [not null]
+  "payload" longtext [not null]
+  "attempts" "tinyint(3) unsigned" [not null]
+  "reserved_at" "int(10) unsigned"
+  "available_at" "int(10) unsigned" [not null]
+  "created_at" "int(10) unsigned" [not null]
+  indexes {
+    "queue" [name: 'jobs_queue_index']
+  }
+}
+
+Table job_batches [headercolor: #52657A] {
+  "id" varchar(255) [pk, not null]
+  "name" varchar(255) [not null]
+  "total_jobs" int(11) [not null]
+  "pending_jobs" int(11) [not null]
+  "failed_jobs" int(11) [not null]
+  "failed_job_ids" longtext [not null]
+  "options" mediumtext
+  "cancelled_at" int(11)
+  "created_at" int(11) [not null]
+  "finished_at" int(11)
+}
+
+Table failed_jobs [headercolor: #52657A] {
+  "id" "bigint(20) unsigned" [pk, not null, increment]
+  "uuid" varchar(255) [not null]
+  "connection" text [not null]
+  "queue" text [not null]
+  "payload" longtext [not null]
+  "exception" longtext [not null]
+  "failed_at" timestamp [not null, default: `current_timestamp()`]
+  indexes {
+    "uuid" [name: 'failed_jobs_uuid_unique', unique]
+  }
+}
+
+// View
+
+Enum v_find_talent_rank {
+  "bronze"
+  "silver"
+  "gold"
+  "platinum"
+}
+
+Table v_find_talent [headercolor: #028CA8] {
+  Note: 'VIEW derived from freelancer_profiles, users, subscriptions and plans. No independent storage.'
+  "user_id" char(36) [not null]
+  "full_name" text [not null]
+  "headline" text
+  "city" text
+  "rank" v_find_talent_rank [not null]
+  "points" int(11) [not null]
+  "rating_avg" decimal(3,2) [not null]
+  "is_verified" tinyint(1) [not null]
+  "search_embedding" longtext
+  "boost" int(11)
+  "has_badge" int(1)
+  "rank_score" double
+}
+Ref applications_ibfk_1: applications."user_id" > users."id" [delete: restrict, update: restrict, color: #6741B0]
+Ref applications_ibfk_2: applications."decided_by" > users."id" [delete: restrict, update: restrict, color: #6741B0]
+Ref audit_logs_ibfk_1: audit_logs."actor_id" > users."id" [delete: restrict, update: restrict, color: #9F4152]
+Ref briefs_ibfk_1: briefs."client_id" > users."id" [delete: restrict, update: restrict, color: #2265AE]
+Ref client_profiles_ibfk_1: users."id" - client_profiles."user_id" [delete: cascade, update: restrict, color: #6741B0]
+Ref conversations_ibfk_1: conversations."client_id" > users."id" [delete: restrict, update: restrict, color: #2265AE]
+Ref conversations_ibfk_2: conversations."freelancer_id" > users."id" [delete: restrict, update: restrict, color: #2265AE]
+Ref conversations_ibfk_3: conversations."brief_id" > briefs."id" [delete: restrict, update: restrict, color: #2265AE]
+Ref deliverables_ibfk_1: deliverables."project_id" > projects."id" [delete: cascade, update: restrict, color: #2265AE]
+Ref freelancer_profiles_ibfk_1: users."id" - freelancer_profiles."user_id" [delete: cascade, update: restrict, color: #6741B0]
+Ref freelancer_services_ibfk_1: freelancer_services."freelancer_id" > freelancer_profiles."user_id" [delete: cascade, update: restrict, color: #C04785]
+Ref freelancer_services_ibfk_2: freelancer_services."service_id" > services."id" [delete: restrict, update: restrict, color: #C04785]
+Ref invoices_ibfk_1: proposals."id" - invoices."proposal_id" [delete: restrict, update: restrict, color: #12816E]
+Ref job_applications_freelancer_id_foreign: job_applications."freelancer_id" > users."id" [delete: restrict, update: restrict, color: #BD6422]
+Ref job_applications_job_opening_id_foreign: job_applications."job_opening_id" > job_openings."id" [delete: restrict, update: restrict, color: #BD6422]
+Ref job_openings_client_id_foreign: job_openings."client_id" > users."id" [delete: restrict, update: restrict, color: #BD6422]
+Ref messages_ibfk_1: messages."conversation_id" > conversations."id" [delete: cascade, update: restrict, color: #2265AE]
+Ref messages_ibfk_2: messages."sender_id" > users."id" [delete: restrict, update: restrict, color: #2265AE]
+Ref messages_ticket_fk: messages."ticket_id" > tickets."id" [delete: cascade, update: restrict, color: #2265AE]
+Ref moderation_decisions_audit_log_id_foreign: audit_logs."id" - moderation_decisions."audit_log_id" [delete: restrict, update: restrict, color: #9F4152]
+Ref moderation_decisions_moderator_id_foreign: moderation_decisions."moderator_id" > users."id" [delete: restrict, update: restrict, color: #9F4152]
+Ref notifications_ibfk_1: notifications."user_id" > users."id" [delete: cascade, update: restrict, color: #9F4152]
+Ref payments_ibfk_1: payments."project_id" > projects."id" [delete: restrict, update: restrict, color: #12816E]
+Ref points_ledger_ibfk_1: points_ledger."freelancer_id" > freelancer_profiles."user_id" [delete: restrict, update: restrict, color: #2265AE]
+Ref points_ledger_ibfk_2: points_ledger."project_id" > projects."id" [delete: restrict, update: restrict, color: #2265AE]
+Ref portfolio_blocks_portfolio_item_id_foreign: portfolio_blocks."portfolio_item_id" > portfolio_items."id" [delete: cascade, update: restrict, color: #C04785]
+Ref portfolio_items_ibfk_1: portfolio_items."freelancer_id" > freelancer_profiles."user_id" [delete: cascade, update: restrict, color: #C04785]
+Ref portfolio_items_ibfk_2: portfolio_items."service_id" > services."id" [delete: restrict, update: restrict, color: #C04785]
+Ref portfolio_items_project_fk: portfolio_items."project_id" > projects."id" [delete: restrict, update: restrict, color: #C04785]
+Ref profile_links_user_id_foreign: profile_links."user_id" > freelancer_profiles."user_id" [delete: cascade, update: restrict, color: #6741B0]
+Ref projects_ibfk_1: proposals."id" - projects."proposal_id" [delete: restrict, update: restrict, color: #2265AE]
+Ref projects_ibfk_2: projects."client_id" > users."id" [delete: restrict, update: restrict, color: #2265AE]
+Ref projects_ibfk_3: projects."freelancer_id" > users."id" [delete: restrict, update: restrict, color: #2265AE]
+Ref proposals_ibfk_1: proposals."conversation_id" > conversations."id" [delete: restrict, update: restrict, color: #2265AE]
+Ref proposals_ibfk_2: proposals."service_id" > services."id" [delete: restrict, update: restrict, color: #2265AE]
+Ref proposals_parent_proposal_id_foreign: proposals."parent_proposal_id" > proposals."id" [delete: set null, update: restrict, color: #2265AE]
+Ref reactions_ibfk_1: reactions."user_id" > users."id" [delete: cascade, update: restrict, color: #C04785]
+Ref reactions_ibfk_2: reactions."portfolio_item_id" > portfolio_items."id" [delete: cascade, update: restrict, color: #C04785]
+Ref reactions_ibfk_3: reactions."review_id" > reviews."id" [delete: cascade, update: restrict, color: #C04785]
+Ref reviews_ibfk_1: reviews."project_id" > projects."id" [delete: restrict, update: restrict, color: #C04785]
+Ref reviews_ibfk_2: reviews."reviewer_id" > users."id" [delete: restrict, update: restrict, color: #C04785]
+Ref reviews_ibfk_3: reviews."reviewee_id" > users."id" [delete: restrict, update: restrict, color: #C04785]
+Ref stripe_checkouts_plan_id_foreign: stripe_checkouts."plan_id" > plans."id" [delete: restrict, update: restrict, color: #12816E]
+Ref stripe_checkouts_project_id_foreign: stripe_checkouts."project_id" > projects."id" [delete: restrict, update: restrict, color: #12816E]
+Ref stripe_checkouts_user_id_foreign: stripe_checkouts."user_id" > users."id" [delete: cascade, update: restrict, color: #12816E]
+Ref subscriptions_ibfk_1: subscriptions."user_id" > users."id" [delete: restrict, update: restrict, color: #12816E]
+Ref subscriptions_ibfk_2: subscriptions."plan_id" > plans."id" [delete: restrict, update: restrict, color: #12816E]
+Ref tickets_ibfk_1: projects."id" - tickets."project_id" [delete: restrict, update: restrict, color: #9F4152]
+Ref tickets_ibfk_2: tickets."opened_by" > users."id" [delete: restrict, update: restrict, color: #9F4152]
+Ref tickets_ibfk_3: tickets."resolved_by" > users."id" [delete: restrict, update: restrict, color: #9F4152]
+
+// VIEW v_find_talent
+// select `fp`.`user_id` AS `user_id`,`u`.`full_name` AS `full_name`,`fp`.`headline` AS `headline`,`fp`.`city` AS `city`,`fp`.`rank` AS `rank`,`fp`.`points` AS `points`,`fp`.`rating_avg` AS `rating_avg`,`fp`.`is_verified` AS `is_verified`,`fp`.`search_embedding` AS `search_embedding`,coalesce(`p`.`boost_weight`,0) AS `boost`,if(`fp`.`is_verified` <> 0 and coalesce(`p`.`gives_badge`,0),1,0) AS `has_badge`,coalesce(`p`.`boost_weight`,0) * 10 + case when `fp`.`is_verified` then 30 else 0 end + `fp`.`rating_avg` * 10 + ln(`fp`.`points` + 1) * 3 AS `rank_score` from (((`graduated_project`.`freelancer_profiles` `fp` join `graduated_project`.`users` `u` on(`u`.`id` = `fp`.`user_id` and `u`.`is_active` <> 0)) left join `graduated_project`.`subscriptions` `s` on(`s`.`active_user_id` = `fp`.`user_id` and `s`.`current_period_end` > current_timestamp())) left join `graduated_project`.`plans` `p` on(`p`.`id` = `s`.`plan_id`))
+
+// MariaDB triggers (documentation only)
+// application_reapply_guard	BEFORE	INSERT	applications	BEGIN
+//     IF EXISTS (SELECT 1 FROM applications WHERE applicant_email = NEW.applicant_email AND barred_until > CURRENT_TIMESTAMP) THEN
+//         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Applicant is within the reapplication waiting period';
+//     END IF;
+// END
+// applications_rejection	BEFORE	UPDATE	applications	BEGIN
+//     IF OLD.status = 'pending' AND NEW.status = 'rejected' THEN
+//         SET NEW.decided_at = COALESCE(NEW.decided_at, CURRENT_TIMESTAMP);
+//         SET NEW.barred_until = DATE_ADD(NEW.decided_at, INTERVAL 60 DAY);
+//     END IF;
+// END
+// freelancer_service_insert	BEFORE	INSERT	freelancer_services	BEGIN
+//     IF NEW.price_from_cents < (SELECT min_price_cents FROM services WHERE id = NEW.service_id) THEN
+//         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Price below service minimum';
+//     END IF;
+// END
+// freelancer_service_update	BEFORE	UPDATE	freelancer_services	BEGIN
+//     IF NEW.price_from_cents < (SELECT min_price_cents FROM services WHERE id = NEW.service_id) THEN
+//         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Price below service minimum';
+//     END IF;
+// END
+// invoice_snapshot_update	BEFORE	UPDATE	invoices	BEGIN
+//     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Issued invoices are immutable';
+// END
+// invoice_snapshot_delete	BEFORE	DELETE	invoices	BEGIN
+//     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Issued invoices are immutable';
+// END
+// settled_payment_update	BEFORE	UPDATE	payments	BEGIN
+//     IF OLD.status = 'settled' THEN
+//         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Settled payments are immutable';
+//     END IF;
+// END
+// settled_payment_delete	BEFORE	DELETE	payments	BEGIN
+//     IF OLD.status = 'settled' THEN
+//         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Settled payments are immutable';
+//     END IF;
+// END
+// points_apply	AFTER	INSERT	points_ledger	BEGIN
+//     UPDATE freelancer_profiles
+//     SET rank = CASE WHEN GREATEST(points + NEW.delta, 0) >= 3000 THEN 'platinum'
+//                     WHEN GREATEST(points + NEW.delta, 0) >= 1500 THEN 'gold'
+//                     WHEN GREATEST(points + NEW.delta, 0) >= 500 THEN 'silver'
+//                     ELSE 'bronze' END,
+//         points = GREATEST(points + NEW.delta, 0)
+//     WHERE user_id = NEW.freelancer_id;
+// END
+// service_floor_update	BEFORE	UPDATE	services	BEGIN
+//     IF NEW.min_price_cents > OLD.min_price_cents AND EXISTS (
+//         SELECT 1 FROM freelancer_services WHERE service_id = OLD.id AND price_from_cents < NEW.min_price_cents
+//     ) THEN
+//         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Update existing offers before raising the service minimum';
+//     END IF;
+// END
+// users_immutable_role	BEFORE	UPDATE	users	BEGIN
+//     IF NOT (BINARY OLD.id <=> BINARY NEW.id)
+//        OR NOT (OLD.role <=> NEW.role)
+//        OR NOT (BINARY OLD.role_signature <=> BINARY NEW.role_signature) THEN
+//         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Protected account attributes';
+//     END IF;
+// END
+
+// Presentation groups
+TableGroup Identity [color: #6741B0] {
+  users
+  client_profiles
+  freelancer_profiles
+  profile_links
+  applications
+}
+
+TableGroup Portfolio [color: #C04785] {
+  services
+  freelancer_services
+  portfolio_items
+  portfolio_blocks
+  reactions
+  reviews
+}
+
+TableGroup Work [color: #2265AE] {
+  briefs
+  conversations
+  messages
+  proposals
+  projects
+  deliverables
+  points_ledger
+}
+
+TableGroup Billing [color: #12816E] {
+  invoices
+  payments
+  stripe_checkouts
+  subscriptions
+  plans
+}
+
+TableGroup Hiring [color: #BD6422] {
+  job_openings
+  job_applications
+}
+
+TableGroup Operations [color: #9F4152] {
+  audit_logs
+  moderation_decisions
+  notifications
+  tickets
+  landing_ads
+  analytics_events
+}
+
+TableGroup Framework [color: #52657A] {
+  cache
+  cache_locks
+  sessions
+  password_reset_tokens
+  personal_access_tokens
+  migrations
+  jobs
+  job_batches
+  failed_jobs
+}
+
+TableGroup Talent_Search [color: #028CA8] {
+  v_find_talent
+}
+
+DiagramView Project_Lifecycle {
+  Tables {
+    briefs
+    conversations
+    proposals
+    projects
+    deliverables
+    invoices
+    payments
+  }
+}
+
+DiagramView Accounts {
+  Tables {
+    users
+    applications
+    client_profiles
+    freelancer_profiles
+    profile_links
+  }
+}
+
+DiagramView Creative_Work {
+  Tables {
+    freelancer_profiles
+    services
+    freelancer_services
+    portfolio_items
+    portfolio_blocks
+    projects
+  }
+}
+
+DiagramView Chat_and_Offers {
+  Tables {
+    users
+    briefs
+    conversations
+    messages
+    proposals
+    services
+  }
+}
+
+DiagramView Delivery_and_Rank {
+  Tables {
+    projects
+    deliverables
+    reviews
+    points_ledger
+    freelancer_profiles
+  }
+}
+
+DiagramView Community {
+  Tables {
+    users
+    portfolio_items
+    reviews
+    reactions
+    projects
+  }
+}
+
+DiagramView Checkout {
+  Tables {
+    users
+    projects
+    payments
+    stripe_checkouts
+    plans
+    subscriptions
+  }
+}
+
+DiagramView Recruitment {
+  Tables {
+    users
+    job_openings
+    job_applications
+  }
+}
+
+DiagramView Support_Cases {
+  Tables {
+    users
+    projects
+    tickets
+    messages
+    conversations
+  }
+}
+
+DiagramView Governance {
+  Tables {
+    users
+    audit_logs
+    moderation_decisions
+    notifications
+    landing_ads
+    analytics_events
+  }
+}
+
+DiagramView Infrastructure {
+  Tables {
+    cache
+    cache_locks
+    sessions
+    password_reset_tokens
+    personal_access_tokens
+    migrations
+    jobs
+    job_batches
+    failed_jobs
+  }
+}
+
+DiagramView Talent_Search_View {
+  Tables {
+    v_find_talent
+  }
+}

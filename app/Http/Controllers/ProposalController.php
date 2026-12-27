@@ -71,7 +71,7 @@ class ProposalController extends Controller
                 }
                 $proposal->parent_proposal_id = $parent->id;
             }
-            $proposal->through_message_id = DB::table('messages')->where('conversation_id', $conversation->id)->max('id') ?? 0;
+            $proposal->through_message_id = DB::table('messages')->whereIn('conversation_id', $conversation->pairIds())->max('id') ?? 0;
             if (!$parent) {
                 Conversation::whereKey($conversation->id)->update(['brief_after_id' => null]);
             }

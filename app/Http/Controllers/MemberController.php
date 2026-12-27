@@ -98,7 +98,7 @@ class MemberController extends Controller
         if (!empty($details['show_work'])) RequestedPage::check($work);
         ProfileUrl::preload($reviews->pluck('author')->merge($work->pluck('freelancer_id')));
         $chat = $viewer?->role === 'freelancer' ? Conversation::where('client_id',$user->id)
-            ->where('freelancer_id',$viewer->id)->whereNull('brief_id')->value('id') : null;
+            ->where('freelancer_id',$viewer->id)->orderByRaw('brief_id IS NULL DESC')->latest('last_message_at')->orderByDesc('id')->value('id') : null;
         return response()->view('marketplace.member', compact('account','company','details','owner','count','spent','reviews','ratings','jobs','work','chat','paid'))
             ->header('Cache-Control','private, no-store');
     }
@@ -107,7 +107,7 @@ class MemberController extends Controller
     {
         $this->member($user);
         abort_unless(($user->member_details['contact'] ?? false) && $request->user()->freelancerProfile, 404);
-        $chat = Conversation::firstOrCreate(['client_id'=>$user->id,'freelancer_id'=>$request->user()->id,'brief_id'=>null]);
+        $chat = Conversation::forPair($user->id, $request->user()->id);
         return redirect()->route('conversations.show',$chat);
     }
 

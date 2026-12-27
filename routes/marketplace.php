@@ -86,6 +86,7 @@ Route::middleware(['auth', 'role:client'])->group(function () {
     Route::post('/jobs', [JobBoardController::class, 'store'])->name('jobs.store');
     Route::patch('/jobs/{job}', [JobBoardController::class, 'update'])->name('jobs.update');
     Route::delete('/jobs/{job}', [JobBoardController::class, 'destroy'])->name('jobs.destroy');
+    Route::post('/jobs/{job}/cv-export', [JobBoardController::class, 'exportCvs'])->middleware('throttle:3,1,cv-export')->name('jobs.export-cvs');
     Route::post('/jobs/{job}/applicant-review', [JobBoardController::class, 'compare'])->middleware('throttle:3,1,applicant-review')->name('jobs.compare');
     Route::get('/jobs/{job}/applications/{application}/cv', [JobBoardController::class, 'download'])->middleware('signed')->name('jobs.download');
 });
@@ -107,6 +108,7 @@ Route::middleware(['auth', 'role:freelancer'])->group(function () {
     Route::patch('/workspace/calendar/{project}/checklist/{item}', [ProjectCalendarController::class, 'update'])
         ->whereUuid('project')->whereNumber('item')->middleware('throttle:30,1,calendar.checklist')->name('calendar.checklist');
     Route::post('/conversations/{conversation}/proposals', [ProposalController::class, 'store'])->name('proposals.store');
+    Route::get('/projects/{project}/delivery-status', [ProjectController::class, 'deliveryStatus'])->name('projects.delivery-status');
     Route::post('/projects/{project}/deliver', [ProjectController::class, 'deliver'])->middleware('throttle:10,1,projects.deliver')->name('projects.deliver');
     Route::controller(\App\Http\Controllers\PortfolioBlockController::class)->prefix('/my-work/items/{item}/sections')->group(function () {
         Route::get('/', 'edit')->name('blocks.edit');

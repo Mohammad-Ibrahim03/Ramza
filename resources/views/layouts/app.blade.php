@@ -4,9 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <script defer src="{{ asset('js/form-drafts.js') }}?v=reload2" data-session="{{ hash_hmac('sha256', session()->getId().'|'.auth()->id(), config('app.key')) }}" data-confirmed="{{ session('confirmed_draft') }}"></script>
+    <script defer src="{{ asset('js/form-drafts.js') }}?v=reload3" data-session="{{ hash_hmac('sha256', session()->getId().'|'.auth()->id(), config('app.key')) }}" data-confirmed="{{ session('confirmed_draft') }}"></script>
     <meta name="theme-color" content="#11101b">
-    <script src="{{ asset('js/theme.js') }}?v=preview-wave"></script>
+    <script src="{{ asset('js/theme.js') }}?v=site-wave-1"></script>
     @include('layouts.partials.seo')
     <link rel="icon" type="image/png" sizes="96x96" href="{{ asset('images/ramza-icon.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/ramza-icon.png') }}">
@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="{{ asset('css/sanaa.css') }}?v=cookies2">
     <link rel="stylesheet" href="{{ asset('css/marketplace.css') }}?v=transparent-wordmark">
     <link rel="stylesheet" href="{{ asset('css/experience.css') }}?v=membership-icons">
-    <link rel="stylesheet" href="{{ asset('css/operations.css') }}?v=mobile-chat2">
+    <link rel="stylesheet" href="{{ asset('css/operations.css') }}?v=mobile-chat2group3">
     <link rel="stylesheet" href="{{ asset('css/scroll-reveal.css') }}">
     @hasSection('admin-glass')
         <link rel="stylesheet" href="{{ asset('css/admin-glass.css') }}?v=job-title2">
@@ -42,7 +42,7 @@
         <script src="{{ asset('js/record-layout.js') }}" defer></script>
     @endif
     @stack('styles')
-    <link rel="stylesheet" href="{{ asset('css/theme.css') }}?v=menu-dialog-1">
+    <link rel="stylesheet" href="{{ asset('css/theme.css') }}?v=site-wave-1">
     <script src="{{ asset('js/local-time.js') }}?v=account-timezone" defer></script>
     @auth
         <script defer src="{{ asset('js/workspace-display.js') }}?v=menu-dialog-1" data-owner="{{ hash('sha256', auth()->id()) }}"></script>
@@ -51,10 +51,10 @@
     <script src="{{ asset('js/return-position.js') }}" defer></script>
     <script src="{{ asset('js/money-inputs.js') }}" defer></script>
     @auth
-        <script src="{{ asset('js/inbox-updates.js') }}?v=inbox-links1" defer data-inbox-url="{{ route('notifications.summary') }}"></script>
+        <script src="{{ asset('js/inbox-updates.js') }}?v=inbox-timeline2" defer data-inbox-url="{{ route('notifications.summary') }}"></script>
     @endauth
     @if(request()->routeIs('conversations.index', 'conversations.show'))
-        <script src="{{ asset('js/chat-threads.js') }}?v=restore1" defer></script>
+        <script src="{{ asset('js/chat-threads.js') }}?v=restore1group" defer></script>
     @endif
     <script src="{{ asset('js/scroll-reveal.js') }}" defer></script>
     <link rel="stylesheet" href="{{ asset('css/request-feedback.css') }}?v=birds6">
@@ -135,15 +135,19 @@
     <div class="terms-dialog-body">@include('marketplace.partials.terms-content')</div>
 </dialog>
 @if(!in_array($viewer?->role, ['admin','support'], true))
-    <aside hidden class="consent-panel" id="analytics-consent" aria-labelledby="cookie-heading">
-        <strong id="cookie-heading">Cookie preferences</strong>
-        <p>Essential cookies keep you signed in and protect forms. They’re always on. May we also measure visits and interactions to improve RAMZA?</p>
+    <aside hidden class="consent-panel" id="analytics-consent" aria-labelledby="cookie-heading" aria-describedby="cookie-details">
+        <strong id="cookie-heading" tabindex="-1">Help improve talent discovery</strong>
+        <p id="cookie-details">With your permission, we measure page visits, time on pages and which profiles appear on screen. This helps us improve search and show freelancers how often their work is seen. Essential cookies keep you signed in and protect forms.</p>
+        <div data-reconsider hidden>
+            <strong>Keep analytics off?</strong>
+            <p>Analytics are off. Your visits won’t contribute to profile insights. Search and match scores still work. You can change this in {{ auth()->check() ? 'Account settings' : 'Terms and policies' }}.</p>
+        </div>
         <div class="d-flex flex-wrap gap-2">
             <button type="button" class="btn btn-outline-primary" data-choice="no">Essential only</button>
             <button type="button" class="btn btn-primary" data-choice="yes">Allow analytics</button>
         </div>
     </aside>
-    <script src="{{ asset('js/analytics.js') }}?v=cookies2" defer data-endpoint="{{ route('analytics.store') }}"></script>
+    <script src="{{ asset('js/analytics.js') }}?v=events7" defer data-endpoint="{{ route('analytics.store') }}"></script>
 @endif
 </body>
 </html>

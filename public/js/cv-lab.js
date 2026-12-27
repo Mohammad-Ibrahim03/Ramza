@@ -175,7 +175,7 @@
 
     async function read(file) {
         if (file?.size > 10*1024*1024) {readStatus.textContent='Choose a PDF under 10 MB.';return;}
-        const body = new FormData();
+        const body = file ? new FormData() : new URLSearchParams();
         if (file) body.append('cv',file);
         const controls = lab.querySelectorAll('[data-import],[data-read-current]');
         controls.forEach(el=>el.disabled=true);
@@ -239,7 +239,7 @@
         const apply = button === get('approve');
         const sync = get('sync').checked && value('skills');
         if(apply && !confirm('Replace your profile CV with this PDF?' + (sync?' Your profile skills will also be replaced.':'') + ' Previous applications will not change.')) return;
-        const body = new FormData(form);
+        const body = new URLSearchParams(new FormData(form));
         if(apply){
             body.append('confirmation','1');
             if(sync) body.append('sync_skills','1');

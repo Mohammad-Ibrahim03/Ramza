@@ -18,6 +18,15 @@ class FreelancerProfile extends Model
 
     protected static function booted(): void
     {
+        static::creating(function (self $profile) {
+            $profile->search_embedding = app(\App\Services\TalentIndex::class)->vector($profile);
+        });
+        static::updated(function (self $profile) {
+            if ($profile->wasChanged(['headline', 'bio', 'skills'])) {
+                $id = $profile->user_id;
+                $profile->getConnection()->afterCommit(fn () => app(\App\Services\TalentIndex::class)->refresh($id));
+            }
+        });
         static::created(fn (self $profile) => $profile->assignSlug(User::whereKey($profile->user_id)->value('full_name')));
     }
 

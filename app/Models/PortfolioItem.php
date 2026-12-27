@@ -13,8 +13,51 @@ class PortfolioItem extends Model
     use HasFactory;
 
     protected $table = 'portfolio_items';
+    protected $attributes = ['is_public' => true];
     protected $guarded = ['id', 'status', 'created_at'];
     const UPDATED_AT = null;
+
+    public function scopeForDisplay(\Illuminate\Database\Eloquent\Builder $query, string $layout)
+    {
+        // Negative positions are curated slots. Other positions belong to legacy work.
+        if ($layout === 'selected') {
+            $query->orderByRaw('LEAST(position, 0)');
+        } elseif ($layout === 'mosaic') {
+            // A hidden or deleted first pick must yield to the next public pick.
+            $lead = (clone $query)->where('is_public', true)->where('position', '<', 0)
+                ->orderBy('position')->latest('created_at')->orderByDesc('id')->value('id');
+            if ($lead) {
+                $query->orderByRaw('CASE WHEN id = ? THEN 0 ELSE 1 END', [$lead]);
+            }
+        }
+
+        return $query->latest('created_at')->orderByDesc('id');
+    }
+
+    protected static function booted(): void
+    {
+        static::created(function (self $work) {
+            if ($work->is_public) {
+                $work->refreshTalentIndex();
+            }
+        });
+        static::updated(function (self $work) {
+            if ($work->wasChanged('is_public') || ($work->is_public && $work->wasChanged(['title', 'deleted_at']))) {
+                $work->refreshTalentIndex();
+            }
+        });
+        static::deleted(function (self $work) {
+            if ($work->is_public) {
+                $work->refreshTalentIndex();
+            }
+        });
+    }
+
+    private function refreshTalentIndex(): void
+    {
+        $id = $this->freelancer_id;
+        $this->getConnection()->afterCommit(fn () => app(\App\Services\TalentIndex::class)->refresh($id));
+    }
 
     public function service(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {

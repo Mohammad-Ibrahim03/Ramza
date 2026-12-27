@@ -8,7 +8,6 @@ use App\Models\FreelancerProfile;
 use App\Models\JobApplication;
 use App\Models\JobOpening;
 use App\Models\Plan;
-use App\Models\Subscription;
 use App\Services\Ai\ApplicantReview;
 use App\Services\UploadScanner;
 use Illuminate\Support\Facades\Storage;
@@ -202,6 +201,14 @@ class JobBoardController extends Controller
             ->header('Cache-Control', 'private, no-store');
     }
 
+    public function exportCvs(Request $request, JobOpening $job, \App\Services\JobCvArchive $archive)
+    {
+        $this->requireCompanyPlan($request);
+        abort_unless($job->client_id === $request->user()->id, 403);
+
+        return $archive->download($job);
+    }
+
     public function download(Request $request, JobOpening $job, JobApplication $application)
     {
         $this->requireCompanyPlan($request);
@@ -213,11 +220,7 @@ class JobBoardController extends Controller
 
     private function requireCompanyPlan(Request $request): Plan
     {
-        $user = $request->user();
-        abort_unless(ClientProfile::whereKey($user->id)->exists(), 403);
-        $plan = Plan::where('audience', 'company')->whereIn('id', Subscription::where('active_user_id', $user->id)
-            ->where('current_period_end', '>', now())->select('plan_id'))
-            ->orderByDesc('price_cents')->orderByDesc('id')->first();
+        $plan = $request->user()->companyJobPlan();
         abort_unless($plan, 403);
 
         return $plan;

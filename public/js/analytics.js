@@ -10,7 +10,8 @@
 
     function send(event, duration = '', profiles = []) {
         if (!id) return;
-        const data = new FormData();
+        // Beacons carry text only. Multipart requests share the file scanner queue.
+        const data = new URLSearchParams();
         Object.entries({_token: token, consent: 'yes', session_id: id, event, path: location.pathname})
             .forEach(([key, value]) => data.append(key, value));
         const work = document.querySelector('.portfolio-detail[data-work-id]');
@@ -51,6 +52,8 @@
     }
 
     function apply(choice) {
+        const status = document.querySelector('[data-analytics-status]');
+        if (status) status.textContent = choice === 'yes' ? 'On in this browser' : choice === 'no' ? 'Off for this session' : 'Off until you choose';
         panel.hidden = choice === 'yes' || choice === 'no';
         if (choice === 'yes') return enable();
         id = undefined;
@@ -59,22 +62,59 @@
         impressions.clear();
         try { sessionStorage.removeItem('sanaa-visit'); } catch {}
     }
-    let saved;
-    try { saved = localStorage.getItem('sanaa-analytics'); } catch {}
-    apply(saved);
-    const settings = document.querySelector('[data-cookie-settings]');
-    settings?.addEventListener('click', () => {
-        panel.hidden = false;
-        panel.querySelector('button').focus();
+    const review = panel.querySelector('[data-reconsider]');
+    const decline = panel.querySelector('[data-choice=no]');
+    const details = panel.querySelector('#cookie-details');
+    const key = 'sanaa-analytics';
+    // Older cached consent panels only have a single decision step.
+    const canReview = Boolean(review && details && decline);
+    function showReview(active) {
+        if (!canReview) return;
+        review.hidden = !active;
+        details.hidden = active;
+        decline.textContent = active ? 'Keep analytics off' : 'Essential only';
+    }
+    function restore() {
+        let saved;
+        try {
+            if (localStorage.getItem(key) === 'yes') saved = 'yes';
+            else if (sessionStorage.getItem(key) === 'no') saved = 'no';
+        } catch {}
+        showReview(false);
+        apply(saved);
+    }
+    restore();
+    addEventListener('pageshow', event => { if (event.persisted) restore(); });
+    document.querySelectorAll('[data-cookie-settings]').forEach(settings => {
+        settings.addEventListener('click', () => {
+            settings.closest('[data-terms-dialog]')?.close();
+            showReview(false);
+            panel.hidden = false;
+            panel.querySelector('button').focus();
+        });
     });
     addEventListener('storage', event => {
-        if (event.key === 'sanaa-analytics' || event.key === null) apply(event.newValue);
+        if (event.key === key || event.key === null) restore();
     });
     panel.addEventListener('click', (event) => {
         const choice = event.target.dataset.choice;
         if (!['yes','no'].includes(choice)) return;
-        try { localStorage.setItem('sanaa-analytics', choice); } catch { apply('no'); return; }
+        const reconsider = choice === 'no' && canReview && review.hidden;
+        try {
+            if (choice === 'yes') {
+                sessionStorage.removeItem(key);
+                localStorage.setItem(key, 'yes');
+            } else {
+                localStorage.removeItem(key);
+                sessionStorage.setItem(key, 'no');
+            }
+        } catch { apply('no'); return; }
         apply(choice);
+        if (reconsider) {
+            showReview(true);
+            panel.hidden = false;
+            panel.querySelector('#cookie-heading')?.focus();
+        }
     });
     document.addEventListener('submit', (event) => {
         if (event.target.dataset.analytics) send(event.target.dataset.analytics);

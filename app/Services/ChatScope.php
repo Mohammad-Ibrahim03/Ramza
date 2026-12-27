@@ -11,7 +11,7 @@ final class ChatScope
 {
     public static function active(Conversation $thread)
     {
-        return Proposal::where('conversation_id', $thread->id)->where('status', 'approved')
+        return Proposal::whereIn('conversation_id', $thread->pairIds())->where('status', 'approved')
             ->whereHas('project', fn ($q) => $q->where('client_id', $thread->client_id)
                 ->where('freelancer_id', $thread->freelancer_id)
                 ->whereNotIn('status', ['completed', 'cancelled', 'disputed'])->whereNull('client_completed_at'));
@@ -31,18 +31,18 @@ final class ChatScope
 
     public static function needsBoundary(Conversation $thread): bool
     {
-        return $thread->brief_after_id === null && Proposal::where('conversation_id', $thread->id)
+        return $thread->brief_after_id === null && Proposal::whereIn('conversation_id', $thread->pairIds())
             ->where('status', 'approved')->exists();
     }
 
     public static function boundary(Conversation $thread): int
     {
-        return (int) Proposal::where('conversation_id', $thread->id)->whereNull('parent_proposal_id')->max('through_message_id');
+        return (int) Proposal::whereIn('conversation_id', $thread->pairIds())->whereNull('parent_proposal_id')->max('through_message_id');
     }
 
     public static function followUps(Conversation $thread)
     {
-        return Message::where('conversation_id', $thread->id)
+        return Message::whereIn('conversation_id', $thread->pairIds())
             ->where('sender_id', $thread->client_id)
             ->where(fn ($q) => $q->where('brief_scope', 'general')->orWhereNull('brief_scope'))
             ->where('id', '>', $thread->brief_after_id + 1)->where('body', '!=', '')
@@ -52,10 +52,10 @@ final class ChatScope
     public static function context(Conversation $thread, array $include = []): array
     {
         abort_if(self::needsBoundary($thread), 403);
-        $history = Proposal::where('conversation_id', $thread->id);
+        $history = Proposal::whereIn('conversation_id', $thread->pairIds());
         $first = $thread->brief_after_id === null && !$history->exists();
         $boundary = max((int) $thread->brief_after_id, self::boundary($thread));
-        $messages = Message::where('conversation_id', $thread->id)
+        $messages = Message::whereIn('conversation_id', $thread->pairIds())
             ->where('sender_id', $thread->client_id)->where('body', '!=', '')
             ->where(function ($query) use ($first, $thread, $include) {
                 $query->where('brief_scope', 'new');

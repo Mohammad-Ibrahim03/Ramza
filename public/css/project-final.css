@@ -1,0 +1,58 @@
+.final-layout,.final-reviews {
+    display:grid; gap:clamp(16px,2cqw,24px); grid-template-columns:minmax(0,1fr);
+    overflow-wrap:anywhere;
+}
+.final-reviews:not(:empty) {margin-top:var(--gap)}
+.final-reviews:not(:has(>section)) {display:none}
+.final-side,.final-info {display:flex;flex-direction:column;gap:18px;min-width:0}
+.final-side .final-ledger {flex:1}
+.project-desk :is(.final-layout,.final-reviews) .panel {
+    min-width:0; padding:clamp(18px,2.35cqw,28px); border-radius:26px; margin:0;
+}
+.final-layout :is(.final-invoice,.final-ledger,.final-info,.dispute-card) {font-size:.89rem}
+.final-delivery {display:grid;gap:22px;grid-template-columns:minmax(0,1fr)}
+.final-media {display:grid;gap:12px;min-width:0}
+.final-media .missing-preview {display:grid;place-items:center;min-height:180px;background:var(--tint);color:var(--muted);border-radius:18px}
+.final-media img {width:100%;height:100%;max-height:350px;min-height:190px;object-fit:contain;background:var(--tint);border-radius:18px}
+.final-info .actions {display:flex;flex-wrap:wrap;gap:8px}
+.final-info .btn {width:100%;white-space:normal}
+.final-add {margin-top:auto;text-align:center}
+.final-add small {display:block;color:var(--muted);margin-top:6px}
+.final-deadline,.final-layout .contract-details>div,.final-layout .project-parties>div {
+    background:var(--tint);padding:14px;border:0;border-radius:14px;
+}
+.final-deadline strong {display:block}
+.final-side .dispute-card {background:linear-gradient(115deg,#381b58,#602e86);color:white}
+.dispute-card>h2 {font-size:.84rem;text-transform:uppercase;letter-spacing:.07em;color:#e5cff9}
+.dispute-card>button {background:white;color:#a21a30;border-color:white}
+.time-left,.final-sum {display:block;font:bold clamp(1.8rem,3.4cqw,2.6rem)/1.15 Georgia,serif;margin-top:10px}
+.final-sum small {font-size:1rem;color:var(--muted)}
+.final-layout .final-paid {background:#185338;color:#dcffeb}
+.final-layout .desk-stats {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-block:16px}
+.final-layout #project-invoice .actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:12px;margin-top:18px}
+.final-ledger .actions {border-top:1px solid var(--line);padding-top:18px}
+.final-payment {display:grid;grid-template-columns:1fr auto;gap:3px 12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.final-payment small {grid-column:1/-1;color:var(--muted)}
+.is-settled .final-payment {border:0;padding:4px 0 4px 24px;position:relative;grid-template-columns:auto 1fr}
+.is-settled .final-payment:before {content:"";position:absolute;top:9px;width:13px;height:13px;border-radius:50%;background:#298357}
+.is-settled .final-payment:has(+.final-payment):after {content:"";position:absolute;left:6px;top:24px;bottom:-18px;width:2px;background:var(--edge)}
+.project-desk:has(.is-settled) .project-stage-list .is-done:not(:last-child):after {background:#287b51}
+.final-layout #project-contract {font-size:.89rem}
+.final-layout #project-contract h3 {font-weight:700;line-height:1.4;font-size:.8rem;color:var(--accent);letter-spacing:.06em;text-transform:uppercase;margin:0 0 10px}
+.agreement-copy li {margin-bottom:8px}
+.final-layout .contract-details {grid-template-columns:minmax(0,1fr);margin:0;align-content:start}
+.project-desk :is(.final-reviews,.project-review-editor) h2 {font:bold 1.75rem/1.18 Georgia,serif;margin:8px 0 12px}
+.project-review-editor textarea {resize:none;min-height:110px}
+.final-reviews .review-rating {font-size:1.4rem;color:#ce8810;letter-spacing:.15em}
+@container(min-width:830px) {
+    .final-layout {grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+    .final-side {grid-column:2;grid-row:1/3}
+    .final-layout:not(.is-settled) {grid-template-rows:auto 1fr}
+    .final-layout:not(.is-settled) #project-contract {grid-row:2;grid-column:1}
+    .final-reviews:has(>section+section) {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .final-layout #project-contract {display:grid;grid-template-columns:1.15fr 1fr;column-gap:18px;align-content:start}
+    .final-layout #project-contract :is(.section-head,.project-parties) {grid-column:1/-1}
+}
+@container(min-width:950px) {
+    .final-delivery:has(.final-media) {grid-template-columns:1.15fr 1fr}
+}

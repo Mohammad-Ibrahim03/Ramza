@@ -59,5 +59,5 @@
 </section>
 <section class="join"><h2>Looking for <em>creative work?</em></h2><a class="cta" href="{{ route('applications.create') }}">Apply as a freelancer ↗</a></section>
 </main>
-<footer><b>RAMZA</b><a href="{{ route('about') }}">About us</a><a href="{{ route('terms') }}">Project terms</a><a href="mailto:{{ config('marketplace.contact_email') }}" @if(!config('marketplace.contact_email')) hidden @endif>Contact us</a></footer>
+<footer><b>RAMZA</b><a href="{{ route('about') }}">About us</a><a href="{{ route('terms') }}">Terms and policies</a><a href="mailto:{{ config('marketplace.contact_email') }}" @if(!config('marketplace.contact_email')) hidden @endif>Contact us</a></footer>
 </body></html>

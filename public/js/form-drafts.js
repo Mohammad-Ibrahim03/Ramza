@@ -37,7 +37,7 @@
             form.matches('[data-no-draft]') || new URL(form.action).origin !== location.origin) return;
         const fields = editable(form);
         if (!fields.length || !fields.some(el => !['checkbox','radio'].includes(el.type))) return;
-        const key = prefix + JSON.stringify([location.pathname, new URL(form.action).pathname, form.elements.kind?.value,
+        const key = prefix + JSON.stringify([location.pathname + (form.dataset.draftChannel || ""), new URL(form.action).pathname, form.elements.kind?.value,
             form.closest('dialog,[data-inline-work],[data-editor]')?.id, form.id, form.elements._method?.value, form.elements.account_type?.value, fields.map(el => el.name)]);
         const get = el => ['checkbox','radio'].includes(el.type) ? el.checked :
             el.multiple ? [...el.selectedOptions].map(o => o.value) : el.value;

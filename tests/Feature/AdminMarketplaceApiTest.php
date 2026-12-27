@@ -72,7 +72,8 @@ class AdminMarketplaceApiTest extends TestCase
             'preview_url' => $image, 'sha256' => str_repeat('a', 64)]);
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin)->get(route('admin.users.show', $client))->assertOk()->assertSee($proposal->displayTitle());
-        $this->get(route('admin.projects.show', $project))->assertOk()->assertSee('Deliverables');
+        $this->get(route('admin.projects.show', $project))->assertOk()->assertSee('<h2>Delivery</h2>', false)
+            ->assertSee('Delivery versions<strong>1</strong>', false);
         $this->get(route('admin.index'))->assertOk()->assertDontSee('recent-marketplace-projects', false);
         $this->get(route('admin.section', 'marketplace-records'))->assertOk()->assertSee('Recent projects')->assertSee($proposal->displayTitle());
         app('auth')->forgetGuards();

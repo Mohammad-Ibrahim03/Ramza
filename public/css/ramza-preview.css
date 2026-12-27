@@ -126,10 +126,6 @@
 @media(max-width:640px){
 }
 @media(prefers-reduced-motion:reduce){.people-panel,.people-body,.print-art img{transition:none!important;animation:none!important}}
-html:active-view-transition-type(ramza)::view-transition-old(root),
-html:active-view-transition-type(ramza)::view-transition-new(root){animation:none;mix-blend-mode:normal}
-html:active-view-transition-type(ramza)::view-transition-new(root){animation:unroll .82s cubic-bezier(.35,.05,.18,1) both}
-@keyframes unroll{from{clip-path:circle(0 at var(--origin-x) var(--origin-y))}to{clip-path:circle(150vmax at var(--origin-x) var(--origin-y))}}
 
 .people-deck .portrait-info>span:nth-child(3){min-height:2.8em}
 

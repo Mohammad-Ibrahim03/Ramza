@@ -45,11 +45,14 @@ class TalentController extends Controller
                 ->selectRaw("JSON_UNQUOTE(JSON_EXTRACT(author.member_details, '$.public')) = 'true' AS member_public")
                 ->selectRaw("COALESCE(NULLIF(TRIM(client.company_name), ''), author.full_name) AS reviewer")
                 ->get()->unique('comment')->take(15);
-            $authors = User::whereIn('id', $quotes->pluck('reviewer_id'))->get(['id', 'email', 'role'])
-                ->mapWithKeys(function (User $author) {
+            $reviewers = $quotes->keyBy('reviewer_id');
+            $authors = User::whereIn('id', $reviewers->keys())->get(['id', 'email', 'role'])
+                ->mapWithKeys(function (User $author) use ($reviewers) {
                     $picture = $author->portraitUrl();
-                    if (!request()->user()?->is_active && $picture !== User::demoPortraitFor($author->email)) {
-                        $picture = null;
+                    if ($picture && !request()->user()?->is_active && $picture !== User::demoPortraitFor($author->email)) {
+                        $review = $reviewers->get($author->id);
+                        $picture = $review->member_public && $review->member_slug
+                            ? route('members.image', [$review->member_slug, 'avatar']) : null;
                     }
                     return [$author->id => $picture];
                 });
@@ -194,7 +197,7 @@ class TalentController extends Controller
         \App\Support\ProfileUrl::remember([$id => $profile->profile_slug]);
         $layout = $options['layout'] ?? $profile->portfolio_layout;
         $display = $layout === 'mosaic' ? 'mosaic' : 'grid';
-        $work = PortfolioItem::where('freelancer_id', $id)->where('is_public', true)->orderBy('position')->orderBy('id');
+        $work = PortfolioItem::where('freelancer_id', $id)->where('is_public', true);
         $isOwner = $request->user()?->is_active && $request->user()->id === $id;
         $badge = $profile->getAttributes()['badge'] ?? false;
 
@@ -202,7 +205,10 @@ class TalentController extends Controller
         abort_if($section !== 'portfolio' && ($workId || $page > 1), 404);
         abort_if($section === 'portfolio' && $reviewPage > 1, 404);
         if ($isOwner && $section === 'portfolio') {
-            $work = PortfolioItem::where('freelancer_id', $id)->orderBy('position')->orderBy('id');
+            $work = PortfolioItem::where('freelancer_id', $id);
+        }
+        if ($section === 'portfolio') {
+            $work->forDisplay($display);
         }
         $work->withCount('reactions')->withExists([
             'reactions as reacted' => fn ($query) => $query->where('user_id', $request->user()?->id),
@@ -286,7 +292,7 @@ class TalentController extends Controller
             'cover' => $hasCover ? null : PortfolioItem::where('freelancer_id',$profile->user_id)->where('is_public',true)
                 ->where('media_kind','image')->orderBy('position')->orderBy('id')->first(['id','storage_path','media_url']),
             'reviewCriteria' => $criteria,
-            'featuredWork' => (clone $work)->limit(3)->get(),
+            'featuredWork' => (clone $work)->forDisplay('selected')->limit(3)->get(),
             'startingPrice' => $services->min('price_from_cents'),
             'services' => $services,
             'reviews' => $this->profileReviews($profile->user_id)

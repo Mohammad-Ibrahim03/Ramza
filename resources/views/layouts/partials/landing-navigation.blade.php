@@ -18,7 +18,9 @@
                     @include('layouts.partials.nav-link', ['destination' => 'admin.index', 'activeOn' => ['admin.*'], 'label' => 'Workspace', 'icon' => ''])
                 @else
                     @include('layouts.partials.nav-link', ['destination' => 'home', 'activeOn' => ['home', 'projects.*', 'proposals.*', 'support.*', 'tickets.*', 'calendar.*'], 'label' => 'Workspace', 'icon' => ''])
-                    @include('layouts.partials.nav-link', ['destination' => 'jobs.index', 'activeOn' => ['jobs.*'], 'label' => 'Jobs', 'icon' => ''])
+                    @if(auth()->user()?->canBrowseJobs())
+                        @include('layouts.partials.nav-link', ['destination' => 'jobs.index', 'activeOn' => ['jobs.*'], 'label' => 'Jobs', 'icon' => ''])
+                    @endif
                     @include('layouts.partials.nav-link', ['destination' => 'subscriptions.index', 'activeOn' => ['subscriptions.*'], 'label' => 'Plans', 'icon' => ''])
                 @endif
             @endguest

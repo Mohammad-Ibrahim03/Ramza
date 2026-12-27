@@ -11,7 +11,9 @@
                 @else
                     @include('layouts.partials.nav-link', ['destination' => 'home', 'activeOn' => ['home','projects.*','proposals.*','tickets.*'], 'label' => 'Workspace', 'icon' => '&#9671;'])
                     @include('layouts.partials.nav-link', ['destination' => 'conversations.index', 'activeOn' => ['conversations.*'], 'label' => 'Messages', 'icon' => '&#9634;'])
-                    @include('layouts.partials.nav-link', ['destination' => 'jobs.index', 'activeOn' => ['jobs.*'], 'label' => 'Jobs', 'icon' => '&#9638;'])
+                    @if(auth()->user()?->canBrowseJobs())
+                        @include('layouts.partials.nav-link', ['destination' => 'jobs.index', 'activeOn' => ['jobs.*'], 'label' => 'Jobs', 'icon' => '&#9638;'])
+                    @endif
                     @include('layouts.partials.nav-link', ['destination' => 'subscriptions.index', 'activeOn' => ['subscriptions.*'], 'label' => 'Plans', 'icon' => '&#10023;'])
                     @if($viewer->role === 'freelancer')
                         @include('layouts.partials.nav-link', ['destination' => 'portfolio.edit', 'activeOn' => ['portfolio.*'], 'label' => 'My work', 'icon' => '&#9678;'])

@@ -7,15 +7,16 @@ const host=story.querySelector('.ramza-object')
 const destination=story.querySelector('.logo-destination')
 const {mount}=await (destination?import('./logo.js'):import('./sculpture.js'))
 const button=document.querySelector('[data-pause-story]')
-let model, observer, smooth, paused=false
+let model, observer, smooth, logoFrame, paused=false
 const palette=()=>root.dataset.bsTheme==='light'?'#8956bc':'#b68ae9'
 function update(){
     if(destination){
         const slot=destination.getBoundingClientRect()
         const bounds=host.getBoundingClientRect()
         const travelled=Math.max(0,-story.getBoundingClientRect().top)
-        const t=Math.min(1,travelled/Math.max(1,travelled+slot.top+slot.height/2-innerHeight*.59))
-        model?.set(t,slot.left+slot.width/2,slot.top-bounds.top+slot.height/2,slot.width)
+        // Use the same stable viewport as the sticky canvas, even when browser chrome slides.
+        const t=Math.min(1,travelled/Math.max(1,travelled+slot.top+slot.height/2-bounds.height*.59))
+        model?.set(t,slot.left-bounds.left+slot.width/2,slot.top-bounds.top+slot.height/2,slot.width)
         return
     }
     const range=story.offsetHeight-host.clientHeight
@@ -25,7 +26,7 @@ function update(){
 }
 function start(){
     if(!reduced&&!paused){
-        smooth=new Lenis({autoRaf:true,lerp:.13,prevent:el=>el.matches('dialog,[popover],.nav-links,textarea,[data-lenis-prevent]')})
+        smooth=new Lenis({autoRaf:!destination,lerp:.13,prevent:el=>el.matches('dialog,[popover],.nav-links,textarea,[data-lenis-prevent]')})
     }
     if(!navigator.connection?.saveData && !(destination&&(reduced||paused))){
         try{
@@ -34,6 +35,16 @@ function start(){
         }catch{host.replaceChildren();story.classList.remove('has-object')}
     }
     update()
+    if(destination && smooth){
+        // Advance the scroll, measure the slot and draw before the same paint.
+        smooth.on('scroll',update)
+        function tick(now){
+            smooth.raf(now)
+            model?.tick(now)
+            logoFrame=requestAnimationFrame(tick)
+        }
+        logoFrame=requestAnimationFrame(tick)
+    }
 }
 if(button)button.onclick=()=>{
     paused=!paused
@@ -42,7 +53,9 @@ if(button)button.onclick=()=>{
     button.textContent=paused?'▶':'Ⅱ'
     story.classList.toggle('paused',paused)
     button.closest('.craft-ticker').classList.toggle('paused',paused)
+    cancelAnimationFrame(logoFrame)
     smooth?.destroy()
+    smooth=null
     model?.dispose()
     model=null
     story.classList.remove("has-object")
@@ -51,7 +64,7 @@ if(button)button.onclick=()=>{
 start()
 observer=new MutationObserver(()=>model?.refresh())
 observer.observe(root,{attributes:true,attributeFilter:['data-bs-theme']})
-window.addEventListener('scroll',update,{passive:true})
+if(!destination)window.addEventListener('scroll',update,{passive:true})
 window.addEventListener('resize',update)
 
 const deck=document.querySelector('.people-deck')

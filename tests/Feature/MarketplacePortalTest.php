@@ -104,7 +104,7 @@ class MarketplacePortalTest extends TestCase
         $this->assertSame('Original CV', Storage::disk('local')->get($application->cv_path));
         $profileUrl = route('talent.short', $freelancer->freelancerProfile->profile_slug);
         $this->actingAs($company)->get(route('jobs.show', $job))->assertOk()->assertSee($profileUrl)
-            ->assertDontSee('View profile')->assertDontSee('Download CV');
+            ->assertDontSee('View profile')->assertSee('View portfolio')->assertSee('section=portfolio')->assertSee('Download CV');
         $this->get($profileUrl)->assertOk()->assertSee('Download CV');
         $this->actingAs($freelancer)->patch(route('portfolio.update'), [
             'cv' => UploadedFile::fake()->create('updated.pdf', 25, 'application/pdf'),
@@ -354,6 +354,37 @@ class MarketplacePortalTest extends TestCase
         $this->assertDatabaseHas('job_openings', ['client_id' => $client->id, 'title' => $data['title'], 'deleted_at' => null]);
     }
 
+    public function test_job_cv_export_is_private_and_scoped_to_submitted_files(): void
+    {
+        $owner = $this->user('martin');
+        $job = JobOpening::create(['client_id' => $owner->id, 'title' => 'Brand refresh', 'description' => 'Design a logo.']);
+        $url = route('jobs.export-cvs', $job);
+        $this->actingAs($owner)->post($url)->assertSessionHasErrors('cv_export');
+        foreach (['mohammed', 'lina'] as $name) {
+            $path = "job-cvs/{$name}.pdf";
+            Storage::disk('local')->put($path, "Submitted by {$name}");
+            $job->applications()->create(['freelancer_id' => $this->user($name)->id, 'cover_letter' => 'Application', 'cv_path' => $path]);
+        }
+        $other = JobOpening::create(['client_id' => $owner->id, 'title' => 'Other job', 'description' => 'Other listing']);
+        Storage::disk('local')->put('job-cvs/other.pdf', 'Other opening');
+        $other->applications()->create(['freelancer_id' => $this->user('lina')->id, 'cover_letter' => 'Other', 'cv_path' => 'job-cvs/other.pdf']);
+        $this->get(route('jobs.show', $job))->assertSee('Download all CVs (ZIP)');
+        $response = $this->post($url)->assertDownload('brand-refresh-2-CVs.zip');
+        $path = $response->baseResponse->getFile()->getPathname();
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($path));
+        $this->assertSame(2, $zip->numFiles);
+        $this->assertEqualsCanonicalizing(['Submitted by mohammed', 'Submitted by lina'], [$zip->getFromIndex(0), $zip->getFromIndex(1)]);
+        $zip->close();
+        ob_start();
+        $response->baseResponse->sendContent();
+        ob_end_clean();
+        $this->assertFileDoesNotExist($path);
+        $this->actingAs($this->user('lina'))->post($url)->assertNotFound();
+        $other->update(['client_id' => $this->user('lina')->id]);
+        $this->actingAs($owner)->post(route('jobs.export-cvs', $other))->assertNotFound();
+    }
+
     public function test_applicant_comparison_requires_agency_and_job_ownership(): void
     {
         $company = $this->user('martin');
@@ -366,7 +397,7 @@ class MarketplacePortalTest extends TestCase
 
         $this->actingAs($company)->get($url)->assertOk()->assertDontSee($label);
         Subscription::where('user_id', $company->id)->update(['plan_id' => Plan::where('code', 'company-agency')->value('id')]);
-        $this->get($url)->assertOk()->assertSee($label)->assertDontSee('Compare applicants on this page');
+        $this->get($url)->assertOk()->assertSee($label)->assertSee('How we compare CVs')->assertSee('3 out of 4')->assertDontSee('Compare applicants on this page');
 
         config(['services.gemini.key' => 'test-key', 'services.gemini.model' => 'gemini-test']);
         \Illuminate\Support\Facades\Http::fake(['generativelanguage.googleapis.com/*' => \Illuminate\Support\Facades\Http::response([
@@ -401,6 +432,33 @@ class MarketplacePortalTest extends TestCase
         $this->delete(route('account.destroy'), ['confirmation' => 1, 'current_password' => 'Known-password-2'])
             ->assertRedirect(route('landing'))->assertSessionHas('status', 'Account permanently deleted.');
         $this->assertDatabaseMissing('users', ['id' => $newUser->id]);
+    }
+
+    public function test_inbox_groups_people_without_losing_project_conversations(): void
+    {
+        $client = $this->user('martin');
+        $designer = User::factory()->freelancer()->create(['full_name' => 'Timeline Designer']);
+        $pair = ['client_id' => $client->id, 'freelancer_id' => $designer->id];
+        $original = \App\Models\Conversation::create($pair);
+        $brief = \App\Models\Brief::create(['client_id' => $client->id, 'description' => 'New branding']);
+        $extra = \App\Models\Conversation::create($pair + ['brief_id' => $brief->id, 'last_message_at' => now()]);
+        $later = \App\Models\Message::create(['conversation_id' => $original->id, 'sender_id' => $client->id, 'body' => 'Later reply']);
+        $earlier = \App\Models\Message::create(['conversation_id' => $extra->id, 'sender_id' => $designer->id, 'body' => 'Earlier reply']);
+        $earlier->forceFill(['created_at' => now()->subSecond()])->save();
+        foreach ([$client, $designer] as $viewer) {
+            $response = $this->actingAs($viewer)->get(route('conversations.index', [
+                'thread_search' => $original->counterpart($viewer->id)->full_name,
+            ]), ['X-Ramza-Chat' => 'threads'])->assertOk();
+            $this->assertSame(1, substr_count($response->getContent(), 'data-chat-thread='));
+            foreach ([$original, $extra] as $chat) {
+                $this->get(route('conversations.show', $chat))->assertOk()
+                    ->assertSeeInOrder(['Earlier reply', 'Later reply']);
+                $this->getJson(route('conversations.updates', [$chat, 'before' => $later->id]))
+                    ->assertOk()->assertJsonPath('messages.0.body', 'Earlier reply');
+                $this->getJson(route('conversations.updates', [$chat, 'after' => $earlier->id]))
+                    ->assertOk()->assertJsonPath('messages.0.body', 'Later reply');
+            }
+        }
     }
 
     public function test_chat_can_search_beyond_the_first_batch_and_load_older_messages(): void
@@ -821,6 +879,48 @@ class MarketplacePortalTest extends TestCase
         $this->actingAs($owner)->get(route('jobs.show', $job))->assertOk()->assertViewHas('canCompare', true);
         $this->assertTrue(Subscription::paidPlan($owner->id, 'company')->enables('delivery_ai'));
         $this->post(route('jobs.store'), ['title'=>'A role','overview'=>'Our goal'])->assertSessionHasNoErrors();
+    }
+
+    public function test_public_portfolio_order_is_independent_of_matching(): void
+    {
+        $owner = $this->user('mohammed');
+        $profile = $owner->freelancerProfile;
+        $works = PortfolioItem::where('freelancer_id', $owner->id);
+        (clone $works)->update(['is_public' => false]);
+        $ids = [];
+        foreach (range(1, 5) as $i) {
+            $item = new PortfolioItem([
+                'freelancer_id' => $owner->id, 'media_kind' => 'image',
+                'title' => "Project $i", 'media_url' => '/images/ramza-icon-light.png',
+                'position' => $i, 'is_public' => true,
+            ]);
+            $item->created_at = now()->subDays(6 - $i);
+            $item->save();
+            $ids[$i] = $item->id;
+        }
+        $before = $profile->refresh()->getRawOriginal();
+        $vector = app(\App\Services\TalentIndex::class)->vector($profile);
+        $this->actingAs($owner);
+        $this->get(route('portfolio.edit'))->assertOk()->assertSee('Live preview');
+        $overview = route('talent.show', ['id' => $owner->id, 'section' => 'overview']);
+        $this->get($overview)->assertOk()->assertViewHas('featuredWork',
+            fn ($items) => $items->modelKeys() === [$ids[5], $ids[4], $ids[3]]);
+        $chosen = [$ids[2], $ids[1], $ids[4]];
+        $this->patch(route('portfolio.selected'), ['selected' => $chosen])->assertSessionHasNoErrors();
+        $this->actingAs($this->user('martin'))->get($overview)->assertOk()
+            ->assertViewHas('featuredWork', fn ($items) => $items->modelKeys() === $chosen);
+        foreach (['grid' => [5, 4, 3, 2, 1], 'mosaic' => [2, 5, 4, 3, 1]] as $layout => $order) {
+            $this->get(route('talent.show', ['id' => $owner->id, 'layout' => $layout]))->assertOk()
+                ->assertViewHas('items', fn ($items) => $items->getCollection()->modelKeys() === array_map(fn ($i) => $ids[$i], $order));
+        }
+        $this->assertSame($before, $profile->refresh()->getRawOriginal());
+        $this->assertEquals($vector, app(\App\Services\TalentIndex::class)->vector($profile));
+        PortfolioItem::findOrFail($ids[2])->update(['is_public' => false]);
+        $this->get(route('talent.show', ['id' => $owner->id, 'layout' => 'mosaic']))->assertOk()
+            ->assertViewHas('items', fn ($items) => $items->getCollection()->modelKeys() === [$ids[1], $ids[5], $ids[4], $ids[3]]);
+        $this->actingAs($owner)->patch(route('portfolio.selected'), ['automatic' => 1])->assertSessionHasNoErrors();
+        $this->get($overview)->assertOk()->assertViewHas('featuredWork',
+            fn ($items) => $items->modelKeys() === [$ids[5], $ids[4], $ids[3]]);
     }
 
     public function test_selected_work_and_private_reel(): void

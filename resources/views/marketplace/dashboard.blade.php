@@ -16,9 +16,11 @@
     <a class="btn btn-outline-primary" href="{{ route('account.show') }}">
         @include('layouts.partials.icon', ['icon' => 'settings']) Account settings
     </a>
+    @if(auth()->user()->canBrowseJobs())
     <a class="btn btn-outline-primary" href="{{ route('jobs.index') }}">
         @include('layouts.partials.icon', ['icon' => 'workspace']) Job board
     </a>
+    @endif
     <a class="btn btn-outline-primary" href="{{ route('support.index') }}">
         @include('layouts.partials.icon', ['icon' => 'message']) Support
     </a>

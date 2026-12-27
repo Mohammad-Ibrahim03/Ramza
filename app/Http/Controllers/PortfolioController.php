@@ -9,7 +9,6 @@ use App\Models\Ticket;
 use App\Models\PortfolioItem;
 use App\Models\Project;
 use App\Models\Service;
-use App\Services\Ai\AiProvider;
 use App\Services\UploadScanner;
 use App\Services\ProfileImages;
 use Illuminate\Support\Facades\Storage;
@@ -25,7 +24,7 @@ class PortfolioController extends Controller
             return redirect()->route('portfolio.create');
         }
         $profile = FreelancerProfile::findOrFail($request->user()->id);
-        $items = PortfolioItem::where('freelancer_id', $profile->user_id)->orderBy('position')->orderBy('id')->paginate(10)->fragment('portfolio');
+        $items = PortfolioItem::where('freelancer_id', $profile->user_id)->forDisplay('grid')->paginate(10)->fragment('portfolio');
         $offerRecords = DB::table('freelancer_services')->where('freelancer_services.freelancer_id', $profile->user_id);
         $services = Service::where('is_active', true)->whereNotIn('id', (clone $offerRecords)->select('service_id'))->orderBy('name')->get();
         $offers = $offerRecords->join('services', 'services.id', '=', 'freelancer_services.service_id')
@@ -34,17 +33,19 @@ class PortfolioController extends Controller
             ->withQueryString()->fragment('my-services');
 
         $published = PortfolioItem::where('freelancer_id', $profile->user_id)->where('is_public', true)
-            ->orderBy('position')->orderBy('id')->get(['id','title']);
+            ->forDisplay('grid')->get(['id','title','position','media_kind','storage_path','media_url','cover_url']);
 
         return view('marketplace.portfolio-edit', compact('published', 'profile', 'items', 'services', 'offers'));
     }
 
     public function selectWork(Request $request)
     {
-        $ids = $request->validate([
-            'selected' => 'required|array|min:1|max:3',
+        $data = $request->validate([
+            'automatic' => 'sometimes|accepted',
+            'selected' => 'exclude_if:automatic,1|required|array|min:1|max:3',
             'selected.*' => 'required|uuid|distinct',
-        ])['selected'];
+        ]);
+        $ids = $data['selected'] ?? [];
         DB::transaction(function () use ($ids, $request) {
             $userId = $request->user()->id;
             FreelancerProfile::lockForUpdate()->findOrFail($userId);
@@ -69,7 +70,7 @@ class PortfolioController extends Controller
         return view('marketplace.work.create', compact('projects','services'));
     }
 
-    public function update(Request $request, AiProvider $ai, UploadScanner $scanner, ProfileImages $images)
+    public function update(Request $request, UploadScanner $scanner, ProfileImages $images)
     {
         $data = $request->validate(['headline' => 'nullable|string|max:150', 'bio' => 'nullable|string|max:4000', 'city' => 'nullable|string|max:100',
             'university' => 'nullable|string|max:191', 'full_name' => 'sometimes|required|string|max:150',
@@ -102,7 +103,6 @@ class PortfolioController extends Controller
         if (isset($data['cv_url']) && str_starts_with($oldCv ?? '', 'profile-cvs/')) {
             Storage::disk('local')->delete($oldCv);
         }
-        $this->embed($profile, $ai);
 
         return back()->with('status', 'Profile settings saved.');
     }
@@ -133,7 +133,7 @@ class PortfolioController extends Controller
         return Storage::disk('local')->download($profile->cv_url);
     }
 
-    public function store(Request $request, AiProvider $ai)
+    public function store(Request $request)
     {
         $data = $request->validate(['title' => 'required|string|max:150', 'description' => 'nullable|string|max:2500',
             'media_kind' => 'required|in:image,video_embed,link,video', 'media_url' => 'nullable|required_without_all:image,reel|prohibited_if:media_kind,video|url:https|max:2048',
@@ -176,13 +176,12 @@ class PortfolioController extends Controller
             if ($paths) Storage::disk('local')->delete($paths);
             throw $error;
         }
-        $this->embed($profile, $ai);
 
         if ($request->boolean('builder')) return redirect()->route('blocks.edit',$item);
         return redirect()->to(route('portfolio.edit').'#portfolio')->with('status', 'Work added.');
     }
 
-    public function addCompleted(Request $request, Project $project, AiProvider $ai)
+    public function addCompleted(Request $request, Project $project)
     {
         abort_unless($project->freelancer_id === $request->user()->id, 403);
         $profile = FreelancerProfile::findOrFail($request->user()->id);
@@ -202,29 +201,26 @@ class PortfolioController extends Controller
                 'media_kind' => 'image', 'media_url' => '', 'storage_path' => $preview, 'is_public' => false,
             ]);
         });
-        $this->embed($profile, $ai);
 
         return redirect()->to(route('portfolio.edit').'#portfolio')->with('status', 'Project preview saved to My Work.');
     }
 
-    public function visibility(Request $request, PortfolioItem $item, AiProvider $ai)
+    public function visibility(Request $request, PortfolioItem $item)
     {
         abort_unless($item->freelancer_id === $request->user()->id, 403);
         $this->ensurePublishable($item, !$item->is_public);
         $item->update(['is_public' => !$item->is_public]);
-        $this->embed(FreelancerProfile::findOrFail($item->freelancer_id), $ai);
 
         return back()->with('status', 'Visibility updated.');
     }
 
-    public function updateItem(Request $request, PortfolioItem $item, AiProvider $ai)
+    public function updateItem(Request $request, PortfolioItem $item)
     {
         abort_unless($item->freelancer_id === $request->user()->id, 403);
         $data = $request->validate(['title' => 'required|string|max:150', 'description' => 'nullable|string|max:2500',
             'is_public' => 'sometimes|boolean']);
         $this->ensurePublishable($item, (bool) ($data['is_public'] ?? false));
         $item->update($data);
-        $this->embed(FreelancerProfile::findOrFail($item->freelancer_id), $ai);
 
         return back()->with('status', 'Work updated.');
     }
@@ -237,12 +233,11 @@ class PortfolioController extends Controller
         }
     }
 
-    public function destroyItem(Request $request, PortfolioItem $item, AiProvider $ai)
+    public function destroyItem(Request $request, PortfolioItem $item)
     {
         abort_unless($item->freelancer_id === $request->user()->id, 403);
         $request->validate(['confirmation' => 'accepted']);
         $item->delete();
-        $this->embed(FreelancerProfile::findOrFail($item->freelancer_id), $ai);
 
         if ($request->boolean('profile_view')) {
             return redirect(\App\Support\ProfileUrl::to([$item->freelancer_id, 'section' => 'portfolio',
@@ -338,11 +333,5 @@ class PortfolioController extends Controller
         });
 
         return back()->with('status', $batch ? 'Services saved.' : 'Service price saved.');
-    }
-
-    private function embed(FreelancerProfile $profile, AiProvider $ai): void
-    {
-        $titles = PortfolioItem::where('freelancer_id', $profile->user_id)->where('is_public', true)->pluck('title')->all();
-        $profile->update(['search_embedding' => $ai->embedding(implode(' ', [$profile->headline, $profile->bio, ...$profile->skills, ...$titles]))]);
     }
 }
