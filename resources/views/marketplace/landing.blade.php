@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="{{ asset('css/marketplace-reactions.css') }}">
     @if($showcase)
         <link rel="stylesheet" href="/css/ramza-preview.css?v=studio19">
-        <script type="module" src="/studio/ramza.js?v=studio18"></script>
+        <script type="module" src="/studio/ramza.js?v=studio21"></script>
     @endif
 @endpush
 

@@ -1,0 +1,50 @@
+RAMZA | Local performance review
+Isolated MariaDB test database. No production records used for the synthetic workload.
+A. Changes in this iteration
+100,000 synthetic offers. Median of 11 timed controller runs after warmup.
+Same price/order outputs compared, writes rolled back. Excludes HTTP, browser and asset time.
+
+Offers saved    Old SQL   New SQL   Old ms    New ms
+1                  3         3       1.732     2.182
+10                21         3       9.672     4.099
+41                83         3      37.088     9.852
+100              201         3      83.272    23.610
+
+The former price handler did per-offer reads and writes. The new handler orders IDs, locks matching offers together and batches updates. These 3-query measurements describe existing offers. Mixed inserts and updates may need more statements. Sorting k IDs costs O(k log k) and working memory is O(k). A fixed count of round trips does not imply constant work in MariaDB. At one offer the measured cost rose 0.45 ms. Keep monitoring the single-offer path.
+
+B. Separate baseline using scripts/benchmark-lists.php
+Eight temporary tables of 100,000 rows each. Before and after refer to benchmark indexes, not a change deployed this iteration. The measurements below are local SQL timings in ms. They are not full page load times or production latency guarantees.
+job_openings ready
+job_applications ready
+tickets ready
+applications ready
+subscriptions ready
+analytics_events ready
+messages ready
+projects ready
+before jobs             244.232 ms rows=15.00 Using where; Using filesort
+before admin jobs       301.064 ms rows=12.00 Using where; Using filesort
+before candidates       383.007 ms rows=10.00 Using index condition; Using where; Using filesort
+before support          164.800 ms rows=10.00 Using where; Using filesort
+before applications     170.306 ms rows=10.00 Using filesort
+before pending          64.718 ms rows=10.00 Using index condition; Using where; Using filesort
+before talent plans     2038.731 ms rows=10000.00 Using index
+before dwell            278.367 ms rows=33333.00 Using index condition; Using where; Using temporary; Using filesort
+before visibility       252.278 ms rows=100000.00 Using where
+before chat             0.980 ms rows=30.00 Using where
+before project counts   27.068 ms rows=10000.00 Using where; Using index
+after jobs             1.188 ms rows=15.00 Using where
+after admin jobs       0.996 ms rows=12.00 Using where
+after candidates       0.865 ms rows=10.00 Using where
+after support          1.008 ms rows=91.00 Using where
+after applications     0.685 ms rows=10.00 
+after pending          0.661 ms rows=10.00 Using where
+after talent plans     112.993 ms rows=10000.00 Using index
+after dwell            0.779 ms rows=33.00 Using where; Using index; Using temporary; Using filesort
+after visibility       1.304 ms rows=20.00 Using index condition; Using where
+after chat             1.032 ms rows=30.00 Using where
+after project counts   24.875 ms rows=10000.00 Using where; Using index
+more events per 1000: 41.540 ms
+base events per 1000: 27.776 ms
+
+Tradeoff. Chat did not improve. Analytics insert time rose by 13.764 ms per 1000 events. Do not add more indexes indiscriminately. Measure repeat runs on deployment hardware before changing the index set.

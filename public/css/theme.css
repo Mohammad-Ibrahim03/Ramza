@@ -1,3 +1,16 @@
+html.ramza-theme-transition::view-transition-old(root),
+html.ramza-theme-transition::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+html.ramza-theme-transition::view-transition-new(root) {
+    animation: ramza-unroll .82s cubic-bezier(.35,.05,.18,1) both;
+}
+@keyframes ramza-unroll {
+    from { clip-path: circle(0 at var(--origin-x) var(--origin-y)); }
+    to { clip-path: circle(150vmax at var(--origin-x) var(--origin-y)); }
+}
+
 .theme-control { display: flex; align-items: center; justify-content: space-between; gap: .65rem; }
 .nav-account-menu .theme-control { padding: .35rem .55rem; }
 .nav-account-chevron { display: grid; place-items: center; flex: 0 0 14px; color: var(--muted); }

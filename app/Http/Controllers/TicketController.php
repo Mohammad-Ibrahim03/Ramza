@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Message;
+use App\Models\MarketplaceNotification;
 use Illuminate\Validation\Rule;
 use App\Models\Payment;
 use App\Models\Project;
@@ -39,11 +40,31 @@ class TicketController extends Controller
         $service = Service::whereKey($proposal->service_id)->value('name');
         $payments = Payment::where('project_id', $project->id)->whereIn('kind', ['deposit', 'final', 'refund'])
             ->latest('created_at')->paginate(10, ['*'], 'payments_page')->withQueryString();
-        $messages = Message::with('sender')->where('ticket_id', $ticket->id)
-            ->latest('id')->paginate(30, ['*'], 'messages_page')->withQueryString();
+        $staff = $request->routeIs('admin.support.show');
+        $party = $staff ? $ticket->opened_by : $request->user()->id;
+        $side = $party === $project->client_id ? 'client' : 'freelancer';
+        if ($staff) {
+            $side = $request->query('side', $side);
+            abort_unless(in_array($side, ['client', 'freelancer'], true), 404);
+        }
+
+        $thread = Message::where('ticket_id', $ticket->id)->with('sender')->latest('id');
+        // Pre-split replies were visible to both parties. Never guess a recipient.
+        $hasHistory = (clone $thread)->whereNull('ticket_side')->exists();
+        $archiveMode = $hasHistory && $request->boolean('history');
+        $thread->where('ticket_side', $archiveMode ? null : $side);
+        $messages = (clone $thread)->paginate(30, ['*'], 'messages_page')->withQueryString();
+        $pending = MarketplaceNotification::where('user_id', $request->user()->id)
+            ->whereNull('read_at')->where('type', 'support.reply')->where('payload->ticket_id', $ticket->id);
+        if (!$archiveMode && $messages->count()) {
+            (clone $pending)->where('payload->side', $side)
+                ->whereIn('payload->message_id', $messages->pluck('id')->map(fn ($id) => (string) $id))
+                ->update(['read_at' => now()]);
+        }
+        $unread = $staff ? $pending->pluck('payload')->countBy(fn ($item) => $item['side'] ?? 'history') : [];
         $held = $ledger->held($project);
 
-        $data = compact('ticket', 'project', 'proposal', 'invoice', 'service', 'participants', 'payments', 'messages', 'held');
+        $data = compact('side', 'unread', 'hasHistory', 'archiveMode', 'ticket', 'project', 'proposal', 'invoice', 'service', 'participants', 'payments', 'messages', 'held');
         $data['resumed'] = $ticket->wasResumed();
         $data['opening'] = $ticket->latestOpening();
         $data['settlement'] = AuditLog::where('entity', 'ticket')->where('entity_id', $ticket->id)
@@ -67,7 +88,7 @@ class TicketController extends Controller
             $data['deliveryRecords'] = \App\Models\Deliverable::where('project_id', $project->id)->count();
             $data['caseHighlights'] = $messages->onFirstPage()
                 ? $messages->getCollection()->take(3)
-                : Message::where('ticket_id', $ticket->id)->whereNotNull('body')->with('sender')->latest('id')->limit(3)->get();
+                : (clone $thread)->whereNotNull('body')->limit(3)->get();
             return view('marketplace.admin', ['section' => 'support-ticket', 'days' => 30, ...$data]);
         }
 
@@ -77,26 +98,35 @@ class TicketController extends Controller
     public function message(Request $request, Ticket $ticket, MarketplaceEvents $events)
     {
         $project = $this->authorizeTicket($request, $ticket);
-        $data = $request->validate(['body' => 'required|string|max:5000']);
+        $staff = $request->routeIs('admin.support.message');
         $sender = $request->user()->id;
-        DB::transaction(function () use ($project, $ticket, $sender, $data, $events) {
+        abort_if($staff && $request->user()->role !== 'support', 403);
+        $data = $request->validate([
+            'body' => 'required|string|max:5000',
+            'side' => $staff ? 'required|in:client,freelancer' : 'prohibited',
+        ]);
+        $side = $staff ? $data['side'] : ($sender === $project->client_id ? 'client' : 'freelancer');
+        DB::transaction(function () use ($project, $ticket, $sender, $data, $events, $side, $staff) {
             $ticket = Ticket::lockForUpdate()->findOrFail($ticket->id);
             abort_if($ticket->status === 'resolved', 403);
-            Message::create(['ticket_id' => $ticket->id, 'sender_id' => $sender, ...$data]);
-
-            if (in_array($sender, [$project->client_id, $project->freelancer_id], true)) {
-                $events->notifySupport('support.reply', ['ticket_id'=>$ticket->id, 'title'=>$project->proposal->displayTitle()]);
-            }
-            foreach ([$project->client_id, $project->freelancer_id] as $participant) {
-                if ($participant !== $sender) {
-                    $events->notify($participant, 'support.reply', ['ticket_id' => $ticket->id, 'title' => $project->proposal->displayTitle()]);
-                }
+            $message = Message::create([
+                'ticket_id' => $ticket->id, 'sender_id' => $sender,
+                'ticket_side' => $side, 'body' => $data['body'],
+            ]);
+            $payload = [
+                'ticket_id' => $ticket->id, 'title' => $project->proposal->displayTitle(),
+                'side' => $side, 'message_id' => (string) $message->id,
+            ];
+            if ($staff) {
+                $recipient = $side === 'client' ? $project->client_id : $project->freelancer_id;
+                $events->notify($recipient, 'support.reply', $payload);
+            } else {
+                $events->notifySupport('support.reply', $payload);
             }
         });
 
-        $route = $request->routeIs('admin.support.message') ? 'admin.support.show' : 'tickets.show';
-
-        return redirect()->to(route($route, $ticket).'#support-conversation')->with('status', 'Message sent to support.');
+        $url = $staff ? route('admin.support.show', [$ticket, 'side' => $side]) : route('tickets.show', $ticket);
+        return redirect()->to($url.'#support-conversation')->with('status', 'Private message sent.');
     }
 
     public function resolve(Request $request, Ticket $ticket, ProjectWorkflow $workflow)

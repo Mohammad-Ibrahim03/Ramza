@@ -25,7 +25,8 @@
 .opening-tags span:first-child { color:var(--accent); background:#ad71e52b; font-weight:700; }
 .opening-layout.with-application { display:grid; grid-template-columns:minmax(0,1.92fr) minmax(330px,1fr); gap:28px; align-items:start; }
 .opening-copy { color:var(--copy); line-height:1.65; min-width:0; }
-.opening-copy section+section { margin-top:32px; padding-top:32px; border-top:1px solid var(--edge); }
+.opening-copy section+section,
+.opening-copy .hiring-skills + section { margin-top:32px; padding-top:32px; border-top:1px solid var(--edge); }
 .opening .opening-copy section h2 { color:var(--accent); text-transform:uppercase; font-weight:700; line-height:1.4; font-family:inherit; font-size:.81rem; letter-spacing:.08em; margin:0 0 16px; }
 .opening-copy p { white-space:pre-line; margin:16px 0 0; }
 .opening-lead { font-size:1.18rem; line-height:1.72; }
@@ -72,3 +73,53 @@
 .opening-apply details { margin:1rem 0; }
 .opening-apply details[open] summary { margin-bottom:1rem; }
 .opening-apply textarea { resize:none; }
+
+/* Employer's view of a single opening */
+.hiring-layout {
+    display:grid; grid-template-columns:minmax(0,2.1fr) minmax(360px,1fr);
+    gap:24px; align-items:start; --space:clamp(18px,2vw,28px);
+}
+.hiring-skills {margin-top:22px; color:var(--text); font-size:.9rem}
+.hiring-skills .opening-tags {margin-top:10px}
+.hiring-skills .opening-tags span {background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--accent);font-weight:600}
+.hiring-tools {display:grid;gap:18px;min-width:0;grid-template-columns:100%}
+.hiring-tools .opening-card,.hiring-person {padding:clamp(16px,1.8vw,24px)}
+.hiring-layout h3 {font:700 1.15rem var(--heading);margin:0}
+.hiring-tools .opening-card > p {color:var(--copy);font-size:.94rem;line-height:1.55;margin:10px 0}
+.hiring-layout .actions {display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0}
+.hiring-tools .btn {flex:1 1 auto;padding-inline:10px;font-size:.88rem}
+.hiring-tools form > .btn {width:100%}
+.hiring-tools .review-tools {background:linear-gradient(150deg,#9955ea1a,transparent),var(--surface);border-color:color-mix(in srgb,var(--accent) 35%,var(--edge))}
+.review-tools h3 {display:flex;align-items:center;gap:10px}
+.review-tools h3 svg {width:32px;height:32px;padding:7px;background:var(--soft);border-radius:9px;color:var(--accent)}
+.review-tools [data-open-dialog] {border-color:transparent}
+.hiring-list {margin-top:26px;scroll-margin-top:105px}
+.hiring-row {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;color:var(--copy)}
+.hiring-row h2 {font:700 2.1rem Georgia,serif;margin:0;color:var(--text)}
+.hiring-row h2 span {color:var(--accent)}
+.hiring-person {display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px;margin-top:14px;border-radius:22px}
+.hiring-person .person-avatar {border-radius:50%;grid-row:1 / 4}
+.hiring-person .hiring-row,.hiring-person p,.hiring-person .actions {grid-column:2}
+.hiring-person h3 a {color:var(--text);text-decoration:none}
+.hiring-person h3 a:hover {color:var(--accent)}
+.hiring-person time {font-size:.85rem}
+.hiring-person p {
+    margin:12px 0 2px;
+    padding-inline-start:14px;
+    border-inline-start:3px solid color-mix(in srgb,var(--accent) 55%,var(--surface));
+    color:var(--copy);
+    line-height:1.65;
+    white-space:pre-wrap;
+    overflow-wrap:anywhere;
+}
+.hiring-person .btn {padding:8px 16px;font-size:.86rem}
+@media(max-width:960px) {
+    .hiring-layout {grid-template-columns:100%;gap:18px}
+    .hiring-layout > div:first-child {display:contents}
+    .hiring-list {order:3;margin-top:0}
+}
+@media(max-width:580px) {
+    .hiring-person .person-avatar {grid-row:1}
+    .hiring-person p,.hiring-person .actions {grid-column:1/-1}
+    .hiring-person .btn {flex:auto}
+}

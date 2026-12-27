@@ -26,7 +26,8 @@ class MarketplaceNotification extends Model
     public static function unreadConversationCount(string $userId): int
     {
         return (int) self::unreadThreads($userId)->toBase()
-            ->selectRaw("COUNT(DISTINCT JSON_UNQUOTE(JSON_EXTRACT(payload, '$.conversation_id'))) AS total")
+            ->join('conversations as chats', fn ($join) => $join->whereRaw("chats.id = JSON_UNQUOTE(JSON_EXTRACT(notifications.payload, '$.conversation_id'))"))
+            ->selectRaw('COUNT(DISTINCT chats.client_id, chats.freelancer_id) AS total')
             ->value('total');
     }
 
@@ -52,7 +53,11 @@ class MarketplaceNotification extends Model
         if ($staff) {
             $application = $payload['application_id'] ?? (str_starts_with($type, 'application.') ? $legacy : null);
             if ($uuid($application)) return route('admin.applications.review', $application);
-            if ($uuid($ticket)) return route('admin.support.show', $ticket);
+            if ($uuid($ticket)) {
+                $side = $payload['side'] ?? null;
+                return route('admin.support.show', in_array($side, ['client', 'freelancer'], true)
+                    ? [$ticket, 'side' => $side] : [$ticket]);
+            }
             if ($uuid($project)) return route('admin.projects.show', $project);
             if ($type === 'review.reported') {
                 return route($role === 'support' ? 'admin.operations' : 'admin.section', 'reported-reviews');

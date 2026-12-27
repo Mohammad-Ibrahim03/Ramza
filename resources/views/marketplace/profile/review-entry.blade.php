@@ -1,8 +1,8 @@
 @if(!$review->comment_hidden_at && $review->relationLoaded('clientAuthor') && ($author = $review->clientAuthor))
     @if(auth()->user()?->is_active)
-        <a class="text-link" href="{{ route('account.member',$author) }}">Client profile ↗</a>
+        <a class="text-link" href="{{ route('account.member',$author) }}">{{ $author->full_name }} ↗</a>
     @elseif($author->member_slug && ($author->member_details['public'] ?? false))
-        <a class="text-link" href="{{ route('members.named',$author->member_slug) }}">Client profile ↗</a>
+        <a class="text-link" href="{{ route('members.named',$author->member_slug) }}">{{ $author->full_name }} ↗</a>
     @endif
 @endif
 <span class="review-rating" aria-label="{{ $review->rating }} out of 5 stars">{{ str_repeat('★', $review->rating) }}</span>

@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\FreelancerProfile;
 use App\Models\PortfolioItem;
 use App\Models\Project;
-use App\Services\Ai\AiProvider;
 use App\Services\CvDocument;
 use App\Services\CvReader;
 use App\Services\UploadScanner;
@@ -86,7 +85,7 @@ class CvLabController extends Controller
         ]);
     }
 
-    public function adopt(Request $request, CvDocument $document, AiProvider $ai)
+    public function adopt(Request $request, CvDocument $document)
     {
         $request->validate(['confirmation' => 'required|accepted', 'sync_skills' => 'sometimes|boolean']);
         $fields = $this->fields($request);
@@ -95,14 +94,12 @@ class CvLabController extends Controller
         $path = 'profile-cvs/'.Str::uuid().'.pdf';
         abort_unless($disk->put($path, $document->pdf($fields)), 500);
         try {
-            $old = DB::transaction(function () use ($request, $fields, $id, $ai, $path) {
+            $old = DB::transaction(function () use ($request, $fields, $id, $path) {
                 $profile = FreelancerProfile::lockForUpdate()->findOrFail($id);
                 $old = $profile->cv_url;
                 $profile->cv_url = $path;
                 if ($request->boolean('sync_skills') && filled($fields['skills'] ?? null)) {
                     $profile->skills = array_values(array_unique(array_filter(array_map('trim', preg_split('/[,،;\n]+/u', $fields['skills'])))));
-                    $titles = PortfolioItem::where('freelancer_id', $id)->where('is_public', true)->pluck('title');
-                    $profile->search_embedding = $ai->embedding(implode(' ', [$profile->headline, $profile->bio, ...$profile->skills, ...$titles]));
                 }
                 $profile->save();
 

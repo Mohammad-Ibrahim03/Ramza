@@ -43,9 +43,20 @@
     </section>
 </div>
 @include('marketplace.partials.display-settings')
+@if(!in_array($account->role, ['admin', 'support'], true))
+    <section class="section panel" id="analytics-settings">
+        <h2>Analytics</h2>
+        <p>Allow RAMZA to count visits and profile views on this browser. Search and matching work either way.</p>
+        <p role="status" data-analytics-status></p>
+        <div class="actions">
+            <button type="button" class="btn btn-outline-primary" aria-controls="analytics-consent" data-cookie-settings>Change analytics preferences</button>
+            <a class="text-link" href="{{ route('terms') }}#cookies">How cookies work</a>
+        </div>
+    </section>
+@endif
 <section class="section panel" id="device-settings">
     <h2>Other devices</h2>
-    <p>Keep this browser signed in. Sign out everywhere else and revoke all API tokens.</p>
+    <p>You’ll stay signed in here and be signed out everywhere else.</p>
     <form class="form-grid" method="POST" action="{{ route('account.logout-others') }}">
         @csrf
         <label>Current password<input class="form-control" type="password" name="current_password" autocomplete="current-password" required></label>

@@ -156,6 +156,7 @@ if (composer && chatTranscript && feedback) {
         const bubble = document.createElement('article');
         bubble.className = message.sent ? 'chat-bubble is-sent' : 'chat-bubble';
         bubble.dataset.messageId = message.id;
+        bubble.dataset.time = Date.parse(message.timestamp) / 1000;
         bubble.dataset.messageDate = message.date;
         if (startForm && !message.sent && ['general', 'new', null].includes(message.scope ?? null) && BigInt(message.id) > BigInt(startForm.dataset.after)) {
             bubble.dataset.startable = '';
@@ -208,7 +209,8 @@ if (composer && chatTranscript && feedback) {
         if (message.sent) metadata.append(status);
         bubble.append(metadata);
         const next = Array.from(chatTranscript.querySelectorAll('[data-message-id]'))
-            .find((item) => BigInt(item.dataset.messageId) > BigInt(message.id));
+            .find(item => Number(item.dataset.time) > Number(bubble.dataset.time)
+                || (item.dataset.time === bubble.dataset.time && BigInt(item.dataset.messageId) > BigInt(message.id)));
         let anchor = next ?? null;
         if (next && next.dataset.messageDate !== message.date && next.previousElementSibling?.classList.contains('chat-day')) {
             anchor = next.previousElementSibling;
@@ -339,6 +341,7 @@ if (composer && chatTranscript && feedback) {
         const input = composer.elements.body;
         const selectedImage = attachment.files[0];
         const data = new FormData(composer);
+        if (!selectedImage) data.delete(attachment.name);
         button.disabled = true;
         button.classList.add('request-pending');
         composer.setAttribute('aria-busy','true');
@@ -347,7 +350,7 @@ if (composer && chatTranscript && feedback) {
         try {
             const response = await fetch(composer.action, {
                 method: 'POST',
-                body: data,
+                body: selectedImage ? data : new URLSearchParams(data),
                 headers: { Accept: 'application/json' },
                 redirect: 'error',
             });

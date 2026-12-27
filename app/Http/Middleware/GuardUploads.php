@@ -16,6 +16,7 @@ class GuardUploads
     public function handle(Request $request, Closure $next): Response
     {
         $files = Arr::dot($request->allFiles());
+        abort_if($files && $request->routeIs('analytics.store'), 422, 'Analytics accepts text only.');
         abort_if(count($files) > 12, 413, 'Too many files in one request.');
         $imageTypes = ['jpg' => IMAGETYPE_JPEG, 'jpeg' => IMAGETYPE_JPEG, 'png' => IMAGETYPE_PNG, 'webp' => IMAGETYPE_WEBP];
         foreach ($files as $field => $file) {
@@ -38,7 +39,14 @@ class GuardUploads
                 $this->archive($file, $field);
             }
         }
-        if ($files) {
+        // Only this action stages private, unscanned files. Every other route
+        // must still pass the scanner before its controller runs.
+        if ($files && $request->routeIs('projects.deliver')
+            && $request->route()->getActionName() === \App\Http\Controllers\ProjectController::class.'@deliver'
+            && config('queue.default') === 'database') {
+            abort_if(array_diff(array_keys($files), ['deliverable', 'preview']), 422);
+            $request->attributes->set('deferDeliveryScan', true);
+        } elseif ($files) {
             $this->scan($files);
         }
 
@@ -83,24 +91,55 @@ class GuardUploads
         }
     }
 
-    private function scan(array $files): void
+    public function scan(array $files, bool $mandatory = false): void
     {
         $binary = config('marketplace.clamscan');
-        if (! $binary && app()->environment('local', 'testing')) {
+        if (!$mandatory && ! $binary && (app()->environment('testing') || (app()->isLocal() && !request()->routeIs('projects.deliver')))) {
             return;
         }
-        $unavailable = 'File scanning is unavailable. Please retry later.';
-        abort_unless($binary && is_file($binary) && is_executable($binary), 503, $unavailable);
+        if (!$binary || !is_file($binary) || !is_executable($binary)) {
+            $this->unavailable();
+        }
         $paths = array_map(static fn (UploadedFile $file) => $file->getRealPath(), array_values($files));
         // Artisan serve can omit TEMP/TMP. ClamAV needs writable scratch space for archives.
         $scratch = storage_path('app/private/clam-tmp');
         if ((!is_dir($scratch) && !@mkdir($scratch, 0700, true) && !is_dir($scratch)) || !is_writable($scratch)) {
             logger()->warning('Upload scanner temporary directory unavailable');
-            abort(503, $unavailable);
+            $this->unavailable();
         }
-        $process = new Process([$binary, '--tempdir='.$scratch, '--no-summary', '--alert-exceeds-max=yes', '--max-filesize=100M', '--max-scansize=150M', ...$paths]);
-        // Local clamscan loads its signature database on every invocation.
-        $timeout = app()->environment('local') ? 90 : 30;
+        // Windows counts time waiting for child processes against PHP's limit.
+        // Bound only the local upload request, not browsing or production.
+        $local = app()->environment('local', 'testing');
+        $config = $local ? getenv('RAMZA_LOCAL_CLAMD') : false;
+        if ($local && PHP_SAPI === 'cli-server') {
+            set_time_limit(150);
+        }
+        $command = [$binary, '--tempdir='.$scratch, '--no-summary', '--alert-exceeds-max=yes', '--max-filesize=100M', '--max-scansize=150M', ...$paths];
+        // The dedicated delivery queue runs outside the HTTP request.
+        // Bound the child process directly even on Windows without PCNTL.
+        $timeout = $local ? ($mandatory ? 300 : 90) : 30;
+        if ($config && is_file($config)) {
+            // On a cold boot wait for the managed daemon rather than loading
+            // a second copy of the signatures into memory.
+            $ready = $config.'.ready';
+            $until = microtime(true) + 45;
+            while (!is_file($ready) && is_file($config) && microtime(true) < $until) {
+                usleep(150000);
+                clearstatcache();
+            }
+            if (is_file($config) && !is_file($ready)) {
+                $this->unavailable();
+            }
+            if (is_file($ready) && is_file($config)) {
+                $command = [dirname($binary).DIRECTORY_SEPARATOR.'clamdscan.exe',
+                    '--config-file='.$config, '--stream', '--no-summary', ...$paths];
+            }
+        }
+        // Symfony filters non-CLI process environments. Windows sockets need SystemRoot.
+        $process = new Process($command, null, PHP_OS_FAMILY === 'Windows' ? [
+            'SystemRoot' => getenv('SystemRoot') ?: getenv('windir'),
+            'TEMP' => $scratch, 'TMP' => $scratch,
+        ] : null);
         $process->disableOutput()->setTimeout($timeout);
         try {
             $code = $process->run();
@@ -108,15 +147,26 @@ class GuardUploads
             logger()->warning('Upload scanner did not finish', [
                 'reason' => $error::class, 'timeout_seconds' => $timeout,
             ]);
-            abort(503, $unavailable);
+            $this->unavailable();
         }
         if ($code === 1) {
             $this->reject(array_key_first($files));
         }
         if ($code !== 0) {
             logger()->warning('Upload scanner unavailable', ['exit_code' => $code]);
-            abort(503, $unavailable);
+            $this->unavailable();
         }
+    }
+
+    private function unavailable(): never
+    {
+        if (request()->routeIs('projects.deliver') && !request()->expectsJson()) {
+            throw ValidationException::withMessages([
+                'deliverable' => 'The security check could not finish. Nothing was delivered. Select your files again and retry shortly.',
+            ]);
+        }
+
+        abort(503, 'File scanning is unavailable. Please retry later.');
     }
 
     private function reject(string $field): never

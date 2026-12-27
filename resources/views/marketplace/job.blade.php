@@ -2,7 +2,7 @@
 
 @section('title', 'Job opening')
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/job-opening.css') }}?v=3">
+<link rel="stylesheet" href="{{ asset('css/job-opening.css') }}?v=6">
 @endpush
 
 @section('content')
@@ -25,6 +25,10 @@
             <div class="opening-tags">@foreach($highlights as $tag)<span>{{ $tag }}</span>@endforeach</div>
         @endif
     </header>
+    @if($applications)
+        <div class="hiring-layout">
+        <div>
+    @endif
     <div @class(['opening-layout', 'with-application'=>$freelancer])>
         <div class="opening-card opening-copy">
             @if(filled($fields['overview'] ?? null))
@@ -37,7 +41,19 @@
                     </ul>
                 </section>
             @endisset
-            @isset($groups['Requirements'])
+            @if($applications && isset($groups['Requirements']))
+                @foreach($groups['Requirements'] as $label => $text)
+                    @php($items = preg_split('/[,;\r\n]+/u', $text, -1, PREG_SPLIT_NO_EMPTY))
+                    <div class="hiring-skills">
+                        <strong>{{ $label === 'You bring' ? 'Required skills' : $label }}</strong>
+                        @if(count($items) && max(array_map('mb_strlen', $items)) <= 45)
+                            <div class="opening-tags">@foreach($items as $item)<span>{{ trim($item) }}</span>@endforeach</div>
+                        @else
+                            <p dir="auto">{{ $text }}</p>
+                        @endif
+                    </div>
+                @endforeach
+            @elseif(isset($groups['Requirements']))
                 <section><h2>Requirements</h2>
                     <div class="opening-tiles">
                         @foreach($groups['Requirements'] as $label => $text)
@@ -45,7 +61,7 @@
                         @endforeach
                     </div>
                 </section>
-            @endisset
+            @endif
             @if($timing)
                 <section><h2>Schedule and budget</h2>
                     <div class="opening-tiles opening-timing">
@@ -65,11 +81,6 @@
                     @isset($groups['Application note'])<p>{{ $fields['note'] }}</p>@endisset
                 </section>
             @endif
-    @if($job->client_id === auth()->id())
-        <button class="btn btn-outline-primary" type="button" data-editor-toggle="edit-opening" aria-controls="edit-opening" aria-expanded="false">@include('layouts.partials.icon', ['icon'=>'edit']) Edit opening</button>
-        @include('marketplace.partials.job-form', ['openingJob' => $job])
-        @include('marketplace.partials.delete-entry', ['dialogId' => 'delete-opening', 'deleteUrl' => route('jobs.destroy', $job), 'entryLabel' => 'opening', 'withIcon'=>true])
-    @endif
         </div>
         @if($freelancer)
         <aside class="opening-side">
@@ -99,31 +110,57 @@
         @endif
     </div>
     @if($applications)
-        <section id="job-applicants" class="job-applicants">
-            <h2>Applicants <small>{{ $applications->total() }}</small></h2>
-            @if($canCompare && $applications->total() > 1)
-                <div class="panel mb-3">
-                    <h3>@include('layouts.partials.icon', ['icon' => 'checklist']) AI-assisted CV review</h3>
-                    <p>Compare submitted PDFs against this opening. See matched requirements and what still needs manual review.</p>
-                    <form method="POST" action="{{ route('jobs.compare', $job) }}">@csrf
-                        <button class="btn btn-outline-primary">Compare CVs</button>
+            @include('marketplace.partials.job-applicants')
+        </div>
+        <aside class="hiring-tools">
+            <div class="opening-card">
+                <h3>Manage opening</h3>
+                <div class="actions">
+                    <button class="btn btn-outline-primary" type="button" data-editor-toggle="edit-opening" aria-controls="edit-opening" aria-expanded="false">@include('layouts.partials.icon', ['icon'=>'edit']) Edit opening</button>
+                    @include('marketplace.partials.delete-entry', ['dialogId' => 'delete-opening', 'deleteUrl' => route('jobs.destroy', $job), 'entryLabel' => 'opening', 'withIcon'=>true])
+                </div>
+            </div>
+            @if($applications->total())
+                <div class="opening-card">
+                    <h3>Download all CVs</h3>
+                    <p>Get the available PDF submissions from every page in one ZIP. Extract the PDFs before importing them into your hiring system. Use them only for this opening.</p>
+                    <form method="POST" action="{{ route('jobs.export-cvs', $job) }}">
+                        @csrf
+                        <button class="btn btn-outline-primary">Download all CVs (ZIP)</button>
                     </form>
+                    @error('cv_export')<p role="alert">{{ $message }}</p>@enderror
                 </div>
             @endif
-            @php \App\Support\ProfileUrl::preload($applications->pluck('freelancer_id')); @endphp
-            @forelse($applications as $application)
-                <article class="job-applicant">
-                    @include('marketplace.partials.user-avatar', ['person' => $application->freelancer])
-                    <div><h3><a class="paper-link" href="{{ \App\Support\ProfileUrl::to($application->freelancer_id) }}">{{ $application->freelancer->full_name }}</a></h3>
-                        @include('layouts.partials.local-time', ['value' => $application->created_at])
-                        <p class="message">{{ $application->cover_letter }}</p>
+            @if($canCompare && $applications->total() > 1)
+                <div class="opening-card review-tools">
+                    <h3>@include('layouts.partials.icon', ['icon' => 'checklist']) AI-assisted CV review</h3>
+                    <p>See which job requirements each CV mentions and what to check in an interview.</p>
+                    <form class="actions" method="POST" action="{{ route('jobs.compare', $job) }}">
+                        @csrf
+                        <button class="btn btn-primary">Compare CVs</button>
+                        <button type="button" class="btn btn-outline-primary" data-open-dialog="cv-help" aria-haspopup="dialog" aria-controls="cv-help">How we compare CVs</button>
+                    </form>
+                </div>
+                <dialog class="terms-dialog" id="cv-help" aria-labelledby="cv-help-title">
+                    <div class="terms-dialog-header">
+                        <h2 id="cv-help-title">How we compare CVs</h2>
+                        <form method="dialog"><button class="round-arrow" aria-label="Close explanation">&times;</button></form>
                     </div>
-                </article>
-            @empty
-                <p>No applications yet.</p>
-            @endforelse
-            {{ $applications->links() }}
-        </section>
+                    <div class="terms-dialog-body">
+                        <h3>1. Start with your job ad</h3>
+                        <p>Gemini helps pick up to 10 requirements from the job title and description. Check the list in the results. If the ad has no clear requirements, we cannot give a useful score.</p>
+                        <h3>2. Look for evidence in each PDF</h3>
+                        <p>RAMZA checks the submitted CV for words or phrases linked to each requirement. CVs stay on RAMZA during comparison. Cover letters, profile ratings and popularity do not affect the score.</p>
+                        <h3>3. Count each requirement once</h3>
+                        <p>Imagine you need customer service, cash handling, stock counts and gift wrapping. A CV mentioning the first three scores <strong>3 out of 4 · 75%</strong>. Each counts equally, even if one skill appears five times. Higher scores appear first.</p>
+                        <h3>4. Check the details yourself</h3>
+                        <p>A mention does not prove experience. A missing phrase may mean the applicant used different words. Ask about essential skills such as gift wrapping before deciding. If we cannot read a PDF, it goes to manual review without a score.</p>
+                    </div>
+                </dialog>
+            @endif
+        </aside>
+        </div>
+        @include('marketplace.partials.job-form', ['openingJob' => $job])
     @endif
 </article>
 @endsection

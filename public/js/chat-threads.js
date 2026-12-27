@@ -125,7 +125,7 @@
                     if (seen.has(row.dataset.chatThread)) continue;
                     seen.add(row.dataset.chatThread);
                     firstNew ??= row;
-                    results.append(row);
+                    results.append(row.closest('[data-contact]') || row);
                 }
                 pagesLoaded++;
                 const control = incoming.querySelector('.chat-load-control');

@@ -89,8 +89,9 @@
         const results = threadList.querySelector('[data-thread-results]');
         let anchor = results.firstElementChild;
         for (const row of sorted) {
-            if (row !== anchor) results.insertBefore(row, anchor);
-            anchor = row.nextElementSibling;
+            const contact = row.closest('[data-contact]') || row;
+            if (contact !== anchor) results.insertBefore(contact, anchor);
+            anchor = contact.nextElementSibling;
         }
     }
 
@@ -143,8 +144,9 @@
                     link.setAttribute('aria-label', `Messages, ${count} unread conversations`);
                 });
                 threadRows().forEach((thread) => {
-                    const count = thread.dataset.chatThread === activeId ? 0 : Number(data.threads[thread.dataset.chatThread] || 0);
-                    const counter = thread.querySelector('[data-thread-count]');
+                    const unread = id => id === activeId ? 0 : Number(data.threads[id] || 0);
+                    const count = thread.dataset.chatThread === activeId ? 0
+                        : thread.dataset.pairThreads.split(',').reduce((sum, id) => sum + unread(id), 0);
                     badge(counter, count);
                     counter.setAttribute('aria-label', `${count} unread messages`);
                     thread.classList.toggle('has-unread', count > 0);

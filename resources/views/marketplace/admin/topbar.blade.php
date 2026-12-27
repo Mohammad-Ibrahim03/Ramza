@@ -3,7 +3,11 @@
         @include('layouts.partials.sidebar-toggle', ['sidebarId' => 'admin-sidebar'])
         <div class="admin-heading">
             <p class="eyebrow">Marketplace operations</p>
-            <h1>{{ $section === 'project-detail' ? ($project->proposal?->displayTitle() ?? 'Project details') : (['overview' => 'Admin dashboard', 'job-detail' => 'Job opening', 'catalog' => 'Service catalog', 'billing' => 'Plans and fees', 'ads' => 'Landing ads', 'application-review' => 'Review application'][$section] ?? Str::headline($section)) }}</h1>
+            @if(in_array($section, ['project-detail','support-ticket']))
+                <strong>{{ $section === 'project-detail' ? 'Project workspace' : 'Disputes' }}</strong>
+            @else
+            <h1>{{ (['overview' => 'Admin dashboard', 'job-detail' => 'Job opening', 'catalog' => 'Service catalog', 'billing' => 'Plans and fees', 'ads' => 'Landing ads', 'application-review' => 'Review application'][$section] ?? Str::headline($section)) }}</h1>
+            @endif
         </div>
     </div>
     <nav class="admin-tools" aria-label="Account tools">

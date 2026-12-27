@@ -41,7 +41,7 @@ Start MySQL in XAMPP, then double-click [Start-RAMZA.cmd](Start-RAMZA.cmd) in th
 
 | Process | Responsibility |
 | --- | --- |
-| `php artisan serve` | Four PHP workers with OPcache on local Windows, shared database sessions and cache locks |
+| `php artisan serve` | Four browsing workers and two upload workers (12 waiting requests maximum, serialized per uploading browser) with OPcache on local Windows, shared database sessions and cache locks |
 | `php artisan schedule:work` | Minute-by-minute maintenance, deadlines, subscription expiry, eligible payouts, landing highlights and daily token pruning |
 | `php artisan queue:work --sleep=1 --tries=1 --timeout=60` | Pending database queue jobs when the database queue is configured |
 
@@ -68,7 +68,7 @@ An open, visible conversation checks for new messages about every four seconds. 
 
    Open the URL printed by Artisan. Set `APP_URL` to the same address so password setup and reset links point to the running app. If the default port is in use, choose another with `php artisan serve --port=49232`.
 
-   On Windows with `APP_ENV=local`, plain `php artisan serve` runs four local PHP workers with OPcache at `http://127.0.0.1:8136/`. The main URL opens the 3D landing page. The launcher starts Node internally, so keep PHP and Node on PATH. It uses shared database sessions and cache locks. Use uncached configuration and restart after environment changes. Stop with Ctrl+C. Explicit host, port or retry options use Laravel's standard server instead. Run `node scripts/check-local.mjs` for an optional smoke check. This launcher is for local development only.
+   On Windows with `APP_ENV=local`, plain `php artisan serve` runs four browsing workers and a dedicated multipart worker with OPcache at `http://127.0.0.1:8136/`. The main URL opens the 3D landing page. The launcher starts Node internally, so keep PHP and Node on PATH. It uses shared database sessions and cache locks. Use uncached configuration and restart after environment changes. Stop with Ctrl+C. Explicit host, port or retry options use Laravel's standard server instead. Run `node scripts/check-local.mjs` for an optional smoke check. This launcher is for local development only.
 
    On Windows, if Artisan serves another checkout, start PHP with an explicit document root.
 
@@ -140,7 +140,10 @@ Log in as Martin and open **Messages** to find Mohammed's seeded **PR-1042** pro
 - Uploads are private by default. Project downloads have signed, expiring links plus ownership and payment checks. Enable the PHP GD extension for automatic watermarked previews. The delivery form also accepts a separate low-resolution preview.
 - AI-assisted applicant review uses Gemini for criteria from the job description and reads CV text locally. Install `pdftotext` or configure `SANAA_PDF_PYTHON_PATH` with an absolute path to Python with `pypdf` installed. Image-only CVs are listed for manual review.
 - Optional `SANAA_PDFTOTEXT_PATH` and `SANAA_TESSERACT_PATH` enable local text extraction and credential checks. `SANAA_OCR_LANGUAGES` configures the installed languages. Support handles applications that need manual review. Without those tools, the document queue uses manual review. The local brief provider uses keywords and hashed vectors.
-- `SANAA_CLAMSCAN_PATH` enables malware scanning when a compatible ClamAV executable is installed.
+- Set `RAMZA_CLAMSCAN` to the absolute path of `clamscan.exe` for final delivery. Keep `clamd.exe`, `clamdscan.exe` and the updated `database` directory beside it. Plain `php artisan serve` starts a local scanner on an ephemeral loopback port. Wait for `RAMZA | local ClamAV ready` before a demo. The daemon is for a trusted local machine only. Never expose its port to the network.
+- On the local Windows pool, two dedicated Laravel database queue workers process the `deliveries` queue automatically. Files stay on the private disk in quarantine until scanning succeeds. The original is still subject to the final payment gate. Keep the normal queue worker for other jobs. On a separate installation using the database queue, run `php artisan queue:work database --queue=deliveries --sleep=1 --timeout=420 --tries=1` under supervision with `DB_QUEUE_RETRY_AFTER=480`, a shared private disk, shared cache and a configured scanner. Restart workers after code changes. The progress indicator is an estimate until the project transaction commits.
+- When the daemon is absent, standalone scans reload signatures per invocation. Local background deliveries allow 300 seconds for the scan itself plus up to 45 seconds for scanner startup. The worker timeout is 420 seconds and the reservation expires after 480 seconds. Other local synchronous PHP uploads retain a budget of 150 seconds, including up to 45 seconds for startup and 90 seconds for scanning. A failed scan blocks delivery. Requests sharing the uploading session can wait until the upload finishes. Other sessions retain four browsing workers.
+- `SANAA_CLAMSCAN_PATH` is a separate legacy delivery check. Setting both paths can scan a delivery twice.
 - Stripe, real payout rails, automatic subscription billing and OCR binaries are deployment integrations. The local demo uses simulated payments and subscriptions and local private storage.
 
 ### Product defaults

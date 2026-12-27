@@ -63,6 +63,9 @@ class WorkspacePagesTest extends TestCase
             foreach ($pages as $name => $params) {
                 $response = $this->get(route($prefix.$name, $params));
                 $this->assertContains($response->status(), [200, 301, 302], $prefix.$name);
+                if ($name === 'landing' && $account->is($buyer)) {
+                    $response->assertDontSee('href="'.route('jobs.index').'"', false);
+                }
             }
             if ($staff) {
                 $this->get(route($prefix.'talent.short', $profile->profile_slug))->assertOk();
@@ -84,7 +87,10 @@ class WorkspacePagesTest extends TestCase
                 $this->get(route('members.edit'))->assertOk();
             }
             foreach (['home', 'conversations.index', 'support.index'] as $name) {
-                $this->get(route($name))->assertOk();
+                $page = $this->get(route($name))->assertOk();
+                if ($name === 'home' && $account->is($buyer)) {
+                    $page->assertDontSee('href="'.route('jobs.index').'"', false);
+                }
             }
         }
     }

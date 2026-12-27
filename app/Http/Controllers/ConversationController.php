@@ -24,7 +24,7 @@ class ConversationController extends Controller
 {
     public function index(Request $request)
     {
-        $conversations = $this->inbox($request)->simplePaginate(20);
+        $conversations = $this->inbox($request);
 
         $unreadByThread = \App\Models\MarketplaceNotification::unreadChats($request->user()->id);
         return $request->header('X-Ramza-Chat') === 'threads'
@@ -35,7 +35,7 @@ class ConversationController extends Controller
     public function store(Request $request, User $freelancer)
     {
         abort_unless($freelancer->role === 'freelancer' && $freelancer->is_active && $freelancer->freelancerProfile, 404);
-        $conversation = Conversation::firstOrCreate(['client_id' => $request->user()->id, 'freelancer_id' => $freelancer->id, 'brief_id' => null]);
+        $conversation = Conversation::forPair($request->user()->id, $freelancer->id);
 
         return redirect()->route('conversations.show', $conversation);
     }
@@ -44,19 +44,20 @@ class ConversationController extends Controller
     {
         $this->authorizeParticipant($request, $conversation);
         if ($request->header('X-Ramza-Chat') === 'threads') {
-            return $this->threadResults($this->inbox($request)->simplePaginate(20, pageName: 'threads'),
+            return $this->threadResults($this->inbox($request, 'threads'),
                 MarketplaceNotification::unreadChats($request->user()->id), $conversation);
         }
 
+        $conversation = Conversation::forPair($conversation->client_id, $conversation->freelancer_id);
         $result = $window->read($request, $conversation);
         $messages = $result['messages'];
-        $conversations = $this->inbox($request)->simplePaginate(20, pageName: 'threads');
+        $conversations = $this->inbox($request, 'threads');
         $viewer = $request->user();
         $visibleThread = $conversations->getCollection()->firstWhere('id', $conversation->id);
         $counterpart = $visibleThread?->counterpart($viewer->id)
             ?? User::findOrFail($viewer->id === $conversation->client_id ? $conversation->freelancer_id : $conversation->client_id);
         $proposals = Proposal::with(['invoice:id,proposal_id,number,currency', 'project:id,proposal_id'])
-            ->where('conversation_id', $conversation->id)->latest()->orderBy('id')
+            ->whereIn('conversation_id', $conversation->pairIds())->latest()->orderBy('id')
             ->paginate(8, ['id', 'parent_proposal_id', 'requirements', 'price_cents', 'status', 'deadline_at'], 'proposals')->withQueryString();
         $services = $viewer->id === $conversation->freelancer_id
             ? Service::where('is_active', true)->orderBy('name')->get(['id', 'name', 'min_price_cents'])
@@ -64,7 +65,6 @@ class ConversationController extends Controller
 
         $canUseBriefAssistant = $viewer->id === $conversation->freelancer_id && Subscription::allowsBriefAssistant($viewer->id);
         $tipProjects = Project::where('client_id', $conversation->client_id)->where('freelancer_id', $conversation->freelancer_id)
-            ->whereHas('proposal', fn ($query) => $query->where('conversation_id', $conversation->id))
             ->whereNotNull('final_paid_at')
             ->where(fn ($query) => $query->where('status', 'completed')->orWhereNotNull('client_completed_at'))
             ->with('proposal.invoice:id,proposal_id,currency')->newestApproved()->limit(15)->get();
@@ -89,6 +89,7 @@ class ConversationController extends Controller
     public function message(Request $request, Conversation $conversation, MarketplaceEvents $events, UploadScanner $scanner)
     {
         $this->authorizeParticipant($request, $conversation);
+        $conversation = Conversation::forPair($conversation->client_id, $conversation->freelancer_id);
         $data = $request->validate([
             'body' => 'nullable|required_without:image|string|max:5000',
             'scope' => 'prohibited',
@@ -134,8 +135,7 @@ class ConversationController extends Controller
         $this->authorizeParticipant($request, $conversation);
         if ($request->has('before')) {
             $before = $request->validate(['before' => 'required|integer|min:1'])['before'];
-            $older = Message::where('conversation_id', $conversation->id)->where('id', '<', $before)
-                ->latest('id')->limit(31)->get();
+            $older = \App\Services\MessageWindow::relative($conversation, (int) $before, '<')->limit(31)->get();
 
             return response()->json([
                 'messages' => $older->take(30)->reverse()->values()
@@ -146,8 +146,7 @@ class ConversationController extends Controller
 
         $after = $request->validate(['after' => 'required|integer|min:0'])['after'];
         $viewer = $request->user()->id;
-        $messages = Message::where('conversation_id', $conversation->id)->where('id', '>', $after)
-            ->orderBy('id')->limit(50)->get();
+        $messages = \App\Services\MessageWindow::relative($conversation, (int) $after, '>')->limit(50)->get();
         $lastReceived = $messages->last(fn (Message $message) => $message->sender_id !== $viewer);
         if ($lastReceived) {
             $this->markChatRead($conversation, $viewer, $lastReceived);
@@ -161,9 +160,11 @@ class ConversationController extends Controller
     private function markChatRead(Conversation $conversation, string $viewer, Message $through): void
     {
         MarketplaceNotification::where('user_id', $viewer)->where('type', 'message.received')
-            ->where('payload->conversation_id', $conversation->id)->unreadChat()
+            ->whereIn('payload->conversation_id', $conversation->pairIds())->unreadChat()
             ->where(fn ($delivered) => $delivered
-                ->where('payload->message_id', '<=', $through->id)
+                ->whereIn('payload->message_id', Message::select('id')
+                    ->whereIn('conversation_id', $conversation->pairIds())
+                    ->whereRowValues(['created_at', 'id'], '<=', [$through->created_at, $through->id]))
                 ->orWhere(fn ($legacy) => $legacy->whereNull('payload->message_id')->where('created_at', '<=', $through->created_at)))
             ->update(['read_at' => now(), 'payload' => DB::raw("JSON_SET(payload, '$.chat_state', 'read')")]);
     }
@@ -175,7 +176,7 @@ class ConversationController extends Controller
             'sent' => $message->sender_id === $viewer,
             'scope' => $message->brief_scope,
             'body' => $message->body,
-            'image_url' => data_get($message->attachments, '0.kind') === 'image' ? route('conversations.image', [$conversation, $message]) : null,
+            'image_url' => data_get($message->attachments, '0.kind') === 'image' ? route('conversations.image', [$message->conversation_id, $message]) : null,
             'timestamp' => $message->created_at->toIso8601String(),
             'time' => $message->created_at->format('H:i T'),
             'date' => $message->created_at->toDateString(),
@@ -204,7 +205,7 @@ class ConversationController extends Controller
         DB::transaction(function () use ($conversation, $request) {
             $thread = Conversation::whereKey($conversation->id)->lockForUpdate()->firstOrFail();
             $id = $request->validate(['message_id' => 'required|integer|min:1'])['message_id'];
-            $message = Message::where('conversation_id', $thread->id)
+            $message = Message::whereIn('conversation_id', $thread->pairIds())
                 ->where('sender_id', $thread->client_id)
                 ->where('id', '>', ChatScope::boundary($thread))
                 ->where(fn ($q) => $q->whereIn('brief_scope', ['new', 'general'])->orWhereNull('brief_scope'))
@@ -260,15 +261,25 @@ class ConversationController extends Controller
             ->header('X-Ramza-Chat', 'threads')->header('Cache-Control', 'private, no-store');
     }
 
-    private function inbox(Request $request)
+    private function inbox(Request $request, string $pageName = 'page')
     {
         $column = $request->user()->role === 'client' ? 'client_id' : 'freelancer_id';
         $relation = $column === 'client_id' ? 'freelancer' : 'client';
         $search = trim((string) ($request->validate(['thread_search' => 'nullable|string|max:100'])['thread_search'] ?? ''));
 
-        return Conversation::with(['client', 'freelancer', 'latestMessage'])
+        // Paginate people first so a contact never spans two pages.
+        $peer = $relation.'_id';
+        $people = Conversation::select($peer)->selectRaw('MAX(last_message_at) AS recent')
             ->where($column, $request->user()->id)
             ->when($search !== '', fn ($query) => $query->whereHas($relation, fn ($person) => $person->where('full_name', 'like', '%'.$search.'%')))
-            ->latest('last_message_at')->orderByDesc('id');
+            ->groupBy($peer)->orderByDesc('recent')->orderByDesc($peer)
+            ->simplePaginate(20, pageName: $pageName);
+
+        $threads = Conversation::with(['client', 'freelancer', 'latestMessage'])
+            ->where($column, $request->user()->id)
+            ->whereIn($peer, $people->pluck($peer))
+            ->latest('last_message_at')->orderByDesc('id')->get();
+
+        return $people->setCollection($threads);
     }
 }

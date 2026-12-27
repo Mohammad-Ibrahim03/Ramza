@@ -36,6 +36,24 @@ class User extends Authenticatable
             : self::demoPortraitFor($this->email);
     }
 
+    public function companyJobPlan(): ?Plan
+    {
+        if ($this->role !== 'client') {
+            return null;
+        }
+
+        return Plan::where('audience', 'company')
+            ->whereExists(ClientProfile::whereKey($this->id)->select('user_id')->toBase())
+            ->whereIn('id', Subscription::where('active_user_id', $this->id)
+                ->where('current_period_end', '>', now())->select('plan_id'))
+            ->orderByDesc('price_cents')->orderByDesc('id')->first();
+    }
+
+    public function canBrowseJobs(): bool
+    {
+        return $this->role === 'freelancer' || once(fn () => $this->companyJobPlan() !== null);
+    }
+
     public function companyCoverUrl(): ?string
     {
         return $this->role === 'client' && Storage::disk('local')->exists('account-covers/'.$this->id)

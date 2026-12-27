@@ -38,7 +38,8 @@ class ServeCommand extends LaravelServeCommand
             return self::FAILURE;
         }
         $command = [$node, base_path('scripts/serve-pool.cjs'), '8136', PHP_BINARY,
-            extension_loaded('Zend OPcache') ? 'loaded' : 'load', (string) getmypid()];
+            extension_loaded('Zend OPcache') ? 'loaded' : 'load', (string) getmypid(),
+            (string) config('marketplace.clamscan'), (string) config('session.cookie')];
         $pool = proc_open($command, [STDIN, STDOUT, STDERR], $pipes, base_path());
 
         return is_resource($pool) ? proc_close($pool) : self::FAILURE;

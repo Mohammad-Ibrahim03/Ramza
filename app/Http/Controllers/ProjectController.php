@@ -25,7 +25,8 @@ class ProjectController extends Controller
     public function show(Request $request, Project $project)
     {
         $this->participant($request, $project);
-        $invoice = Invoice::where('proposal_id', $project->proposal_id)->firstOrFail();
+        $invoice = Invoice::where('proposal_id', $project->proposal_id)->first();
+        abort_if(!$invoice && $project->status !== 'completed', 404);
         $proposal = Proposal::findOrFail($project->proposal_id);
         $files = Deliverable::where('project_id', $project->id)->get();
         $ticket = Ticket::where('project_id', $project->id)->first();
@@ -36,10 +37,9 @@ class ProjectController extends Controller
         $tip = Payment::where('project_id', $project->id)->where('kind', 'tip')->where('status', 'settled')->first();
         $actor = $request->user()->id;
         $revieweeId = $actor === $project->client_id ? $project->freelancer_id : $project->client_id;
-        $myReview = Review::where('reviewer_id', $actor)->where('reviewee_id', $revieweeId)
-            ->orderByRaw('CASE WHEN project_id = ? THEN 0 ELSE 1 END', [$project->id])->oldest('created_at')->first();
-        $receivedReview = Review::where('reviewer_id', $revieweeId)->where('reviewee_id', $actor)
-            ->orderByRaw('CASE WHEN project_id = ? THEN 0 ELSE 1 END', [$project->id])->oldest('created_at')->first();
+        $reviews = Review::where('project_id', $project->id)->get();
+        $myReview = $reviews->where('reviewer_id', $actor)->firstWhere('reviewee_id', $revieweeId);
+        $receivedReview = $reviews->where('reviewer_id', $revieweeId)->firstWhere('reviewee_id', $actor);
 
         return view('marketplace.project', compact('project', 'invoice', 'proposal', 'files', 'ticket', 'canDownload', 'participants',
             'payments', 'myReview', 'revieweeId', 'receivedReview', 'tip'));
@@ -63,15 +63,14 @@ class ProjectController extends Controller
         abort_unless($project->freelancer_id === $request->user()->id, 403);
         $data = $request->validate(['deliverable' => 'required|file|mimes:pdf,png,jpg,jpeg,zip|max:20480',
             'preview' => 'nullable|image|mimes:jpg,jpeg,png|max:2048|dimensions:max_width=640,max_height=480']);
-        $scanner->check($data['deliverable']);
+        if (!$request->attributes->get('deferDeliveryScan')) $scanner->check($data['deliverable']);
         $checksum = hash_file('sha256', $data['deliverable']->getRealPath());
         if (isset($data['preview'])) {
-            $scanner->check($data['preview']);
+            if (!$request->attributes->get('deferDeliveryScan')) $scanner->check($data['preview']);
             if (hash_file('sha256', $data['preview']->getRealPath()) === $checksum) {
                 throw ValidationException::withMessages(['preview' => 'Upload a separate, low-resolution preview.']);
             }
         }
-        $disk = Storage::disk('local');
         $upload = $data['deliverable'];
         $ext = strtolower($upload->getClientOriginalExtension());
         $expected = ['pdf'=>'application/pdf','png'=>'image/png','jpg'=>'image/jpeg','jpeg'=>'image/jpeg','zip'=>'application/zip'];
@@ -85,23 +84,32 @@ class ProjectController extends Controller
             }
             $archive->close();
         }
-        $file = $upload->storeAs('deliverables', \Illuminate\Support\Str::uuid().'.'.$ext, 'local');
-        abort_unless($file, 500);
-        $preview = null;
-        try {
-            $preview = $previews->create($data['preview'] ?? $data['deliverable']);
-            if (!$preview && isset($data['preview'])) {
-                throw ValidationException::withMessages(['preview'=>'Could not protect this preview. Please choose another image.']);
-            }
-            $workflow->deliver($project->id, $request->user()->id, [
-                'file_url' => $file, 'preview_url' => $preview, 'sha256' => $checksum,
-            ]);
-        } catch (\Throwable $error) {
-            $disk->delete(array_filter([$file, $preview]));
-            throw $error;
+        if ($request->attributes->get('deferDeliveryScan')) {
+            abort_unless($project->status === 'in_progress', 409);
+            \App\Jobs\ScanDelivery::stage($project, $data);
+            return $request->expectsJson()
+                ? response()->json(['queued' => true], 202)
+                : back()->with('status', 'Delivery queued. We will notify you after checking your files.');
+        }
+        \App\Jobs\ScanDelivery::publish($project->id, $request->user()->id, $data, $workflow, $previews);
+
+        if ($request->expectsJson()) {
+            $request->session()->flash('status', 'Delivery uploaded.');
+
+            return response()->json(['delivered' => true]);
         }
 
         return back()->with('status', 'Delivery uploaded.');
+    }
+
+    public function deliveryStatus(Request $request, Project $project)
+    {
+        abort_unless($project->freelancer_id === $request->user()->id, 404);
+        $state = \Illuminate\Support\Facades\Cache::get('delivery:state:'.$project->id);
+        if ($project->status === 'awaiting_final_payment') {
+            $state = ['stage' => 'done'];
+        }
+        return response()->json($state ?: ['stage' => 'idle'])->header('Cache-Control', 'private, no-store');
     }
 
     public function download(Request $request, Project $project, Deliverable $deliverable)
@@ -182,21 +190,18 @@ class ProjectController extends Controller
         }
         $reviewee = $actor === $project->client_id ? $project->freelancer_id : $project->client_id;
         DB::transaction(function () use ($project, $actor, $reviewee, $data) {
-            abort_unless(Project::lockForUpdate()->findOrFail($project->id)->canReview(), 403);
+            $locked = Project::lockForUpdate()->findOrFail($project->id);
+            abort_unless($locked->canReview(), 403);
             User::whereIn('id', [$actor, $reviewee])->orderBy('id')->lockForUpdate()->get();
             $profile = FreelancerProfile::lockForUpdate()->find($reviewee);
-            $review = Review::where('reviewer_id', $actor)->where('reviewee_id', $reviewee)
-                ->orderByRaw('CASE WHEN project_id = ? THEN 0 ELSE 1 END', [$project->id])->oldest('created_at')->first();
-            if ($review) {
-                $review->update($data);
-            } else {
-                Review::create(['project_id' => $project->id, 'reviewer_id' => $actor, 'reviewee_id' => $reviewee, ...$data]);
-            }
+            Review::updateOrCreate([
+                'project_id' => $locked->id,
+                'reviewer_id' => $actor,
+                'reviewee_id' => $reviewee,
+            ], $data);
             if ($profile) {
                 if ($actor === $project->client_id) {
-                    $original = ($review && $review->project_id !== $project->id)
-                        ? Project::lockForUpdate()->findOrFail($review->project_id) : $project;
-                    app(ProjectWorkflow::class)->syncRating($original);
+                    app(ProjectWorkflow::class)->syncRating($locked);
                 }
                 $ratings = Review::where('reviewee_id', $reviewee)
                     ->selectRaw('AVG(rating) AS mean_rating, COUNT(*) AS total')->first();

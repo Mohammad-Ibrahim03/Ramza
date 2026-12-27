@@ -15,7 +15,7 @@
                     <tbody>
                         @forelse($rows as $row)
                             <tr><td>{{ $row['task'] }}</td><td>{{ $row['file'] ?? '—' }}</td>
-                                <td><span class="pill">{{ $row['file'] ? 'Suggested match' : 'Needs review' }}</span></td></tr>
+                                <td><span class="pill">{{ $row['exact'] ? 'Exact filename' : ($row['file'] ? 'Suggested match' : 'Needs review') }}</span></td></tr>
                         @empty
                             <tr><td colspan="3">No agreed requirements were recorded.</td></tr>
                         @endforelse
@@ -25,15 +25,15 @@
         </section>
         <aside class="panel">
             <h2>AI review</h2>
-            @if($aiResponded)
-                <p><strong>{{ $suggestedCount }} of {{ $rows->count() }}</strong> requirements have a suggested match.</p>
+            @if($aiResponded || $exactCount)
+                <p><strong>{{ $suggestedCount }} of {{ $rows->count() }}</strong> requirements have a match. @if($exactCount){{ $exactCount }} matched by filename locally. @endif</p>
                 <p>Review the files yourself before accepting the delivery.</p>
             @elseif($analysisRequested)
                 <p>AI suggestions are unavailable for this review. Compare the available files with the agreed requirements.</p>
             @endif
             @if(!$canAnalyze)
                 <a class="text-link" href="{{ route('subscriptions.index') }}">Unlock AI file matching with Hire or Agency</a>
-            @elseif($files && $rows->isNotEmpty() && !$aiResponded)
+            @elseif($files && $rows->isNotEmpty() && !$aiResponded && $exactCount < $rows->count())
                 <form method="POST" action="{{ route('projects.delivery-review.analyze', $project) }}" class="mb-3">
                     @csrf
                     <button type="submit" class="btn btn-primary">Suggest file matches</button>

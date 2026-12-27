@@ -29,7 +29,7 @@
         @else
             @if(!empty($workload))
                 @include('marketplace.admin.support-workload')
-            @else
+            @elseif(!in_array($section, ['project-detail','support-ticket']))
                 @include('marketplace.admin.page-stats')
             @endif
             @include('marketplace.admin.'.(in_array($section, ['applications','disputes','projects'], true) ? 'queues' : $section))
