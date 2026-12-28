@@ -959,6 +959,38 @@ class MarketplacePortalTest extends TestCase
             ->assertViewHas('jobs', fn ($jobs) => $jobs->count() === 1);
     }
 
+    public function test_company_job_filter_and_member_review_stars(): void
+    {
+        $buyer = $this->user('martin');
+        $artist = $this->user('mohammed');
+        $buyer->forceFill(['member_slug'=>'company-filter-test'])->save();
+        JobOpening::factory()->create(['client_id'=>$buyer->id, 'title'=>'Included designer']);
+        JobOpening::factory()->create(['title'=>'Other designer']);
+        $this->actingAs($artist)->get(route('jobs.index', ['company'=>$buyer->id, 'job_search'=>'designer']))
+            ->assertOk()->assertSee('Included designer')->assertDontSee('Other designer');
+        $url = route('members.named', 'company-filter-test');
+        foreach ([4, 5] as $stars) {
+            $proposal = \App\Models\Proposal::firstOrFail()->replicate();
+            $proposal->save();
+            $project = \App\Models\Project::create(['proposal_id'=>$proposal->id, 'client_id'=>$buyer->id,
+                'freelancer_id'=>$artist->id, 'deadline_at'=>now()->addDay()]);
+            \App\Models\Review::create(['project_id'=>$project->id, 'reviewer_id'=>$artist->id,
+                'reviewee_id'=>$buyer->id, 'rating'=>$stars, 'comment'=>'Filter example '.$stars]);
+        }
+        foreach ([1, 2, 3] as $days) {
+            JobOpening::factory()->create(['client_id'=>$buyer->id, 'title'=>"Earlier listing $days", 'created_at'=>now()->subDays($days)]);
+        }
+        $this->get($url)->assertOk()->assertSee('Average rating')->assertSee('View all jobs')
+            ->assertViewHas('jobCount', 4)->assertSee('Paid within 72h')->assertDontSee('Previous review')
+            ->assertViewHas('jobs', fn ($jobs) => $jobs->pluck('title')->all() === ['Included designer', 'Earlier listing 1'])
+            ->assertDontSee('Earlier listing 2');
+        $this->get(route('jobs.index', ['company'=>$buyer->id]))->assertOk()
+            ->assertSee('Earlier listing 2')->assertSee('Earlier listing 3')->assertDontSee('Other designer');
+        $headers = ['X-Member-List'=>'reviews'];
+        $this->getJson($url.'?stars=4', $headers)->assertOk()->assertSee('Filter example 4')->assertDontSee('Filter example 5');
+        $this->getJson($url.'?stars=6', $headers)->assertUnprocessable();
+    }
+
     public function test_public_review_dialog_loads_batches_of_eight_without_duplicates(): void
     {
         $client = $this->user('martin');

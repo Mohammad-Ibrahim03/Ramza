@@ -24,7 +24,16 @@ class JobBoardController extends Controller
         }
         $viewer = $request->user();
         $jobSearch = trim((string) ($request->validate(['job_search' => 'nullable|string|max:140'])['job_search'] ?? ''));
+        $companyId = $request->query('company');
+        $selectedCompany = null;
+        if ($companyId !== null) {
+            abort_unless(is_string($companyId) && \Illuminate\Support\Str::isUuid($companyId), 404);
+            $selectedCompany = ClientProfile::whereKey($companyId)
+                ->whereIn('user_id', JobOpening::select('client_id'))
+                ->firstOrFail(['user_id', 'company_name']);
+        }
         $jobs = JobOpening::with(['company', 'employer'])->withCount('applications')
+            ->when($selectedCompany, fn ($query) => $query->where('client_id', $selectedCompany->user_id))
             ->withExists(['applications as has_applied' => fn ($query) => $query->where('freelancer_id', $viewer->id)])
             ->when($jobSearch !== '', fn ($query) => $query->where(fn ($records) => $records
                 ->where('title', 'like', '%'.$jobSearch.'%')
@@ -36,7 +45,7 @@ class JobBoardController extends Controller
                 ->header('Cache-Control', 'private, no-store')->header('X-Ramza-Search', 'results');
         }
 
-        return view('marketplace.jobs', compact('jobs'));
+        return view('marketplace.jobs', compact('jobs', 'selectedCompany'));
     }
 
     public function store(Request $request)

@@ -80,8 +80,8 @@
         @if(auth()->id() === $project->client_id && in_array($project->status, ['awaiting_deposit', 'awaiting_final_payment']))
             <form class="form-grid" method="POST" action="{{ route('projects.pay', $project) }}" data-analytics="payment_started">@csrf
                 <input type="hidden" name="kind" value="{{ $project->status === 'awaiting_deposit' ? 'deposit' : 'final' }}">
-                <button class="btn btn-primary">{{ $project->status === 'awaiting_deposit' ? 'Pay deposit' : 'Pay remaining balance' }} with Stripe</button>
-                <small>Stripe Sandbox · Use a test card.</small>
+                <button class="btn btn-primary">{{ $project->status === 'awaiting_deposit' ? 'Pay deposit' : 'Pay remaining balance' }}</button>
+                <small>Test mode · Use a test card.</small>
             </form>
         @endif
         @if(in_array($project->status, ['awaiting_deposit', 'in_progress']) && !$payments->contains('provider', 'stripe'))
@@ -89,7 +89,7 @@
                 <button class="btn btn-outline-danger">Cancel project{{ $project->deposit_paid_at ? ' and refund deposit' : '' }}</button>
             </form>
         @elseif($project->status === 'in_progress')
-            <p class="text-muted">Contact support to cancel a project paid through Stripe.</p>
+            <p class="text-muted">Contact support to cancel this paid project.</p>
         @endif
     </section>
 </div>

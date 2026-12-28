@@ -32,7 +32,7 @@
             button.disabled = false;
         });
         payment.on('loaderror', () => {
-            status.textContent = 'Stripe could not load the card form. Refresh to try again.';
+            status.textContent = 'The card form could not load. Refresh to try again.';
             button.disabled = true;
         });
         payment.mount(form.querySelector('[data-stripe-element]'));
@@ -42,7 +42,7 @@
             if (button.disabled) return;
             button.disabled = true;
             form.classList.add('payment-pending');
-            status.textContent = 'Confirming with Stripe…';
+            status.textContent = 'Confirming payment…';
             try {
                 const confirmation = await actions.confirm({ redirect: 'if_required' });
                 if (confirmation.type === 'error') {
@@ -54,12 +54,12 @@
                 window.location.assign(root.dataset.return);
             } catch {
                 form.classList.remove('payment-pending');
-                status.textContent = 'Stripe could not confirm the payment. Refresh to check its status before trying again.';
+                status.textContent = 'Payment could not be confirmed. Refresh to check its status before trying again.';
             }
         });
     }
 
     initialize().catch(() => {
-        status.textContent = 'Stripe checkout is unavailable. Refresh to try again.';
+        status.textContent = 'Checkout is unavailable. Refresh to try again.';
     });
 })();

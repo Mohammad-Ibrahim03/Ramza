@@ -13,6 +13,12 @@
     @endif
 @include('marketplace.partials.freelancer-page-stats')
     <form class="record-filters" method="GET" action="{{ route('jobs.index') }}">
+        @if($selectedCompany)
+            <input type="hidden" name="company" value="{{ $selectedCompany->user_id }}">
+            <a class="btn btn-outline-primary" href="{{ route('jobs.index', request()->only('job_search')) }}" aria-label="Remove company filter">
+                {{ $selectedCompany->company_name }} &times;
+            </a>
+        @endif
         <label class="record-filter-search">Search openings<input class="form-control" type="search" name="job_search" value="{{ request('job_search') }}" placeholder="Job title or company" maxlength="140"></label>
         <noscript><button class="btn btn-primary">Search</button></noscript>
     </form>

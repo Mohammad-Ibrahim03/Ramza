@@ -57,7 +57,7 @@ class MemberController extends Controller
     public function show(User $user)
     {
         $this->member($user);
-        foreach (['reviews','jobs','work'] as $page) {
+        foreach (['reviews','work'] as $page) {
             RequestedPage::number(request(), $page);
         }
         if ($user->member_slug && request()->routeIs('account.member')) {
@@ -68,24 +68,31 @@ class MemberController extends Controller
         $owner = $viewer?->id === $user->id;
         $company = ClientProfile::find($user->id);
         $details = $user->member_details ?? [];
-        abort_if((!$company && request()->has('jobs')) || (empty($details['show_work']) && request()->has('work')),404);
+        abort_if((request()->has('jobs') && (!$company || RequestedPage::number(request(), 'jobs') !== 1)) || (empty($details['show_work']) && request()->has('work')),404);
         $paid = $company && Subscription::paidPlan($user->id, 'company');
         if ($paid && !$owner && $viewer?->is_active && !request()->session()->has('member-seen.'.$user->id)) {
             User::whereKey($user->id)->increment('member_views');
             request()->session()->put('member-seen.'.$user->id, true);
         }
         $completed = Project::where('client_id', $user->id)->where('status','completed');
-        $count = (clone $completed)->count();
         $spent = $company && ($details['spending'] ?? false)
             ? (clone $completed)->join('invoices','invoices.proposal_id','=','projects.proposal_id')->sum('invoices.subtotal_cents') : null;
         $feedback = Review::join('users as writer','writer.id','=','reviews.reviewer_id')
             ->where('writer.role','freelancer')->where('writer.is_active',true)
             ->where('reviews.reviewee_id',$user->id)->whereNull('reviews.comment_hidden_at');
-        $ratings = (clone $feedback)->selectRaw('COUNT(*) AS total, AVG(reviews.rating) AS average')->first();
+        $ratingColumns = ['COUNT(*) AS total', 'AVG(reviews.rating) AS average'];
+        foreach (range(1, 5) as $star) {
+            $ratingColumns[] = "SUM(reviews.rating = $star) AS stars_$star";
+        }
+        $ratings = (clone $feedback)->selectRaw(implode(', ', $ratingColumns))->first();
+        if (request()->header('X-Member-List') === 'reviews' && request()->has('stars')) {
+            $stars = request()->validate(['stars' => 'required|integer|between:1,5'])['stars'];
+            $feedback->where('reviews.rating', $stars);
+        }
         $reviews = $feedback->select('reviews.rating','reviews.comment','reviews.created_at','writer.id as author','writer.full_name')
             ->latest('reviews.created_at')->orderBy('reviews.id')->simplePaginate(5,['*'],'reviews')->withQueryString();
-        $jobs = $company ? JobOpening::where('client_id',$user->id)->latest()->orderBy('id')
-            ->simplePaginate(5,['id','title','created_at'],'jobs')->withQueryString() : collect();
+        $jobs = $company ? JobOpening::where('client_id',$user->id)->latest()->orderByDesc('id')
+            ->limit(2)->get(['id','title','created_at']) : collect();
         $work = ($details['show_work'] ?? false) ? PortfolioItem::where('is_public',true)
             ->whereIn('project_id',(clone $completed)->select('id')->whereColumn('projects.freelancer_id','portfolio_items.freelancer_id'))
             ->whereIn('freelancer_id',User::where('is_active',true)->where('role','freelancer')->select('id'))
@@ -94,12 +101,31 @@ class MemberController extends Controller
                 'portfolio_items.freelancer_id','portfolio_items.media_kind','portfolio_items.storage_path',
                 'portfolio_items.media_url','portfolio_items.cover_url','artist.full_name as artist_name'],'work')->withQueryString() : collect();
         RequestedPage::check($reviews);
-        if ($company) RequestedPage::check($jobs);
         if (!empty($details['show_work'])) RequestedPage::check($work);
         ProfileUrl::preload($reviews->pluck('author')->merge($work->pluck('freelancer_id')));
+        $list = request()->header('X-Member-List');
+        if (in_array($list, ['reviews', 'work'], true)) {
+            abort_if($list === 'work' && empty($details['show_work']), 404);
+            $items = $list === 'reviews' ? $reviews : $work;
+
+            return response()->json([
+                'html' => view('marketplace.partials.member-items', compact('items', 'list'))->render(),
+                'next' => $items->hasMorePages() ? $items->currentPage() + 1 : null,
+            ])->header('Cache-Control', 'private, no-store');
+        }
+
+        $paymentHours = Project::NONPAYMENT_HOURS;
+        $stats = (clone $completed)->toBase()->selectRaw(
+            'COUNT(*) AS total,
+             COUNT(CASE WHEN final_paid_at >= delivered_at THEN 1 END) AS measured,
+             COUNT(CASE WHEN final_paid_at BETWEEN delivered_at AND DATE_ADD(delivered_at, INTERVAL ? HOUR) THEN 1 END) AS timely',
+            [$paymentHours]
+        )->first();
+        $count = $stats->total;
+        $jobCount = $company ? JobOpening::where('client_id', $user->id)->count() : 0;
         $chat = $viewer?->role === 'freelancer' ? Conversation::where('client_id',$user->id)
             ->where('freelancer_id',$viewer->id)->orderByRaw('brief_id IS NULL DESC')->latest('last_message_at')->orderByDesc('id')->value('id') : null;
-        return response()->view('marketplace.member', compact('account','company','details','owner','count','spent','reviews','ratings','jobs','work','chat','paid'))
+        return response()->view('marketplace.member', compact('account','company','details','owner','count','spent','reviews','ratings','jobs','work','chat','paid','jobCount','stats','paymentHours'))
             ->header('Cache-Control','private, no-store');
     }
 

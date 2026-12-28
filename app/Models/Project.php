@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Project extends Model
 {
+    public const NONPAYMENT_HOURS = 72;
+
     public const STATUS_LABELS = [
         'awaiting_deposit' => 'Deposit due',
         'in_progress' => 'In progress',
@@ -76,7 +78,7 @@ class Project extends Model
     public function canDisputeNonpayment(): bool
     {
         return $this->status === 'awaiting_final_payment' && $this->delivered_at
-            && $this->delivered_at->copy()->addHours(72)->lte(now());
+            && $this->delivered_at->copy()->addHours(self::NONPAYMENT_HOURS)->lte(now());
     }
 
     public function canReview(): bool

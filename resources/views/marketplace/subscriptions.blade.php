@@ -10,7 +10,7 @@
     @else
         <p>Start free. Upgrade for CV Lab, AI proposals and more visibility.</p>
     @endif
-    <small>Paid plans use Stripe Sandbox.</small>
+    <small>Test mode · Use a test card for paid plans.</small>
     @if($subscription)
         <p>{{ $currentPlan?->name ?? 'Membership' }} · {{ $stripe && !$stripe->cancel_at_period_end ? 'Next renewal' : 'Access through' }}
             @include('layouts.partials.local-time', ['value' => $subscription->current_period_end, 'format' => 'date'])</p>

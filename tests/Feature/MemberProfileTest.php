@@ -32,6 +32,8 @@ class MemberProfileTest extends TestCase
         auth()->logout();
         $this->get($url)->assertNotFound();
         $this->get($photo)->assertNotFound();
+        $this->getJson($url, ['X-Member-List'=>'reviews'])->assertNotFound();
+        $this->actingAs($talent)->getJson($url, ['X-Member-List'=>'work'])->assertNotFound();
         $this->actingAs($talent)->get($url)->assertOk()->assertDontSee('Edit profile')->assertDontSee('Completed project value');
         $this->patch(route('members.update'),$data)->assertNotFound();
         $this->post($contact)->assertNotFound();
@@ -39,6 +41,11 @@ class MemberProfileTest extends TestCase
         auth()->logout();
         $this->get($url)->assertOk()->assertSee('Cedar House')->assertSee('Independent studio')->assertSee('Completed project value')
             ->assertDontSee($company->email)->assertDontSee($company->full_name)->assertDontSee('Edit profile');
+        foreach (['work', 'reviews'] as $list) {
+            $this->getJson($url, ['X-Member-List'=>$list])->assertOk()
+                ->assertJsonStructure(['html','next'])->assertDontSee($company->email);
+            $this->getJson($url.'?'.$list.'=99999', ['X-Member-List'=>$list])->assertNotFound();
+        }
         $picture = $this->get($photo)->assertOk()->assertHeader('Content-Type','image/png');
         $this->assertSame(320,getimagesizefromstring($picture->streamedContent())[0]);
         $this->actingAs($talent)->post($contact)->assertRedirect();

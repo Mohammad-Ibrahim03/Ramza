@@ -1,5 +1,20 @@
 <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
 @switch($icon)
+    @case('project-done')
+        <circle cx="12" cy="12" r="9.25"/>
+        <path d="m7.9 12.2 2.8 2.8 5.5-5.8"/>
+        @break
+    @case('rating-star')
+        <path d="M11.15 3.24a.95.95 0 0 1 1.7 0l2.54 5.2 5.67.83a.95.95 0 0 1 .53 1.62l-4.12 4.02.97 5.67a.95.95 0 0 1-1.38 1L12 18.9l-5.06 2.68a.95.95 0 0 1-1.38-1l.97-5.67-4.12-4.02a.95.95 0 0 1 .53-1.62l5.67-.83z"/>
+        @break
+    @case('open-position')
+        <rect x="2.75" y="6.75" width="18.5" height="14" rx="3"/>
+        <path d="M8.5 6.75V5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v1.75M7.5 6.75v14m9-14v14"/>
+        @break
+    @case('payment-time')
+        <circle cx="12" cy="12" r="9.25"/>
+        <path d="M12 6.7V12l3.7 2.25"/>
+        @break
     @case('layers')<path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>@break
     @case('pulse')<path d="M2 12h5l3-9 4 18 3-9h5"/>@break
     @case('sparkles')<path d="M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM19 2v6m-3-3h6"/>@break

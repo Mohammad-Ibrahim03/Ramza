@@ -1,7 +1,8 @@
 @extends('layouts.app')
 @section('title', $company?->company_name ?? $account->full_name)
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/member.css') }}">
+<link rel="stylesheet" href="{{ asset('css/member.css') }}?v=gallery7">
+<script defer src="{{ asset('js/member-gallery.js') }}?v=5"></script>
 @endpush
 @section('content')
 @php
@@ -39,72 +40,87 @@
             <form method="post" action="{{ route('members.contact',$account) }}">@csrf<button class="btn btn-primary">Send message</button></form>
         @endif
     </div>
+    <div class="buyer-stats">
+        <div class="panel stat-completed">
+            @include('layouts.partials.icon', ['icon'=>'project-done'])
+            <div>Completed projects<strong>{{ $count }}</strong>Since {{ $account->created_at->format('M Y') }}</div>
+        </div>
+        <div class="panel stat-rating">
+            @include('layouts.partials.icon', ['icon'=>'rating-star'])
+            <div>Average rating<strong>{{ $ratings->total ? number_format($ratings->average,2) : 'New' }}</strong>
+                {{ $ratings->total }} {{ Str::plural('review', $ratings->total) }}
+            </div>
+        </div>
+        @if($company)
+            <div class="panel stat-jobs">
+                @include('layouts.partials.icon', ['icon'=>'open-position'])
+                <div>Open jobs<strong>{{ $jobCount }}</strong>{{ $jobCount ? 'Hiring now' : 'No openings' }}</div>
+            </div>
+        @endif
+        <div class="panel stat-payment">
+            @include('layouts.partials.icon', ['icon'=>'payment-time'])
+            <div>Paid within {{ $paymentHours }}h
+                <strong>{{ $stats->measured ? round(100 * $stats->timely / $stats->measured).'%' : '—' }}</strong>
+                {{ $stats->measured ? $stats->timely.' of '.$stats->measured.' final payments' : 'No payment history yet' }}
+            </div>
+        </div>
+    </div>
+    @if($owner || $spent !== null)
+        <div class="buyer-meta member-private">
+            @if($spent !== null)<span>Completed project value · USD {{ number_format($spent/100,2) }}</span>@endif
+            @if($owner)
+                <span>{{ ($details['public'] ?? false) ? 'Visible on the web' : 'Visible to signed-in members' }}</span>
+                @if($account->member_slug)<a class="text-link" href="{{ route('members.named',$account->member_slug) }}">{{ route('members.named',$account->member_slug) }}</a>@endif
+                @if($paid)<strong>Only you can see · {{ $account->member_views }} profile visits</strong>@endif
+            @endif
+        </div>
+    @endif
 </header>
-@if($owner)<div class="buyer-meta"><span>{{ ($details['public'] ?? false) ? 'Visible on the web' : 'Visible to signed-in members' }}</span>
-@if($account->member_slug)<a class="text-link" href="{{ route('members.named',$account->member_slug) }}">{{ route('members.named',$account->member_slug) }}</a>@endif</div>@endif
-<div class="buyer-stats">
-    <div class="panel">Completed projects<strong>{{ $count }}</strong></div>
-    <div class="panel">Freelancer rating<strong>{{ $ratings->total ? number_format($ratings->average,2).' / 5' : 'New' }}</strong></div>
-    <div class="panel">Reviews<strong>{{ $ratings->total }}</strong></div>
-    @if($spent !== null)<div class="panel">Completed project value<strong>USD {{ number_format($spent/100,2) }}</strong></div>@endif
-    @if($paid && $owner)<div class="panel">Member visits · private<strong>{{ $account->member_views }}</strong></div>@endif
-</div>
 <div class="buyer-layout">
     <div class="buyer-column">
         @if($details['about'] ?? null)<section class="panel"><h2>About {{ $name }}</h2><p class="message">{{ $details['about'] }}</p></section>@endif
         @if($details['show_work'] ?? false)
-        <section class="panel" id="work"><h2>Selected collaborations</h2>
-            <div class="commission-grid">
-            @forelse($work as $item)
-                <a class="commission text-link" href="{{ \App\Support\ProfileUrl::to([$item->freelancer_id,'section'=>'portfolio','work'=>$item->id]) }}">
-                    @php($image = $item->media_kind === 'image' ? ($item->storage_path ? route('portfolio.media', $item) : $item->media_url) : $item->cover_url)
-                    @if($image)<img loading="lazy" src="{{ $item->coverPreview($image) }}" alt="">@endif
-                    <strong>{{ $item->title }} ↗</strong><small>{{ $item->artist_name }}</small>
-                </a>
-            @empty<p>No published collaborations yet.</p>@endforelse
-            </div>
-            {{ $work->fragment('work')->links() }}
-        </section>
+            @include('marketplace.partials.member-gallery', ['list'=>'work','items'=>$work])
         @endif
-        <section class="panel" id="reviews"><h2>Feedback from freelancers</h2>
-            @forelse($reviews as $review)
-                <article class="buyer-row">
-                    <div class="buyer-pair"><a class="text-link" href="{{ \App\Support\ProfileUrl::to($review->author) }}">{{ $review->full_name }}</a><strong>★ {{ $review->rating }} / 5</strong></div>
-                    @if($review->comment)<p class="message">{{ $review->comment }}</p>@endif
-                    <small>{{ $review->created_at->format('M Y') }}</small>
-                </article>
-            @empty<p class="text-muted">No reviews to display yet.</p>@endforelse
-            {{ $reviews->fragment('reviews')->links() }}
-        </section>
     </div>
     <aside class="buyer-column">
-        <section class="panel"><h2>{{ $company ? 'Company details' : 'Client details' }}</h2>
-            @foreach(['Industry'=>$company?->industry,'Founded'=>$details['founded'] ?? null,'Team size'=>$details['size'] ?? null,'Member since'=>$account->created_at->format('F Y')] as $key=>$value)
-                @if($value)<div class="buyer-pair buyer-row"><span>{{ $key }}</span><strong>{{ $value }}</strong></div>@endif
-            @endforeach
-            @if($company && !empty($details['address']))
-                <a class="buyer-row text-link" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&amp;query={{ rawurlencode($details['address']) }}">{{ $details['address'] }} ↗</a>
-            @endif
-            @php($sample = $company && !empty($details['demo_social']) ? 'https://www.google.com/' : null)
-            @foreach(['Website'=>$company?->website,'LinkedIn'=>$details['linkedin'] ?? $sample,'Instagram'=>$details['instagram'] ?? $sample] as $label=>$link)
-                @if($link && filter_var($link,FILTER_VALIDATE_URL) && parse_url($link,PHP_URL_SCHEME)==='https')
-                    <a class="buyer-row text-link" href="{{ $link }}" rel="noopener noreferrer nofollow ugc" target="_blank">{{ $label }} ↗</a>
-                @endif
-            @endforeach
-        </section>
         @if($company)
-        <section class="panel" id="jobs"><h2>Open jobs</h2>
+        @php($canBrowseJobs = auth()->user()?->canBrowseJobs())
+        <section class="panel" id="jobs">
+            <div class="buyer-pair">
+                <h2>Open jobs</h2>
+                @if($canBrowseJobs && $jobs->count())
+                    <a class="text-link" href="{{ route('jobs.index', ['company'=>$account->id]) }}">View all jobs ↗</a>
+                @endif
+            </div>
             @forelse($jobs as $job)
-                @if(auth()->user()?->role === 'freelancer' || ($owner && $paid))
+                @if($canBrowseJobs)
                     <a class="buyer-row text-link" href="{{ route('jobs.show',$job) }}">{{ $job->title }} ↗<small>Posted {{ $job->created_at->format('M j, Y') }}</small></a>
                 @else
                     <div class="buyer-row">{{ $job->title }}<small>Posted {{ $job->created_at->format('M j, Y') }}</small></div>
                 @endif
             @empty<p class="text-muted">No open jobs right now.</p>@endforelse
-            {{ $jobs->fragment('jobs')->links() }}
         </section>
         @endif
+        <section class="panel member-details">
+            <h2>{{ $company ? 'Company details' : 'Client details' }}</h2>
+            <dl>
+                @foreach(['Industry'=>$company?->industry,'Founded'=>$details['founded'] ?? null,'Team size'=>$details['size'] ?? null,'Member since'=>$account->created_at->format('F Y')] as $key=>$value)
+                    @if(filled($value))<div><dt>{{ $key }}</dt><dd>{{ $value }}</dd></div>@endif
+                @endforeach
+            </dl>
+            @if($company && !empty($details['address']))
+                <a class="buyer-row text-link" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&amp;query={{ rawurlencode($details['address']) }}"><span>{{ $details['address'] }}</span><span aria-hidden="true">↗</span></a>
+            @endif
+            @php($sample = $company && !empty($details['demo_social']) ? 'https://www.google.com/' : null)
+            @foreach(['Website'=>$company?->website,'LinkedIn'=>$details['linkedin'] ?? $sample,'Instagram'=>$details['instagram'] ?? $sample] as $label=>$link)
+                @if($link && filter_var($link,FILTER_VALIDATE_URL) && parse_url($link,PHP_URL_SCHEME)==='https')
+                    <a class="buyer-row text-link" href="{{ $link }}" rel="noopener noreferrer nofollow ugc" target="_blank"><span>{{ $label }}</span><span aria-hidden="true">↗</span></a>
+                @endif
+            @endforeach
+        </section>
     </aside>
 </div>
+@include('marketplace.partials.member-gallery', ['list'=>'reviews','items'=>$reviews])
 </div>
 @endsection
