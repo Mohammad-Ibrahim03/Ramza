@@ -25,6 +25,7 @@ class WorkspacePagesTest extends TestCase
         $item->saveOrFail();
         $service = app(\App\Services\LandingHighlights::class);
         $this->assertStringContainsString($profile->profile_slug, $service->reels()['mielle']['project']);
+        $this->assertStringContainsString('section=overview', $service->reels()['mielle']['profile']);
         $item->update(['is_public' => false]);
         $this->assertArrayNotHasKey('mielle', $service->reels());
         $item->update(['is_public' => true]);

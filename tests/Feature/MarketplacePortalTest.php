@@ -563,7 +563,10 @@ class MarketplacePortalTest extends TestCase
         $this->getJson(route('conversations.brief', $conversation))->assertNotFound();
         $this->get(route('conversations.show', $conversation))->assertOk()
             ->assertSee('View membership plans')->assertDontSee('data-brief-url', false);
-        $this->get(route('account.member', $client))->assertOk()->assertSee($client->full_name)->assertDontSee($client->email);
+        $this->get(route('account.member', $client))->assertOk()->assertSee($client->profileName())->assertDontSee($client->email);
+        $this->get(route('conversations.show', [$conversation, 'thread_search' => $client->profileName()]))
+            ->assertOk()->assertSee('data-local-search="'.$client->profileName().'"', false)
+            ->assertSee('<h1>'.$client->profileName().'</h1>', false);
         $this->actingAs($this->user('lina'))->getJson(route('conversations.brief', $conversation))->assertNotFound();
     }
 

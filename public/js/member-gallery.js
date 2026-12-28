@@ -84,7 +84,8 @@ document.querySelectorAll('[data-member-gallery]').forEach(section => {
         button.addEventListener('click', () => selectRating(button.dataset.stars)));
     more.addEventListener('click', load);
     section.querySelector('[data-open-dialog]').addEventListener('click', () => {
-        if (next) observer.observe(more);
+        if (next && list === 'work') load();
+        else if (next) observer.observe(more);
     });
     dialog.addEventListener('close', () => {
         observer.disconnect();

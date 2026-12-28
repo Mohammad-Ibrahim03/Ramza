@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <script defer src="{{ asset('js/form-drafts.js') }}?v=reload3" data-session="{{ hash_hmac('sha256', session()->getId().'|'.auth()->id(), config('app.key')) }}" data-confirmed="{{ session('confirmed_draft') }}"></script>
     <meta name="theme-color" content="#11101b">
-    <script src="{{ asset('js/theme.js') }}?v=site-wave-1"></script>
+    <script src="{{ asset('js/theme.js') }}?v=site-wave-2"></script>
     @include('layouts.partials.seo')
     <link rel="icon" type="image/png" sizes="96x96" href="{{ asset('images/ramza-icon.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/ramza-icon.png') }}">
@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="{{ asset('css/sanaa.css') }}?v=cookies2">
     <link rel="stylesheet" href="{{ asset('css/marketplace.css') }}?v=transparent-wordmark">
     <link rel="stylesheet" href="{{ asset('css/experience.css') }}?v=membership-icons">
-    <link rel="stylesheet" href="{{ asset('css/operations.css') }}?v=mobile-chat2group3">
+    <link rel="stylesheet" href="{{ asset('css/operations.css') }}?v=chat-company5">
     <link rel="stylesheet" href="{{ asset('css/scroll-reveal.css') }}">
     @hasSection('admin-glass')
         <link rel="stylesheet" href="{{ asset('css/admin-glass.css') }}?v=job-title2">
@@ -42,7 +42,7 @@
         <script src="{{ asset('js/record-layout.js') }}" defer></script>
     @endif
     @stack('styles')
-    <link rel="stylesheet" href="{{ asset('css/theme.css') }}?v=site-wave-1">
+    <link rel="stylesheet" href="{{ asset('css/theme.css') }}?v=site-wave-2">
     <script src="{{ asset('js/local-time.js') }}?v=account-timezone" defer></script>
     @auth
         <script defer src="{{ asset('js/workspace-display.js') }}?v=menu-dialog-1" data-owner="{{ hash('sha256', auth()->id()) }}"></script>

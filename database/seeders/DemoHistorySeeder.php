@@ -19,6 +19,7 @@ class DemoHistorySeeder extends Seeder
             $this->call([
                 DemoCatalogueCleanupSeeder::class,
                 DemoMarketplaceProfilesSeeder::class,
+                CreativeServicesSeeder::class,
                 DemoPortfolioSeeder::class,
                 DemoProjectHistorySeeder::class,
                 DemoReviewSeeder::class,

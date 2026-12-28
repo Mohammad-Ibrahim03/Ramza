@@ -52,7 +52,7 @@ class TalentController extends Controller
                     if ($picture && !request()->user()?->is_active && $picture !== User::demoPortraitFor($author->email)) {
                         $review = $reviewers->get($author->id);
                         $picture = $review->member_public && $review->member_slug
-                            ? route('members.image', [$review->member_slug, 'avatar']) : null;
+                            ? route('members.image', [$review->member_slug, 'avatar']) : User::demoPortraitFor($author->email);
                     }
                     return [$author->id => $picture];
                 });
@@ -267,7 +267,7 @@ class TalentController extends Controller
     private function profileReviews(string $id): \Illuminate\Database\Eloquent\Builder
     {
         return Review::where('reviewee_id', $id)
-            ->with('clientAuthor:id,member_slug,full_name,member_details')
+            ->with(['clientAuthor:id,role,member_slug,full_name,member_details', 'clientAuthor.clientProfile:user_id,company_name'])
             ->withCount(['reactions' => fn ($query) => $query
                 ->whereNotNull('reviews.comment')->whereNull('reviews.comment_hidden_at')])
             ->withExists(['reactions as reacted' => fn ($query) => $query->where('user_id', auth()->id())])

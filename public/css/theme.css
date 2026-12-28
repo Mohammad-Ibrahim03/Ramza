@@ -233,7 +233,7 @@ html[data-bs-theme="light"] {
     background: var(--surface); color: var(--text); border-color: var(--line); box-shadow: var(--light-shadow);
 }
 [data-bs-theme="light"] :is(.admin-brand, .admin-exit, .admin-topbar .eyebrow, .admin-sections a, .admin-attention a, .freelancer-rail-menu a, .admin-period a, .chat-thread, .chat-counterpart, .chat-compose-actions button, .project-pulse-panel header p, .project-pulse-content small, .project-pulse-panel a) { color: var(--text); }
-[data-bs-theme="light"] :is(.admin-stage .admin-sections a[aria-current], .admin-attention a:hover, .admin-period a[aria-current], .freelancer-rail-menu a[aria-current], .chat-thread:hover, .chat-thread[aria-current], .chat-thread:is(.has-unread,.awaiting-reply):not([aria-current]), .chat-day, .chat-bubble.is-sent, .project-pulse-content li, .project-pulse button[aria-pressed="true"]) {
+[data-bs-theme="light"] :is(.admin-stage .admin-sections a[aria-current], .admin-attention a:hover, .admin-period a[aria-current], .freelancer-rail-menu a[aria-current], .chat-thread[aria-current], .chat-day, .chat-bubble.is-sent, .project-pulse-content li, .project-pulse button[aria-pressed="true"]) {
     background: var(--raised); color: var(--text);
 }
 [data-bs-theme="light"] :is(.chat-transcript, .chat-bubble, .nav-notifications .notification-list, .notification-list li, .inbox-archive .notification-list li, .project-pulse button) {

@@ -113,7 +113,7 @@ class ConversationController extends Controller
                     'body' => $data['body'] ?? '', 'attachments' => $path ? [['kind' => 'image', 'path' => $path]] : []]);
                 $conversation->update(['last_message_at' => now()]);
                 $recipient = $sender->id === $conversation->client_id ? $conversation->freelancer_id : $conversation->client_id;
-                $events->notify($recipient, 'message.received', ['title' => $sender->full_name,
+                $events->notify($recipient, 'message.received', ['title' => $sender->profileName(),
                     'conversation_id' => $conversation->id, 'message_id' => $message->id, 'chat_state' => 'unread']);
 
                 return $message;
@@ -271,11 +271,16 @@ class ConversationController extends Controller
         $peer = $relation.'_id';
         $people = Conversation::select($peer)->selectRaw('MAX(last_message_at) AS recent')
             ->where($column, $request->user()->id)
-            ->when($search !== '', fn ($query) => $query->whereHas($relation, fn ($person) => $person->where('full_name', 'like', '%'.$search.'%')))
+            ->when($search !== '', fn ($query) => $query->whereHas($relation, fn ($person) => $person->where(function ($names) use ($search, $relation) {
+                $names->where('full_name', 'like', '%'.$search.'%');
+                if ($relation === 'client') {
+                    $names->orWhereHas('clientProfile', fn ($profile) => $profile->where('company_name', 'like', '%'.$search.'%'));
+                }
+            })))
             ->groupBy($peer)->orderByDesc('recent')->orderByDesc($peer)
             ->simplePaginate(20, pageName: $pageName);
 
-        $threads = Conversation::with(['client', 'freelancer', 'latestMessage'])
+        $threads = Conversation::with(['client.clientProfile:user_id,company_name', 'freelancer', 'latestMessage'])
             ->where($column, $request->user()->id)
             ->whereIn($peer, $people->pluck($peer))
             ->latest('last_message_at')->orderByDesc('id')->get();

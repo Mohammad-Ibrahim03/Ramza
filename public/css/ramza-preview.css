@@ -153,8 +153,18 @@
 .film-panel video.demo-reel{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
 .film-panel:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 30%,#0d071cf5);z-index:-1}
 .film-panel h3{margin:0;font-size:clamp(18px,1.6vw,28px)}
-.film-panel h3 button{padding:0;font:inherit;font-weight:700;text-align:left;border:none;background:none}
-.film-panel h3 button:after{content:"";position:absolute;inset:0}
+.film-panel .film-video-link{position:absolute;inset:0;z-index:0}
+.film-panel .film-video-link video.demo-reel{z-index:0}
+.film-panel .film-video-link:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 30%,#0d071cf5)}
+.film-panel h3,.film-panel p{position:relative;pointer-events:none}
+.film-panel [data-reel-work]{pointer-events:auto}
+.film-panel .film-author{position:relative;z-index:1;align-self:flex-start;font-weight:600;font-size:.88rem;margin-bottom:4px}
+.film-panel a{text-decoration:none}
+.film-panel a:hover{text-decoration:underline}
+.film-panel p{pointer-events:none}
+.film-play{position:absolute;right:12px;top:12px;width:40px;height:40px;border-radius:50%;border:1px solid #ffffff80;background:#151127a8;z-index:2}
+.film-panel[data-active] .film-play{visibility:hidden}
+@media(max-width:991px){.film-panel:not([data-active]){padding:6px 62px 6px 16px;justify-content:center}.film-panel:not([data-active]) .film-author{font-size:12px;margin:0}.film-panel:not([data-active]) h3{font-size:16px}}
 .film-panel :is(button,p,a),.film-panel :is(button,a):hover{color:white!important;text-shadow:0 1px 6px black}
 .film-panel p{margin:6px 0 0;font-size:14px}
 .film-panel p a{position:relative;text-decoration:underline}
@@ -248,9 +258,13 @@
 .parcel[data-stage=plane] .plane,.parcel[data-stage=cash] .cash,.parcel[data-stage=contract] .contract,.parcel[data-stage=delivery] .delivery{opacity:1;transform:none}
 .contract,.delivery{width:80%;height:100%;background:white;border-radius:8%;display:flex;flex-direction:column;justify-content:space-around;padding:8%;color:#301344;font-size:clamp(13px,1.25vw,19px)}
 .contract img{width:26%}.contract i{background:repeating-linear-gradient(115deg,#a397b8 0 2px,transparent 3px 5px);height:4%}.contract i:nth-last-child(2){width:68%}.contract em{color:#267054;font-weight:bold}
-.cash{height:54%;border-radius:8%;background:#8fdfb7;border:8px solid #36775e;display:grid;place-items:center;box-shadow:0 7px #b4efd0,0 14px #36775e}
-.cash span{display:grid;place-items:center;background:#36775e;color:#fff;width:35%;aspect-ratio:1;border-radius:50%;font:bold min(5vw,60px) Arial}
-.delivery{padding:6%;gap:3%;justify-content:center}
+.parcel .cash{width:100%;height:auto}
+.parcel .delivery{width:119%;left:-9.5%;right:auto;height:auto;aspect-ratio:1.19;top:0;bottom:auto;padding:4%;gap:3%;justify-content:center;border-radius:6%;font-size:clamp(12px,1.16vw,17px)}
+.identity-proof{position:relative;min-height:0;flex:1;width:100%}
+.delivery .identity-proof img{height:100%;border-radius:6%}
+.identity-proof small{position:absolute;top:5%;left:4%;background:#140f20df;color:white;border-radius:16px;padding:.22em .7em;font-size:.76em;font-weight:700}
+.identity-proof small+small{left:54%;background:#16543e}
+@media(max-width:760px){.parcel .delivery{width:136%;left:-18%;font-size:11px;aspect-ratio:1.12}.parcel .delivery b{font-size:10px}}
 .delivery img{width:100%;min-height:0;object-fit:cover;border-radius:8%}
 .delivery span{color:#176544;background:#dcf6ea;padding:.25em .55em;border-radius:2em;font-size:.87em;font-weight:700;align-self:flex-start;white-space:nowrap}
 .order-step{min-height:var(--page);display:flex;align-items:center}
@@ -348,7 +362,6 @@
 #collaboration .text-link{float:none}
 }
 
-.cash b{position:absolute;right:4%;bottom:5%;font-weight:800;color:#184733}
 .order-step:first-of-type .order-sample strong,.order-step:first-of-type .order-sample span{max-width:92%;padding:10px 14px;border-radius:17px 17px 17px 3px;background:var(--bg);font-size:.94rem}
 .order-step:first-of-type .order-sample span{justify-self:end;border-radius:17px 17px 3px 17px;background:#5e3089;color:#fff}
 @media(prefers-reduced-motion:no-preference){

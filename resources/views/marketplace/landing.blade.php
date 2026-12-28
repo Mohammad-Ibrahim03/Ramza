@@ -8,8 +8,8 @@
     @if($rankedGroups !== null)<link rel="stylesheet" href="/css/talent-directory.css">@endif
     <link rel="stylesheet" href="{{ asset('css/marketplace-reactions.css') }}">
     @if($showcase)
-        <link rel="stylesheet" href="/css/ramza-preview.css?v=studio19">
-        <script type="module" src="/studio/ramza.js?v=studio21"></script>
+        <link rel="stylesheet" href="/css/ramza-preview.css?v=studio21">
+        <script type="module" src="/studio/ramza.js?v=studio22"></script>
     @endif
 @endpush
 
@@ -101,24 +101,23 @@
     <div class="{{ $rankedGroups !== null ? 'film-deck' : 'tile-grid' }}">
         @foreach($reels as $slug => $reel)
             <article class="{{ $rankedGroups !== null ? 'film-panel' : 'panel reel-card' }}" data-reel-card @if($rankedGroups !== null && $loop->first) data-active @endif>
+                @isset($reel['project'])<a class="film-video-link" href="{{ $reel['project'] }}" aria-label="Open {{ $reel['title'] }}" tabindex="-1">@endisset
                 <video class="demo-reel" muted loop playsinline preload="none"
                     poster="{{ asset('demo-media/'.$slug.'.jpg') }}" aria-label="{{ $reel['title'] }}">
                     <source src="{{ $reel['video'] ?? route('landing.reel', $slug, absolute: false) }}" type="video/webm">
                 </video>
-                @if($rankedGroups !== null)
-                    <h3><button type="button" aria-pressed="{{ $loop->first ? 'true' : 'false' }}">{{ $reel['title'] }}</button></h3>
+                @isset($reel['project'])</a>@endisset
+                @if(isset($reel['project']))
+                    <a class="film-author" href="{{ $reel['profile'] }}">{{ $reel['creator'] }}</a>
+                    <h3><a href="{{ $reel['project'] }}" data-reel-work>{{ $reel['title'] }} ↗</a></h3>
+                    <p>{{ $reel['category'] }}</p>
                 @else
                     <h3>{{ $reel['title'] }}</h3>
+                    <p>{{ $reel['category'] }} · {{ $reel['credit'] }}</p>
                 @endif
-                <p>{{ $reel['category'] }} ·
-                    @if(isset($reel['project']))
-                        <a href="{{ $reel['project'] }}" data-reel-work>{{ $reel['creator'] }} ↗</a>
-                    @elseif(!empty($reel['source']))
-                        <a href="{{ $reel['source'] }}">{{ $reel['credit'] }}</a>
-                    @else
-                        {{ $reel['credit'] }}
-                    @endif
-                </p>
+                @if($rankedGroups !== null)
+                    <button class="film-play" type="button" aria-label="Preview {{ $reel['title'] }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}">▶</button>
+                @endif
             </article>
         @endforeach
     </div>
@@ -181,6 +180,6 @@
 @unless($rankedGroups)</section>@endunless
 @include('marketplace.partials.sponsored-slider')
 @include('marketplace.partials.faq')
-<script src="{{ asset('js/landing.js') }}?v=studio13" defer></script>
+<script src="{{ asset('js/landing.js') }}?v=studio14" defer></script>
 <script src="{{ asset('js/hero-pointer-trail.js') }}?v=dark-only" defer></script>
 @endsection

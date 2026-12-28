@@ -197,21 +197,23 @@ if(demo){
     const paper=parcel.querySelector('.plane')
     const folds=[...paper.querySelectorAll('polygon')]
     // Four connected facets share the nose as the flat sheet folds into a plane.
-    const sheet=[[108,8],[12,8],[12,60],[12,112],[108,112]]
-    const dart=[[5,10],[31,53],[38,86],[57,71],[5,108]]
+    const sheet=[[117,22],[3,22],[3,60],[3,98],[117,98]]
+    const face=paper.querySelector(".letter-face")
+    const dart=[[5,19],[35,54],[34,84],[53,71],[7,103]]
     const ease=t=>t*t*(3-2*t)
     const unit=t=>Math.min(1,Math.max(0,t))
     let previous=scrollY, direction=1, angle=-22
     function foldPaper(fold,heading,bank){
         const points=sheet.map(([x,y],i)=>
             [x+(dart[i][0]-x)*fold,y+(dart[i][1]-y)*fold].join(','))
-        const nose=[108+8*fold,60].join(',')
+        const nose=[117,60].join(',')
         folds.forEach((piece,i)=>{
             piece.setAttribute('points',[points[i],nose,points[i+1]].join(' '))
         })
         angle+=((heading-angle)%360+540)%360-180
         paper.style.transform='perspective(600px) rotate('+angle+'deg) rotateX('+bank+'deg)'
-        paper.style.filter='drop-shadow(0 9px 10px #51288a32) saturate('+fold+') brightness('+(1.45-.45*fold)+')'
+        face.style.opacity=1-unit(fold*3)
+        paper.style.filter='drop-shadow(0 9px 10px #51288a32)'
     }
     function fly(){
         const focus=(innerHeight+80)/2
@@ -243,12 +245,12 @@ if(demo){
         const dx=sign*(mobile?42*Math.PI*Math.cos(Math.PI*t):-2*span)
         const dy=(mobile?105:50)-2*Math.PI*arc*Math.cos(2*Math.PI*t)
         const heading=Math.atan2(dy*direction,dx*direction)*180/Math.PI
-        const fold=part===0||reduced?1:ease(unit((travel-.32)/.3))
+        const fold=reduced?0:ease(unit((travel-(part===0?.12:.32))/.32))
         const amount=reduced?0:ease(unit((travel-.12)/.27))
-        const scale=part===0?.57-.17*amount:1-.60*amount
+        const scale=part===0?.82-.42*amount:1-.60*amount
         parcel.style.transform='translate('+shift+'px,'+rise+'px) scale('+scale+')'
         if(stage==='plane'){
-            foldPaper(fold,moving?heading:-22,sign*28*Math.sin(Math.PI*t))
+            foldPaper(fold,moving?heading:-6,sign*28*Math.sin(Math.PI*t))
         }
         parcel.style.setProperty('--crease',amount)
         steps.forEach((step,i)=>step.classList.toggle('arrived',part===i&&!moving))

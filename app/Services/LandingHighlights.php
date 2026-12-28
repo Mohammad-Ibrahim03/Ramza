@@ -31,6 +31,7 @@ final class LandingHighlights
             }
             $reels[$slug]['title'] = $item->title;
             $reels[$slug]['creator'] = $item->full_name;
+            $reels[$slug]['profile'] = route('talent.short', [$item->profile_slug, 'section'=>'overview'], false);
             $reels[$slug]['project'] = route('talent.short', [
                 $item->profile_slug, 'section' => 'portfolio', 'work' => $item->id,
             ], false);

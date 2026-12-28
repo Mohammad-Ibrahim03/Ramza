@@ -7,12 +7,12 @@
 <div class="chat-layout">
 <div class="chat-shell">
     @include('marketplace.chat.thread-list')
-    <section class="chat-room" aria-label="Conversation with {{ $counterpart->full_name }}">
+    <section class="chat-room" aria-label="Conversation with {{ $counterpart->profileName() }}">
         <header class="chat-room-header">
             <a class="chat-return text-link page-back" href="{{ route('conversations.index', request()->only('thread_search')) }}" aria-label="Back to conversations">&larr;</a>
             <a class="chat-counterpart" href="{{ $counterpart->role === 'freelancer' ? \App\Support\ProfileUrl::to($counterpart->id) : route('account.member', $counterpart) }}">
                 @include('marketplace.partials.user-avatar', ['person' => $counterpart])
-                <div><h1>{{ $counterpart->full_name }}</h1><p>{{ ucfirst($counterpart->role) }}</p></div>
+                <div><h1>{{ $counterpart->profileName() }}</h1><p>{{ ($counterpart->role === 'client' && $counterpart->clientProfile?->company_name) ? 'Company' : ucfirst($counterpart->role) }}</p></div>
             </a>
             @if(auth()->id() === $conversation->freelancer_id)
                 <button type="button" class="btn btn-outline-primary chat-brief-trigger" data-open-dialog="chat-brief">Brief assistant</button>

@@ -72,9 +72,12 @@ body:has(.consent-panel:not([hidden])) { --floating-control-offset: 8rem; }
 .chat-thread-list { min-height: 490px; max-height: 78vh; overflow-y: auto; padding: 1rem .6rem; border-inline-end: 1px solid #ffffff1e; }
 .chat-thread-list > h2 { padding-inline: .6rem; margin: 0 0 .65rem; font-size: 1.28rem; }
 .chat-thread { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: .55rem; padding: .55rem .44rem; border-radius: 10px; text-decoration: none; color: var(--text); }
-.chat-thread:hover, .chat-thread[aria-current] { background: #a472d52d; color: #fff; }
-.chat-thread:is(.has-unread, .awaiting-reply):not([aria-current]) { background: #161120; }
-.chat-thread:is(.has-unread, .awaiting-reply):hover { background: #382846; }
+.chat-thread[aria-current] { box-shadow: inset 3px 0 #9966d5; background: #a472d52d; color: #fff; }
+.chat-thread:hover { text-decoration: none; }
+@media (hover: hover) {
+    .chat-thread:not([aria-current]):hover { background-color: rgb(164 114 213 / 8%); }
+}
+
 .chat-thread-meta { display: grid; justify-items: end; gap: .2rem; }
 .chat-thread-count { min-width: 1.3rem; padding: .1rem .3rem; text-align: center; border-radius: 999px; color: #291b36; background: #d4acf4; font-size: .7rem; font-weight: 750; }
 .client-inbox-tools { display: flex; justify-content: flex-end; align-items: center; gap: .55rem; margin-bottom: .65rem; }

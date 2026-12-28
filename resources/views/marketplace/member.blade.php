@@ -2,7 +2,7 @@
 @section('title', $company?->company_name ?? $account->full_name)
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/member.css') }}?v=gallery7">
-<script defer src="{{ asset('js/member-gallery.js') }}?v=5"></script>
+<script defer src="{{ asset('js/member-gallery.js') }}?v=6"></script>
 @endpush
 @section('content')
 @php

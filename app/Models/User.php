@@ -87,6 +87,18 @@ class User extends Authenticatable
         $this->setAttribute('password_hash', $password);
     }
 
+    public function clientProfile()
+    {
+        return $this->hasOne(ClientProfile::class, 'user_id');
+    }
+
+    public function profileName(): string
+    {
+        return $this->role === 'client'
+            ? (trim((string) $this->clientProfile?->company_name) ?: $this->full_name)
+            : $this->full_name;
+    }
+
     public function getNameAttribute(): string
     {
         return $this->full_name;
