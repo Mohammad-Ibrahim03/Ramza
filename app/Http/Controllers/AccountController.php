@@ -54,7 +54,10 @@ class AccountController extends Controller
     public function show(Request $request)
     {
         $account = $request->user();
-        $company = ClientProfile::find($account->id);
+        $company = $account->role === 'client' ? $account->clientProfile : null;
+        if ($account->role === 'freelancer') {
+            \App\Support\ProfileUrl::remember([$account->id => $account->freelancerProfile?->profile_slug]);
+        }
 
         return view('marketplace.account', compact('account', 'company'));
     }
@@ -78,7 +81,7 @@ class AccountController extends Controller
         $path = 'account-covers/'.$user->id;
         $role = $request->routeIs('account.portfolio-cover') ? 'freelancer' : 'client';
         abort_unless($user->is_active && $user->role === $role && Storage::disk('local')->exists($path), 404);
-        return Storage::disk('local')->response($path, headers: ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        return \App\Support\ResponsiveImage::response($request, $path);
     }
 
     public function update(Request $request, ProfileImages $images)
@@ -166,7 +169,7 @@ class AccountController extends Controller
         $path = 'account-avatars/'.$user->id;
         abort_unless($canView && Storage::disk('local')->exists($path), 404);
 
-        return Storage::disk('local')->response($path, headers: ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        return \App\Support\ResponsiveImage::response($request, $path);
     }
 
     public function destroy(Request $request, AccountDeletion $deletion)

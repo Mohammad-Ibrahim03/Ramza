@@ -18,6 +18,7 @@ final class PublicErrorResponse
             return null;
         }
         $status = match (true) {
+            $error instanceof \RedisException => 503,
             $error instanceof AuthenticationException => 404,
             $error instanceof HttpExceptionInterface => $error->getStatusCode(),
             default => 500,
@@ -34,6 +35,15 @@ final class PublicErrorResponse
             default => 'Something went wrong',
         };
         $headers = ['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex'];
+        if ($error instanceof \RedisException) {
+            $headers['Retry-After'] = '5';
+            // Discard stale handles in persistent HTTP workers. Never retry a write here.
+            if (app()->resolved('redis')) {
+                $redis = app('redis');
+                $redis->purge(config('cache.stores.redis.connection', 'cache'));
+                $redis->purge(config('cache.stores.redis.lock_connection', 'default'));
+            }
+        }
         if (in_array($status, [429, 503], true) && $error instanceof HttpExceptionInterface) {
             $headers += array_intersect_key($error->getHeaders(), ['Retry-After' => true]);
         }

@@ -38,6 +38,7 @@
         if (!append) items.replaceChildren();
         more.disabled = true;
         more.hidden = true;
+        items.setAttribute('aria-busy', 'true');
         summary.textContent = 'Checking your workspace…';
         try {
             const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: request.signal });
@@ -82,7 +83,10 @@
             more.textContent = 'Retry';
             more.hidden = false;
         } finally {
-            if (pending === request) more.disabled = false;
+            if (pending === request) {
+                more.disabled = false;
+                items.removeAttribute('aria-busy');
+            }
         }
     }
 
@@ -96,6 +100,7 @@
     function close() {
         pending?.abort();
         pendingIntent?.abort();
+        items.removeAttribute('aria-busy');
         panel.hidden = true;
         launcher.setAttribute('aria-expanded', 'false');
         launcher.focus();

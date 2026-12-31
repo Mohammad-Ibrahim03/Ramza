@@ -1,0 +1,12 @@
+{
+  "rounds": 666,
+  "requests": 66600,
+  "ms": 7205838,
+  "errors": 0,
+  "wrong": 0,
+  "workerPids": 131,
+  "maxSampledHeapMiB": 16,
+  "medianRoundP95": 111,
+  "maxRoundP95": 297,
+  "over333": 0
+}

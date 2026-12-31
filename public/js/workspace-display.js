@@ -83,6 +83,7 @@
             form.append(actions);
             function show(index, focus = true) {
                 panel.hidden = index < 0;
+                panel.dataset.editorReady = '';
                 trigger.setAttribute('aria-expanded', String(!panel.hidden));
                 storage('sessionStorage','setItem',pageKey,String(index));
                 if (panel.hidden) return;

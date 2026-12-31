@@ -1,0 +1,324 @@
+{
+  "trials": {
+    "A": {
+      "count": 300,
+      "median": 329.5,
+      "p95": 545,
+      "max": 582,
+      "within333": 154,
+      "waves": [
+        {
+          "count": 100,
+          "median": 353,
+          "p95": 552,
+          "max": 569,
+          "within333": 47,
+          "startSpreadMs": 6
+        },
+        {
+          "count": 100,
+          "median": 297,
+          "p95": 553,
+          "max": 582,
+          "within333": 55,
+          "startSpreadMs": 8
+        },
+        {
+          "count": 100,
+          "median": 328.5,
+          "p95": 536,
+          "max": 557,
+          "within333": 52,
+          "startSpreadMs": 11
+        }
+      ],
+      "lastDoneObservedMs": 33856
+    },
+    "B": {
+      "count": 300,
+      "median": 313,
+      "p95": 530,
+      "max": 557,
+      "within333": 165,
+      "waves": [
+        {
+          "count": 100,
+          "median": 298.5,
+          "p95": 475,
+          "max": 490,
+          "within333": 59,
+          "startSpreadMs": 8
+        },
+        {
+          "count": 100,
+          "median": 310.5,
+          "p95": 532,
+          "max": 557,
+          "within333": 55,
+          "startSpreadMs": 6
+        },
+        {
+          "count": 100,
+          "median": 327,
+          "p95": 537,
+          "max": 546,
+          "within333": 51,
+          "startSpreadMs": 5
+        }
+      ],
+      "lastDoneObservedMs": 33332
+    },
+    "B2": {
+      "count": 300,
+      "median": 305,
+      "p95": 497,
+      "max": 527,
+      "within333": 171,
+      "waves": [
+        {
+          "count": 100,
+          "median": 309.5,
+          "p95": 487,
+          "max": 506,
+          "within333": 58,
+          "startSpreadMs": 16
+        },
+        {
+          "count": 100,
+          "median": 296,
+          "p95": 492,
+          "max": 504,
+          "within333": 58,
+          "startSpreadMs": 6
+        },
+        {
+          "count": 100,
+          "median": 307.5,
+          "p95": 512,
+          "max": 527,
+          "within333": 55,
+          "startSpreadMs": 10
+        }
+      ],
+      "lastDoneObservedMs": 32364
+    },
+    "A2": {
+      "count": 300,
+      "median": 337,
+      "p95": 603,
+      "max": 745,
+      "within333": 145,
+      "waves": [
+        {
+          "count": 100,
+          "median": 320.5,
+          "p95": 548,
+          "max": 599,
+          "within333": 52,
+          "startSpreadMs": 4
+        },
+        {
+          "count": 100,
+          "median": 344.5,
+          "p95": 603,
+          "max": 623,
+          "within333": 45,
+          "startSpreadMs": 7
+        },
+        {
+          "count": 100,
+          "median": 339.5,
+          "p95": 630,
+          "max": 745,
+          "within333": 48,
+          "startSpreadMs": 5
+        }
+      ],
+      "lastDoneObservedMs": 31588
+    },
+    "A3": {
+      "count": 300,
+      "median": 299.5,
+      "p95": 516,
+      "max": 608,
+      "within333": 168,
+      "waves": [
+        {
+          "count": 100,
+          "median": 299.5,
+          "p95": 497,
+          "max": 502,
+          "within333": 59,
+          "startSpreadMs": 5
+        },
+        {
+          "count": 100,
+          "median": 301.5,
+          "p95": 522,
+          "max": 608,
+          "within333": 53,
+          "startSpreadMs": 10
+        },
+        {
+          "count": 100,
+          "median": 298.5,
+          "p95": 533,
+          "max": 543,
+          "within333": 56,
+          "startSpreadMs": 5
+        }
+      ],
+      "lastDoneObservedMs": 31805
+    },
+    "B3": {
+      "count": 300,
+      "median": 401,
+      "p95": 746,
+      "max": 811,
+      "within333": 113,
+      "waves": [
+        {
+          "count": 100,
+          "median": 304.5,
+          "p95": 482,
+          "max": 497,
+          "within333": 55,
+          "startSpreadMs": 6
+        },
+        {
+          "count": 100,
+          "median": 301,
+          "p95": 512,
+          "max": 520,
+          "within333": 58,
+          "startSpreadMs": 8
+        },
+        {
+          "count": 100,
+          "median": 581,
+          "p95": 801,
+          "max": 811,
+          "within333": 0,
+          "startSpreadMs": 12
+        }
+      ],
+      "lastDoneObservedMs": 31456
+    }
+  },
+  "pooled": {
+    "A": {
+      "count": 900,
+      "median": 327,
+      "p95": 565,
+      "max": 745,
+      "within333": 467,
+      "search": {
+        "count": 450,
+        "median": 327,
+        "p95": 565,
+        "max": 648,
+        "within333": 230
+      },
+      "account": {
+        "count": 450,
+        "median": 327,
+        "p95": 566,
+        "max": 745,
+        "within333": 237
+      },
+      "proxyQueueMs": {
+        "median": 235,
+        "p95": 469,
+        "max": 570
+      },
+      "appMs": {
+        "median": 45,
+        "p95": 70,
+        "max": 199
+      },
+      "upstreamOverheadMs": {
+        "median": 14,
+        "p95": 29,
+        "max": 85
+      }
+    },
+    "B": {
+      "count": 900,
+      "median": 334,
+      "p95": 611,
+      "max": 811,
+      "within333": 449,
+      "search": {
+        "count": 450,
+        "median": 337,
+        "p95": 614,
+        "max": 811,
+        "within333": 222
+      },
+      "account": {
+        "count": 450,
+        "median": 332,
+        "p95": 611,
+        "max": 805,
+        "within333": 227
+      },
+      "proxyQueueMs": {
+        "median": 179,
+        "p95": 451,
+        "max": 676
+      },
+      "appMs": {
+        "median": 47,
+        "p95": 76,
+        "max": 111
+      },
+      "upstreamOverheadMs": {
+        "median": 59,
+        "p95": 98,
+        "max": 386
+      }
+    }
+  },
+  "soak": {
+    "firstSample": "2026-12-30T22:29:07.009Z",
+    "lastSample": "2026-12-31T00:29:14.540Z",
+    "activeMs": 7208155,
+    "interruptions": 0,
+    "elapsedMs": 7208155,
+    "rounds": 678,
+    "reads": 67800,
+    "errors": 0,
+    "identityOrContentFailures": 0,
+    "workerPidsObserved": 138,
+    "highestReportedPhpHeapBytes": 16777216,
+    "passedTwoHours": true,
+    "parallel10": {
+      "rounds": 611,
+      "measuredRounds": 611,
+      "perRoundP50Ms": {
+        "median": 54,
+        "p95": 71,
+        "max": 88
+      },
+      "perRoundP95Ms": {
+        "median": 84,
+        "p95": 117,
+        "max": 210
+      }
+    },
+    "parallel100": {
+      "rounds": 67,
+      "measuredRounds": 67,
+      "perRoundP50Ms": {
+        "median": 229,
+        "p95": 325,
+        "max": 354
+      },
+      "perRoundP95Ms": {
+        "median": 373,
+        "p95": 512,
+        "max": 565
+      }
+    }
+  }
+}

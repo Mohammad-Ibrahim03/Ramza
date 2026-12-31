@@ -1,6 +1,6 @@
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/project-proof.css') }}?v=6">
-<link rel="stylesheet" href="{{ asset('css/project-final.css') }}">
+<link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/project-proof.css', '?v=6') }}">
+<link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/project-final.css') }}">
 @endpush
 @php
     $proposal = $project->proposal;

@@ -1,7 +1,7 @@
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/work-selection.css') }}">
+    <link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/work-selection.css') }}">
 @endpush
-<script src="{{ asset('js/work-selection.js') }}" defer></script>
+<script src="{{ \App\Support\PageAsset::url('js/work-selection.js') }}" defer></script>
 <button class="btn btn-outline-primary mb-3" type="button" data-open-dialog="work-selection">Edit selected work</button>
 <dialog id="work-selection" aria-labelledby="selection-title">
     <form action="{{ route('portfolio.selected') }}" method="POST" data-no-draft>

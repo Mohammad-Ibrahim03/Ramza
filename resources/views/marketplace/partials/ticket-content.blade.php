@@ -1,5 +1,5 @@
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/project-case.css') }}?v=private4">
+<link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/project-case.css', '?v=private4') }}">
 @endpush
 @php
     $staff = $adminTicket ?? false;
@@ -123,7 +123,7 @@
         </form>
         <p class="mt-2">Resume the previous stage without moving funds or adjusting points.</p>
             </section>
-                <script defer src="{{ asset('js/case-split.js') }}"></script>
+                <script defer src="{{ \App\Support\PageAsset::url('js/case-split.js') }}"></script>
             @endif
         @if($staff)
             @include('marketplace.admin.dispute-history')

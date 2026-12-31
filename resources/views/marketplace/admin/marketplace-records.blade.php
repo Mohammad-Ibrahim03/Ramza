@@ -1,6 +1,6 @@
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/admin-marketplace-records.css') }}?v=compact2">
-    <script src="{{ asset('js/admin-marketplace-records.js') }}?v=record-layout" defer></script>
+    <link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/admin-marketplace-records.css', '?v=compact2') }}">
+    <script src="{{ \App\Support\PageAsset::url('js/admin-marketplace-records.js', '?v=record-layout') }}" defer></script>
 @endpush
 
 <div class="marketplace-records-page">

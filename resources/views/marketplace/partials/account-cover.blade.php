@@ -1,6 +1,6 @@
 <header class="member-card panel">
     <div class="member-cover">
-        @if($cover = $account->companyCoverUrl())<img src="{{ $cover }}" alt="Company cover">@endif
+        @if($cover = $account->companyCoverUrl())<img @if($variants = \App\Support\ResponsiveImage::srcset($cover, [360,720,1440])) srcset="{{ $variants }}" sizes="100vw" @endif decoding="async" src="{{ $cover }}" alt="Company cover">@endif
         {{ $editor ?? '' }}
         @if(isset($editable) && $company)<a class="member-edit" href="{{ route('members.edit') }}" aria-label="Company branding">@include('layouts.partials.icon', ['icon' => 'camera'])</a>@endif
     </div>

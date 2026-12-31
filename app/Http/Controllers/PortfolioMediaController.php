@@ -46,9 +46,7 @@ class PortfolioMediaController extends Controller
             ($item->is_public || $request->user()?->id === $item->freelancer_id) &&
             User::whereKey($item->freelancer_id)->where('is_active', true)->exists(), 404);
 
-        return Storage::disk('local')->response($path, headers: [
-            'Cache-Control'=>'private, no-store', 'X-Content-Type-Options'=>'nosniff',
-        ]);
+        return \App\Support\ResponsiveImage::response($request, $path);
     }
 
     public function show(Request $request, PortfolioItem $item)
@@ -58,8 +56,6 @@ class PortfolioMediaController extends Controller
         abort_unless($item->media_kind === 'image' && ($item->is_public || $isOwner) && $item->storage_path &&
             User::whereKey($item->freelancer_id)->where('is_active', true)->exists(), 404);
 
-        return Storage::disk('local')->response($item->storage_path, headers: [
-            'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return \App\Support\ResponsiveImage::response($request, $item->storage_path);
     }
 }

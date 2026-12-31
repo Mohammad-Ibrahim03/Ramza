@@ -1,0 +1,282 @@
+{
+  "16": {
+    "median": 488.5,
+    "p95": 875,
+    "within333": 83,
+    "search": {
+      "median": 489.5,
+      "p95": 877
+    },
+    "account": {
+      "median": 487.5,
+      "p95": 863
+    },
+    "proxyWait": {
+      "median": 322,
+      "p95": 720
+    },
+    "waves": [
+      {
+        "median": 536,
+        "p95": 864,
+        "spreadMs": 11
+      },
+      {
+        "median": 422,
+        "p95": 863,
+        "spreadMs": 6
+      },
+      {
+        "median": 553.5,
+        "p95": 896,
+        "spreadMs": 10
+      }
+    ],
+    "lastDoneObservedMs": 48876
+  },
+  "Baseline": {
+    "median": 1038.5,
+    "p95": 1893,
+    "within333": 16,
+    "search": {
+      "median": 1032,
+      "p95": 1914
+    },
+    "account": {
+      "median": 1040.5,
+      "p95": 1863
+    },
+    "proxyWait": {
+      "median": 800.5,
+      "p95": 1646
+    },
+    "waves": [
+      {
+        "median": 993.5,
+        "p95": 1595,
+        "spreadMs": 13
+      },
+      {
+        "median": 986,
+        "p95": 1640,
+        "spreadMs": 13
+      },
+      {
+        "median": 1218,
+        "p95": 2050,
+        "spreadMs": 6
+      }
+    ],
+    "lastDoneObservedMs": 49115
+  },
+  "Retry": {
+    "median": 455,
+    "p95": 877,
+    "within333": 102,
+    "search": {
+      "median": 460,
+      "p95": 877
+    },
+    "account": {
+      "median": 447.5,
+      "p95": 884
+    },
+    "proxyWait": {
+      "median": 337,
+      "p95": 702
+    },
+    "waves": [
+      {
+        "median": 525.5,
+        "p95": 959,
+        "spreadMs": 6
+      },
+      {
+        "median": 425,
+        "p95": 785,
+        "spreadMs": 3
+      },
+      {
+        "median": 420.5,
+        "p95": 704,
+        "spreadMs": 6
+      }
+    ],
+    "lastDoneObservedMs": 12682
+  },
+  "Redis": {
+    "median": 392.5,
+    "p95": 709,
+    "within333": 129,
+    "search": {
+      "median": 397,
+      "p95": 716
+    },
+    "account": {
+      "median": 381,
+      "p95": 701
+    },
+    "proxyWait": {
+      "median": 279.5,
+      "p95": 618
+    },
+    "waves": [
+      {
+        "median": 363.5,
+        "p95": 579,
+        "spreadMs": 7
+      },
+      {
+        "median": 390.5,
+        "p95": 699,
+        "spreadMs": 4
+      },
+      {
+        "median": 422,
+        "p95": 759,
+        "spreadMs": 5
+      }
+    ],
+    "lastDoneObservedMs": 45009
+  },
+  "Lock": {
+    "median": 363,
+    "p95": 649,
+    "within333": 130,
+    "search": {
+      "median": 368,
+      "p95": 654
+    },
+    "account": {
+      "median": 360.5,
+      "p95": 643
+    },
+    "proxyWait": {
+      "median": 274,
+      "p95": 559
+    },
+    "waves": [
+      {
+        "median": 400.5,
+        "p95": 632,
+        "spreadMs": 5
+      },
+      {
+        "median": 414.5,
+        "p95": 694,
+        "spreadMs": 7
+      },
+      {
+        "median": 322,
+        "p95": 543,
+        "spreadMs": 8
+      }
+    ],
+    "lastDoneObservedMs": 44783
+  },
+  "Eight": {
+    "median": 560.5,
+    "p95": 986,
+    "within333": 82,
+    "search": {
+      "median": 559.5,
+      "p95": 994
+    },
+    "account": {
+      "median": 562,
+      "p95": 971
+    },
+    "proxyWait": {
+      "median": 451,
+      "p95": 895
+    },
+    "waves": [
+      {
+        "median": 498,
+        "p95": 873,
+        "spreadMs": 6
+      },
+      {
+        "median": 574.5,
+        "p95": 994,
+        "spreadMs": 8
+      },
+      {
+        "median": 654,
+        "p95": 1006,
+        "spreadMs": 6
+      }
+    ],
+    "lastDoneObservedMs": 48831
+  },
+  "LockRepeat": {
+    "median": 396.5,
+    "p95": 685,
+    "within333": 119,
+    "search": {
+      "median": 403,
+      "p95": 688
+    },
+    "account": {
+      "median": 391,
+      "p95": 684
+    },
+    "proxyWait": {
+      "median": 290.5,
+      "p95": 590
+    },
+    "waves": [
+      {
+        "median": 354,
+        "p95": 591,
+        "spreadMs": 11
+      },
+      {
+        "median": 430.5,
+        "p95": 673,
+        "spreadMs": 9
+      },
+      {
+        "median": 438,
+        "p95": 770,
+        "spreadMs": 10
+      }
+    ],
+    "lastDoneObservedMs": 53727
+  },
+  "Balanced": {
+    "median": 383,
+    "p95": 657,
+    "within333": 119,
+    "search": {
+      "median": 388,
+      "p95": 664
+    },
+    "account": {
+      "median": 377.5,
+      "p95": 649
+    },
+    "proxyWait": {
+      "median": 271,
+      "p95": 557
+    },
+    "waves": [
+      {
+        "median": 342,
+        "p95": 528,
+        "spreadMs": 8
+      },
+      {
+        "median": 434.5,
+        "p95": 647,
+        "spreadMs": 9
+      },
+      {
+        "median": 413.5,
+        "p95": 683,
+        "spreadMs": 5
+      }
+    ],
+    "lastDoneObservedMs": 49028
+  }
+}

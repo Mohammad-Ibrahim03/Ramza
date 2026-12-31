@@ -2,7 +2,7 @@
 <article class="panel directory-match-card directory-match-{{ $position }}" data-profile-impression="{{ $person->user_id }}">
     <div class="directory-match-heading">
         @if($person->avatar ?? null)
-            <img src="{{ $person->avatar }}" width="64" height="64" loading="lazy" alt="">
+            <img @if($variants = \App\Support\ResponsiveImage::srcset($person->avatar, [96,192])) srcset="{{ $variants }}" sizes="64px" @endif src="{{ $person->avatar }}" width="64" height="64" loading="lazy" decoding="async" alt="">
         @else
             <span class="person-avatar" aria-hidden="true" style="{{ $person->gradient ?? '' }}">{{ mb_substr($person->full_name, 0, 1) }}</span>
         @endif

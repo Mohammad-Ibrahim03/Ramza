@@ -20,10 +20,11 @@ document.querySelectorAll('[data-member-gallery]').forEach(section => {
     results.after(filtered);
     const observer = new IntersectionObserver(entries => {
         if (dialog.open && entries.some(entry => entry.isIntersecting)) load();
-    }, {root:dialog, rootMargin:'0px 0px 100px'});
+    }, {root:dialog, rootMargin:navigator.connection?.saveData ? '0px' : '0px 0px 320px'});
     async function load() {
         if (!next || busy) return;
         busy = true;
+        status.setAttribute('aria-busy', 'true');
         const request = controller = new AbortController();
         observer.unobserve(more);
         more.disabled = true;
@@ -56,13 +57,17 @@ document.querySelectorAll('[data-member-gallery]').forEach(section => {
             if (controller !== request) return;
             status.textContent = 'Could not load this page. Try again.';
         } finally {
-            if (controller === request) more.disabled = busy = false;
+            if (controller === request) {
+                status.removeAttribute('aria-busy');
+                more.disabled = busy = false;
+            }
         }
     }
     function selectRating(value) {
         if (stars === value) return;
         controller?.abort();
         controller = null;
+        status.removeAttribute('aria-busy');
         observer.disconnect();
         if (!stars) unfilteredNext = next;
         stars = value;
@@ -89,6 +94,11 @@ document.querySelectorAll('[data-member-gallery]').forEach(section => {
     });
     dialog.addEventListener('close', () => {
         observer.disconnect();
+        controller?.abort();
+        controller = null;
+        status.removeAttribute('aria-busy');
+        status.textContent = '';
+        more.disabled = busy = false;
         selectRating('');
     });
 

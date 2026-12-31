@@ -77,8 +77,10 @@ async function start() {
         }
         if (!started || stopping) throw Error('Could not start RAMZA on port 8136.');
     } else console.log('Reusing the existing RAMZA web server.');
-    run('schedule:work');
-    if (queue === 'database') run('queue:work', '--sleep=1', '--tries=1', '--timeout=60');
+    if (process.env.RAMZA_LEGACY_POOL === '1' || !existsSync('storage/app/private/octane-local/rr.exe')) {
+        run('schedule:work');
+        if (queue === 'database') run('queue:work', '--sleep=1', '--tries=1', '--timeout=60');
+    }
     console.log('RAMZA', base, '| Keep this window open. Press Ctrl+C to stop.');
 }
 

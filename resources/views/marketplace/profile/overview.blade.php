@@ -1,7 +1,7 @@
 <div class="profile-overview">
     <section class="profile-identity panel" aria-labelledby="profile-section-heading">
         <div class="profile-cover-media">
-            <img src="{{ $customCover ?? ($cover ? ($cover->storage_path ? route('portfolio.media', $cover) : $cover->media_url) : asset('images/sanaa-canyon.webp')) }}" alt="" width="1000" height="450" fetchpriority="high">
+            <img @if($variants = \App\Support\ResponsiveImage::srcset($customCover ?? ($cover ? ($cover->storage_path ? route('portfolio.media', $cover) : $cover->media_url) : asset('images/sanaa-canyon.webp')), [360,720,1440])) srcset="{{ $variants }}" sizes="100vw" @endif decoding="async" src="{{ $customCover ?? ($cover ? ($cover->storage_path ? route('portfolio.media', $cover) : $cover->media_url) : asset('images/sanaa-canyon.webp')) }}" alt="" width="1000" height="450" fetchpriority="high">
             @if($isOwner) @include('marketplace.profile.identity-editor') @endif
         </div>
         <div class="profile-identity-body">

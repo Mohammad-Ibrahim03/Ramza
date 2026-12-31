@@ -84,7 +84,7 @@
     const observer = 'IntersectionObserver' in window
         ? new IntersectionObserver(entries => {
             if (!restoring && entries.some(entry => entry.isIntersecting && results.contains(entry.target)) && results.querySelector('[data-thread-next]') && !request && !searchTimer) load(results.querySelector('[data-thread-next]').href, true);
-        }, { rootMargin: '0px 0px 72px' })
+        }, { rootMargin: navigator.connection?.saveData ? '0px' : '0px 0px 240px' })
         : null;
 
     function observeNext(first = results.querySelector("[data-chat-thread]")) {

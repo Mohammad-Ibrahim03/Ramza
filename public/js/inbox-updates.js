@@ -68,7 +68,7 @@
         orderChanged = true;
         row.dataset.previewId = preview.id;
         row.querySelector('[data-thread-preview]').textContent = preview.text;
-        row.classList.toggle('awaiting-reply', !preview.sent);
+
         const counter = row.querySelector('[data-thread-count]');
         const time = row.querySelector('time') ?? document.createElement('time');
         time.dateTime = preview.timestamp;
@@ -131,9 +131,37 @@
                         if (list.contains(document.activeElement)) {
                             deferNotificationUpdate = true;
                         } else {
-                            list.innerHTML = data.notification_list;
+                            const template = document.createElement('template');
+                            template.innerHTML = data.notification_list;
+                            const incoming = template.content.querySelector('ul');
+                            const current = list.querySelector('ul');
+                            const fresh = [];
+                            if (current && incoming) {
+                                const old = new Map(Array.from(current.children, row => [row.id, row]));
+                                let cursor = current.firstElementChild;
+                                for (const row of Array.from(incoming.children)) {
+                                    const prev = row.id && old.get(row.id);
+                                    const keep = prev && prev.className === row.className
+                                        && prev.querySelector('a')?.href === row.querySelector('a')?.href
+                                        && prev.querySelector('strong')?.textContent === row.querySelector('strong')?.textContent
+                                        && prev.querySelector('small')?.textContent === row.querySelector('small')?.textContent
+                                        && prev.querySelector('time')?.dateTime === row.querySelector('time')?.dateTime;
+                                    const node = keep ? prev : row;
+                                    if (!keep) fresh.push(node);
+                                    if (node !== cursor) current.insertBefore(node, cursor);
+                                    cursor = node.nextElementSibling;
+                                }
+                                while (cursor) {
+                                    const stale = cursor;
+                                    cursor = cursor.nextElementSibling;
+                                    stale.remove();
+                                }
+                            } else {
+                                list.replaceChildren(template.content);
+                                fresh.push(list);
+                            }
                             previousLists.set(list, data.notification_list);
-                            document.dispatchEvent(new CustomEvent('ramza:localize-times', { detail: list }));
+                            fresh.forEach(node => document.dispatchEvent(new CustomEvent('ramza:localize-times', { detail: node })));
                         }
                     }
                 });
@@ -147,6 +175,7 @@
                     const unread = id => id === activeId ? 0 : Number(data.threads[id] || 0);
                     const count = thread.dataset.chatThread === activeId ? 0
                         : thread.dataset.pairThreads.split(',').reduce((sum, id) => sum + unread(id), 0);
+                    const counter = thread.querySelector('[data-thread-count]');
                     badge(counter, count);
                     counter.setAttribute('aria-label', `${count} unread messages`);
                     thread.classList.toggle('has-unread', count > 0);

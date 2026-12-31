@@ -1,5 +1,5 @@
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/job-editor.css') }}?v=2">
+<link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/job-editor.css', '?v=2') }}">
 @endpush
 @php
     $dialog = $openingJob ? 'edit-opening' : 'post-job';

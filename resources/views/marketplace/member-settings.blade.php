@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title','Profile settings')
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/member.css') }}?v=gallery12">
+<link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/member.css', '?v=gallery12') }}">
 @endpush
 @section('content')
 <div class="buyer-page">

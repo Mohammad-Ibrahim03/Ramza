@@ -31,6 +31,9 @@ class StripeCheckoutService
             $this->require($project->status === ($kind === 'deposit' ? 'awaiting_deposit' : 'awaiting_final_payment'),
                 'This payment is unavailable in the current project state.');
             $invoice = Invoice::where('proposal_id', $project->proposal_id)->firstOrFail();
+            if ($kind === 'final') {
+                $this->workflow->requireDeposit($project, $invoice);
+            }
             $deposit = intdiv($invoice->client_total_cents + 1, 2);
 
             return StripeCheckout::firstOrCreate(['active_scope' => $scope], [

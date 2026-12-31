@@ -1,0 +1,367 @@
+{
+  "trialIssues": [],
+  "packages": [
+    {
+      "name": "egulias/email-validator",
+      "original": "4.0.5",
+      "trial": "4.0.7",
+      "issues": [
+        {
+          "advisoryId": "PKSA-q5t3-8g8c-p7t9",
+          "title": "SMTP command injection through an unfolded CRLF in a quoted local part, a comment and a domain literal",
+          "severity": "high",
+          "link": "https://github.com/egulias/EmailValidator/security/advisories/GHSA-gqww-hx7q-rvqm"
+        },
+        {
+          "advisoryId": "PKSA-vkg8-98zx-4wms",
+          "title": "Quadratic CPU use in RFCValidation on long Unicode domain labels",
+          "severity": "high",
+          "link": "https://github.com/egulias/EmailValidator/security/advisories/GHSA-8fc8-4g95-gg3h"
+        }
+      ]
+    },
+    {
+      "name": "guzzlehttp/guzzle",
+      "original": "7.17.0",
+      "trial": "7.19.2",
+      "issues": [
+        {
+          "advisoryId": "PKSA-m2sm-vwsc-j9wy",
+          "title": "Proxy request header used as the HTTP proxy on CLI application servers",
+          "severity": "high",
+          "link": "https://github.com/guzzle/guzzle/security/advisories/GHSA-jxpx-53gf-mvvw"
+        },
+        {
+          "advisoryId": "PKSA-3vmw-783p-b41f",
+          "title": "Response header lines misread as separate headers",
+          "severity": "low",
+          "link": "https://github.com/guzzle/guzzle/security/advisories/GHSA-q8xj-qg45-4pvq"
+        },
+        {
+          "advisoryId": "PKSA-qbjw-g7cw-56zd",
+          "title": "Proxy credentials disclosed to tunneled origins by the stream handler",
+          "severity": "low",
+          "link": "https://github.com/guzzle/guzzle/security/advisories/GHSA-fhrc-5gm6-wm85"
+        }
+      ]
+    },
+    {
+      "name": "laravel/framework",
+      "original": "v12.76.0",
+      "trial": "v12.78.0",
+      "issues": [
+        {
+          "advisoryId": "PKSA-t3j2-z489-s8s7",
+          "title": "Operator injection in the two-argument form of whereRelation(), wherePivot() and whereNot()",
+          "severity": "medium",
+          "link": "https://github.com/laravel/framework/security/advisories/GHSA-4829-mfp9-g3rr"
+        }
+      ]
+    },
+    {
+      "name": "laravel/pint",
+      "original": "v1.30.4",
+      "trial": "v1.30.7",
+      "issues": [
+        {
+          "advisoryId": "PKSA-dsy9-9bhh-pkx6",
+          "title": "Arbitrary file write outside the project",
+          "severity": "medium",
+          "link": "https://github.com/laravel/pint/security/advisories/GHSA-x3fj-vxgr-g763"
+        }
+      ]
+    },
+    {
+      "name": "league/commonmark",
+      "original": "2.10.7",
+      "trial": "2.13.0",
+      "issues": [
+        {
+          "advisoryId": "PKSA-xfng-ksst-nh51",
+          "title": "Denial of service through unlimited fetching in the Embed extension",
+          "severity": "medium",
+          "link": "https://github.com/thephpleague/commonmark/security/advisories/GHSA-5gh6-chcf-gvwv"
+        },
+        {
+          "advisoryId": "PKSA-pfdn-kcbw-n4m7",
+          "title": "max_autocompleted_cells and max_placeholder_entries can be sidestepped: ~32 KB of Markdown exhausts a 128M memory_limit",
+          "severity": "medium",
+          "link": "https://github.com/thephpleague/commonmark/security/advisories/GHSA-3jp3-hwvj-8g9p"
+        },
+        {
+          "advisoryId": "PKSA-2bmm-q557-5vc9",
+          "title": "Inefficient regular expressions allow denial of service, especially with PCRE JIT disabled",
+          "severity": "medium",
+          "link": "https://github.com/thephpleague/commonmark/security/advisories/GHSA-jj45-w5cj-2hc8"
+        },
+        {
+          "advisoryId": "PKSA-m1cp-gj4q-vmzp",
+          "title": "`max_delimiters_per_line` undercounted long delimiter runs",
+          "severity": "low",
+          "link": "https://github.com/thephpleague/commonmark/security/advisories/GHSA-h4px-59g8-q37c"
+        },
+        {
+          "advisoryId": "PKSA-r8hh-2rbv-9n38",
+          "title": "Excessive backtracking in AttributesExtension attribute list parsing",
+          "severity": "medium",
+          "link": "https://github.com/thephpleague/commonmark/security/advisories/GHSA-8q9g-2c37-97xp"
+        }
+      ]
+    },
+    {
+      "name": "nesbot/carbon",
+      "original": "3.15.1",
+      "trial": "3.17.0",
+      "issues": [
+        {
+          "advisoryId": "PKSA-b3p7-s4gx-q5h5",
+          "title": "Quadratic CPU time in Carbon::translateTimeString() when parsing long localized dates and durations",
+          "severity": "medium",
+          "link": "https://github.com/CarbonPHP/carbon/security/advisories/GHSA-5cvh-686p-h46c"
+        },
+        {
+          "advisoryId": "PKSA-nd2j-dhbc-377c",
+          "title": "CarbonInterval::createFromFormat() takes quadratic time in format/interval length (CPU exhaustion) — residual sibling of CVE-2026-141398 / CVE-2026-140253",
+          "severity": "low",
+          "link": "https://github.com/CarbonPHP/carbon/security/advisories/GHSA-3hfg-7jjg-93f8"
+        },
+        {
+          "advisoryId": "PKSA-f7y1-63y2-26n7",
+          "title": "isoFormat() and translatedFormat() take quadratic time in the length of the format string",
+          "severity": "medium",
+          "link": "https://github.com/CarbonPHP/carbon/security/advisories/GHSA-2v85-79j8-g549"
+        },
+        {
+          "advisoryId": "PKSA-4m8w-st5d-6d84",
+          "title": "CarbonInterval::fromString() takes quadratic time in the number of parts (CPU exhaustion from a long duration string)",
+          "severity": "medium",
+          "link": "https://github.com/CarbonPHP/carbon/security/advisories/GHSA-5m4p-gmwq-gpww"
+        }
+      ]
+    },
+    {
+      "name": "nette/utils",
+      "original": "v4.1.6",
+      "trial": "v4.1.7",
+      "issues": [
+        {
+          "advisoryId": "PKSA-n1cr-865k-z8y6",
+          "title": "Quadratic-time (O(n^2)) denial of service in Strings::toAscii() / webalize()",
+          "severity": "low",
+          "link": "https://github.com/nette/utils/security/advisories/GHSA-hccp-p4jh-xqp3"
+        }
+      ]
+    },
+    {
+      "name": "setasign/fpdi",
+      "original": "v2.6.10",
+      "trial": "v2.6.12",
+      "issues": [
+        {
+          "advisoryId": "PKSA-1fxj-39k4-szvc",
+          "title": "Memory Exhaustion (OOM) in decompression logic in FPDI leads to Denial of Service",
+          "severity": "medium",
+          "link": "https://github.com/Setasign/FPDI/security/advisories/GHSA-63p4-h685-pcv4"
+        },
+        {
+          "advisoryId": "PKSA-f9nt-2wxy-64rf",
+          "title": "Endless Loop in FPDI leads to Denial of Service",
+          "severity": "medium",
+          "link": "https://github.com/Setasign/FPDI/security/advisories/GHSA-xpmm-53f7-7x9j"
+        }
+      ]
+    },
+    {
+      "name": "symfony/error-handler",
+      "original": "v7.4.22",
+      "trial": "v7.4.28",
+      "issues": [
+        {
+          "advisoryId": "PKSA-821p-g4wv-7qvd",
+          "title": "CVE-2026-149630: \"{exception}\" in Exception Messages Makes ErrorListener and ErrorHandler Log the Whole Exception Once per Occurrence",
+          "severity": "medium",
+          "link": "https://symfony.com/cve-2026-149630"
+        }
+      ]
+    },
+    {
+      "name": "symfony/http-foundation",
+      "original": "v7.4.25",
+      "trial": "v7.4.28",
+      "issues": [
+        {
+          "advisoryId": "PKSA-8c2p-bf47-97n3",
+          "title": "CVE-2026-149628: Parameter Names That PHP Reads Differently Let Clients Change URIs Signed by UriSigner",
+          "severity": "high",
+          "link": "https://symfony.com/cve-2026-149628"
+        },
+        {
+          "advisoryId": "PKSA-zpmq-mjc2-6kzv",
+          "title": "CVE-2026-151726: PdoSessionHandler Drops the TLS Options of PostgreSQL URLs, Sending the Password in Clear to an Attacker on the Network Path",
+          "severity": "high",
+          "link": "https://symfony.com/cve-2026-151726"
+        },
+        {
+          "advisoryId": "PKSA-8swz-ssf5-k5gj",
+          "title": "CVE-2026-151222: Query Strings That PHP and Request::getUri() Read Differently Let Clients Poison the HttpCache Entry of Another URL",
+          "severity": "medium",
+          "link": "https://symfony.com/cve-2026-151222"
+        },
+        {
+          "advisoryId": "PKSA-1yx7-9v6p-cqt6",
+          "title": "CVE-2026-150267: Sessions Encrypted with SodiumMarshaller Are Stored in Plaintext When PHP Only Updates Their Timestamp",
+          "severity": "low",
+          "link": "https://symfony.com/cve-2026-150267"
+        },
+        {
+          "advisoryId": "PKSA-9324-b785-svmw",
+          "title": "CVE-2026-149601: Session Handlers That Don't Lock Let a Concurrent Request Recreate a Session Destroyed by a Logout",
+          "severity": "medium",
+          "link": "https://symfony.com/cve-2026-149601"
+        },
+        {
+          "advisoryId": "PKSA-n8ny-bp75-h811",
+          "title": "CVE-2026-149622: Trusted Forwarded Headers Sent on Several Lines Let Clients Choose Their IP",
+          "severity": "medium",
+          "link": "https://symfony.com/cve-2026-149622"
+        },
+        {
+          "advisoryId": "PKSA-pvfq-js7f-y1vd",
+          "title": "CVE-2026-149603: Crafted Multipart Requests Make FileBag Create Uploaded Files That Point to Any Server File",
+          "severity": "high",
+          "link": "https://symfony.com/cve-2026-149603"
+        },
+        {
+          "advisoryId": "PKSA-mz8x-xq3c-5zzg",
+          "title": "CVE-2026-149602: Malformed or Long Values in a Trusted Forwarded Header Let Clients Choose Their IP",
+          "severity": "medium",
+          "link": "https://symfony.com/cve-2026-149602"
+        }
+      ]
+    },
+    {
+      "name": "symfony/http-kernel",
+      "original": "v7.4.25",
+      "trial": "v7.4.28",
+      "issues": [
+        {
+          "advisoryId": "PKSA-thh1-j7h2-5qrt",
+          "title": "CVE-2026-149636: Malformed Payloads Exhaust the Memory While the Serializer Collects Denormalization Errors",
+          "severity": "medium",
+          "link": "https://symfony.com/cve-2026-149636"
+        },
+        {
+          "advisoryId": "PKSA-26wt-g5xn-x985",
+          "title": "CVE-2026-149646: Colliding xxh128 Digests Let One Response Body Replace the Body of Another URL in the HttpCache Store",
+          "severity": "medium",
+          "link": "https://symfony.com/cve-2026-149646"
+        },
+        {
+          "advisoryId": "PKSA-496j-r5k5-v5rj",
+          "title": "CVE-2026-149617: HttpCache Processes ESI Tags Found in CDATA Sections, Letting Clients Exhaust the Server or Inject Markup",
+          "severity": "high",
+          "link": "https://symfony.com/cve-2026-149617"
+        },
+        {
+          "advisoryId": "PKSA-jdkn-5s14-sggj",
+          "title": "CVE-2026-149623: Conditional Requests of a Client Make HttpCache Serve an Outdated Response to Everyone",
+          "severity": "medium",
+          "link": "https://symfony.com/cve-2026-149623"
+        },
+        {
+          "advisoryId": "PKSA-82fk-r9k2-m2dx",
+          "title": "CVE-2026-149618: HttpCache's default_ttl Option Makes Responses Marked Private Public and Serves Them to Other Clients",
+          "severity": "medium",
+          "link": "https://symfony.com/cve-2026-149618"
+        },
+        {
+          "advisoryId": "PKSA-1mg7-jt5s-rp42",
+          "title": "CVE-2026-149630: \"{exception}\" in Exception Messages Makes ErrorListener and ErrorHandler Log the Whole Exception Once per Occurrence",
+          "severity": "medium",
+          "link": "https://symfony.com/cve-2026-149630"
+        }
+      ]
+    },
+    {
+      "name": "symfony/mailer",
+      "original": "v7.4.24",
+      "trial": "v7.4.28",
+      "issues": [
+        {
+          "advisoryId": "PKSA-mzwg-8xqj-5r9c",
+          "title": "CVE-2026-151733: S/MIME Encrypted Messages Reveal Their Blind Copies to the Other Recipients",
+          "severity": "low",
+          "link": "https://symfony.com/cve-2026-151733"
+        },
+        {
+          "advisoryId": "PKSA-79z7-fk71-yjw2",
+          "title": "CVE-2026-149610: Bare Line Feeds in Messages Let SmtpTransport Send Content as SMTP Commands",
+          "severity": "medium",
+          "link": "https://symfony.com/cve-2026-149610"
+        }
+      ]
+    },
+    {
+      "name": "symfony/mime",
+      "original": "v7.4.22",
+      "trial": "v7.4.28",
+      "issues": [
+        {
+          "advisoryId": "PKSA-1kc1-w81y-wqbk",
+          "title": "CVE-2026-149608: DkimSigner Doesn't Sign the Headers of the Body Part, Letting Recipients Change What a Signed Email Shows",
+          "severity": "low",
+          "link": "https://symfony.com/cve-2026-149608"
+        },
+        {
+          "advisoryId": "PKSA-1ppf-wnsj-s4hr",
+          "title": "CVE-2026-149606: Long Runs of White Space in Email Headers Make Mime Take Quadratic Time",
+          "severity": "high",
+          "link": "https://symfony.com/cve-2026-149606"
+        },
+        {
+          "advisoryId": "PKSA-jdbf-c13g-8q6r",
+          "title": "CVE-2026-149607: Mime Sends Emails to Another Domain When a Valid Address Has Angle Brackets in Its Local Part",
+          "severity": "medium",
+          "link": "https://symfony.com/cve-2026-149607"
+        },
+        {
+          "advisoryId": "PKSA-97vq-1md9-z7p4",
+          "title": "CVE-2026-149604: Invalid UTF-8 in an Email Header Makes Mime Exhaust the Memory of the Process",
+          "severity": "high",
+          "link": "https://symfony.com/cve-2026-149604"
+        },
+        {
+          "advisoryId": "PKSA-yccg-mxty-vx8r",
+          "title": "CVE-2026-149605: Crafted Display Names Make Mime Backtrack for Seconds When Rendering an Email",
+          "severity": "high",
+          "link": "https://symfony.com/cve-2026-149605"
+        }
+      ]
+    },
+    {
+      "name": "symfony/routing",
+      "original": "v7.4.24",
+      "trial": "v7.4.28",
+      "issues": [
+        {
+          "advisoryId": "PKSA-t5qc-gtvd-vkhd",
+          "title": "CVE-2026-149620: Localized Routes Spelled With {!_locale} Match Any Locale, Bypassing access_control Rules",
+          "severity": "medium",
+          "link": "https://symfony.com/cve-2026-149620"
+        },
+        {
+          "advisoryId": "PKSA-8qgr-1ghh-b84r",
+          "title": "CVE-2026-149619: Routes Made Only of Optional Variables Match URLs With an Empty First Segment, Bypassing access_control Rules",
+          "severity": "medium",
+          "link": "https://symfony.com/cve-2026-149619"
+        },
+        {
+          "advisoryId": "PKSA-4zzt-jcfh-tjrm",
+          "title": "CVE-2026-149621: RedirectController Lets the Kept Query String Choose the Host of the Redirection: Incomplete Fix for CVE-2026-133754",
+          "severity": "low",
+          "link": "https://symfony.com/cve-2026-149621"
+        }
+      ]
+    }
+  ]
+}

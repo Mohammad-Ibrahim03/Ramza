@@ -8,16 +8,34 @@ if (PHP_SAPI === 'cli-server' && in_array($_SERVER['REQUEST_METHOD'], ['GET', 'H
     $public = realpath(__DIR__.'/public');
     $file = realpath($public.$path);
     if ($file && $file === $public.str_replace('/', DIRECTORY_SEPARATOR, $path) && is_file($file)) {
+        // Only serve a generated variant of the matching public file, never an arbitrary cache key.
+        $chunk = preg_match('~^/studio/chunks/[\w-]+-[A-Z0-9]{8}\.js$~D', $path);
+        if ($chunk || (isset($_GET['build']) && is_string($_GET['build']) && in_array($match[1], ['css', 'js'], true))) {
+            $dir = __DIR__.'/storage/framework/cache/';
+            $map = json_decode(@file_get_contents($dir.'web-manifest.json') ?: '{}', true);
+            [$source, $id] = $map[ltrim($path, '/')] ?? [null, null];
+            if ($id && ($chunk || $id === $_GET['build']) && preg_match('/^[a-f0-9]{64}$/D', $id)
+                && $source === hash_file('sha256', $file) && is_file($dir.'web-'.$id)) {
+                $file = $dir.'web-'.$id;
+                $built = true;
+                header('Vary: Accept-Encoding');
+                if (preg_match('/(?:^|,)\s*br\s*(?:,|$)/i', $_SERVER['HTTP_ACCEPT_ENCODING'] ?? '') && is_file($file.'.br')) {
+                    $brotli = true;
+                    $file .= '.br';
+                    header('Content-Encoding: br');
+                }
+            }
+        }
         // A content validator catches same-second edits, including files of the same size.
-        $compressible = in_array($match[1], ['css', 'js'], true) && filesize($file) >= 1024
+        $compressible = empty($brotli) && in_array($match[1], ['css', 'js'], true) && filesize($file) >= 1024
             && filesize($file) <= 4194304 && function_exists('gzencode');
         if ($compressible) {
             header('Vary: Accept-Encoding');
         }
         $gzip = $compressible && preg_match('/(?:^|,)\s*gzip\s*(?:,|$)/i', $_SERVER['HTTP_ACCEPT_ENCODING'] ?? '');
-        $digest = hash_file('sha256', $file);
+        $digest = !empty($built) ? $id.(!empty($brotli) ? '-br' : '') : hash_file('sha256', $file);
         $etag = '"'.$digest.($gzip ? '-gz' : '').'"';
-        $fingerprinted = preg_match('~^/studio/chunks/[\w-]+-[A-Z0-9]{8}\.js$~D', $path);
+        $fingerprinted = !empty($built) || preg_match('~^/studio/chunks/[\w-]+-[A-Z0-9]{8}\.js$~D', $path);
         header('Cache-Control: '.($fingerprinted ? 'public, max-age=31536000, immutable' : 'public, no-cache'));
         header('ETag: '.$etag);
         header('X-Content-Type-Options: nosniff');

@@ -15,7 +15,7 @@
     </button>
     <aside popover class="star-preview" id="star-{{ $work->id }}" aria-labelledby="title-{{ $work->id }}">
         <button type="button" class="star-close" popovertarget="star-{{ $work->id }}" popovertargetaction="hide" aria-label="Close">&times;</button>
-        <img loading="lazy" src="{{ $work->storage_path ? route('portfolio.media', $work) : $work->coverPreview($work->media_url) }}" alt="">
+        <img loading="lazy" @if($variants = \App\Support\ResponsiveImage::srcset($work->storage_path ? route('portfolio.media', $work) : $work->coverPreview($work->media_url), [360,720])) srcset="{{ $variants }}" sizes="360px" @endif decoding="async" src="{{ $work->storage_path ? route('portfolio.media', $work) : $work->coverPreview($work->media_url) }}" alt="">
         <h3 id="title-{{ $work->id }}">{{ $work->title }}</h3>
         <p>&#9829; {{ number_format($work->likes) }} {{ Str::plural('like', $work->likes) }} @if($work->opens) &middot; {{ number_format($work->opens) }} unique {{ Str::plural('session', $work->opens) }} @endif</p>
         <a class="btn btn-primary" href="{{ \App\Support\ProfileUrl::to([$work->freelancer_id, 'section'=>'portfolio','work'=>$work->id]) }}">Explore project &nearr;</a>

@@ -1,0 +1,91 @@
+{
+  "testOnly": true,
+  "https": {
+    "tls": "TLSv1.3",
+    "verified": true,
+    "login": 200
+  },
+  "login": {
+    "status": 200,
+    "mine": true,
+    "leak": false,
+    "ms": 640
+  },
+  "cookie": {
+    "secure": true,
+    "httpOnly": true,
+    "sameSite": "Lax"
+  },
+  "before": [
+    "awaiting_deposit",
+    []
+  ],
+  "reads": [
+    {
+      "status": 503,
+      "mine": false,
+      "leak": false,
+      "ms": 502
+    },
+    {
+      "status": 503,
+      "mine": false,
+      "leak": false,
+      "ms": 497
+    },
+    {
+      "status": 503,
+      "mine": false,
+      "leak": false,
+      "ms": 558
+    }
+  ],
+  "write": 503,
+  "retry": "5",
+  "after": [
+    "awaiting_deposit",
+    []
+  ],
+  "afterRestart": [
+    "awaiting_deposit",
+    []
+  ],
+  "recovery": [
+    {
+      "status": 200,
+      "mine": true,
+      "leak": false,
+      "ms": 366
+    },
+    {
+      "status": 200,
+      "mine": true,
+      "leak": false,
+      "ms": 443
+    },
+    {
+      "status": 200,
+      "mine": true,
+      "leak": false,
+      "ms": 434
+    },
+    {
+      "status": 200,
+      "mine": true,
+      "leak": false,
+      "ms": 443
+    },
+    {
+      "status": 200,
+      "mine": true,
+      "leak": false,
+      "ms": 336
+    },
+    {
+      "status": 200,
+      "mine": true,
+      "leak": false,
+      "ms": 308
+    }
+  ]
+}

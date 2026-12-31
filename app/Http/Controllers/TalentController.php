@@ -141,12 +141,16 @@ class TalentController extends Controller
         $this->attachPortraits($results['talent']->getCollection());
 
         return view('marketplace.talent', $results + [
-            'categories' => Service::where('is_active', true)->orderBy('category')->distinct()->pluck('category'),
+            'categories' => \App\Services\DirectoryLabels::categories(),
         ]);
     }
 
     private function attachPortraits(\Illuminate\Support\Collection $talent): void
     {
+        if ($talent->isEmpty()) {
+            return;
+        }
+
         $accounts = User::join('freelancer_profiles as fp', 'fp.user_id', '=', 'users.id')
             ->whereIn('users.id', $talent->pluck('user_id'))->get(['users.id', 'users.email', 'users.role', 'fp.profile_slug'])->keyBy('id');
         \App\Support\ProfileUrl::remember($accounts->pluck('profile_slug', 'id')->all());

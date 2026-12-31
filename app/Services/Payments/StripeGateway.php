@@ -11,6 +11,8 @@ use App\Models\Plan;
 
 class StripeGateway
 {
+    public const SECRET_PREFIX = 'sk_test_';
+
     public function createSession(array $parameters, string $attempt): Session
     {
         return $this->client()->checkout->sessions->create($parameters, ['idempotency_key' => 'ramza-'.$attempt]);
@@ -82,7 +84,7 @@ class StripeGateway
     private function client(): StripeClient
     {
         $secret = (string) config('services.stripe.secret');
-        abort_unless(str_starts_with($secret, 'sk_test_'), 503, 'Stripe Sandbox is not configured.');
+        abort_unless(str_starts_with($secret, self::SECRET_PREFIX), 503, 'Stripe Sandbox is not configured.');
         $http = new CurlClient();
         $http->setConnectTimeout(4);
         $http->setTimeout(12);

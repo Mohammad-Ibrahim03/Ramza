@@ -1,0 +1,134 @@
+[
+  {
+    "width": 390,
+    "state": "cold",
+    "run": 0,
+    "ttfb": 280,
+    "load": 501,
+    "fcp": 724,
+    "bytes": 280921,
+    "network": 27,
+    "overflow": false
+  },
+  {
+    "width": 390,
+    "state": "warm",
+    "run": 0,
+    "ttfb": 286,
+    "load": 359,
+    "fcp": 388,
+    "bytes": 600,
+    "network": 2,
+    "overflow": false
+  },
+  {
+    "width": 390,
+    "state": "cold",
+    "run": 1,
+    "ttfb": 227,
+    "load": 438,
+    "fcp": 432,
+    "bytes": 280921,
+    "network": 27,
+    "overflow": false
+  },
+  {
+    "width": 390,
+    "state": "warm",
+    "run": 1,
+    "ttfb": 214,
+    "load": 280,
+    "fcp": 304,
+    "bytes": 600,
+    "network": 2,
+    "overflow": false
+  },
+  {
+    "width": 390,
+    "state": "cold",
+    "run": 2,
+    "ttfb": 229,
+    "load": 438,
+    "fcp": 444,
+    "bytes": 280921,
+    "network": 27,
+    "overflow": false
+  },
+  {
+    "width": 390,
+    "state": "warm",
+    "run": 2,
+    "ttfb": 244,
+    "load": 325,
+    "fcp": 336,
+    "bytes": 600,
+    "network": 2,
+    "overflow": false
+  },
+  {
+    "width": 1366,
+    "state": "cold",
+    "run": 0,
+    "ttfb": 257,
+    "load": 468,
+    "fcp": 476,
+    "bytes": 280921,
+    "network": 27,
+    "overflow": false
+  },
+  {
+    "width": 1366,
+    "state": "warm",
+    "run": 0,
+    "ttfb": 255,
+    "load": 322,
+    "fcp": 344,
+    "bytes": 600,
+    "network": 2,
+    "overflow": false
+  },
+  {
+    "width": 1366,
+    "state": "cold",
+    "run": 1,
+    "ttfb": 229,
+    "load": 443,
+    "fcp": 460,
+    "bytes": 280921,
+    "network": 27,
+    "overflow": false
+  },
+  {
+    "width": 1366,
+    "state": "warm",
+    "run": 1,
+    "ttfb": 220,
+    "load": 285,
+    "fcp": 312,
+    "bytes": 600,
+    "network": 2,
+    "overflow": false
+  },
+  {
+    "width": 1366,
+    "state": "cold",
+    "run": 2,
+    "ttfb": 271,
+    "load": 502,
+    "fcp": 508,
+    "bytes": 280921,
+    "network": 27,
+    "overflow": false
+  },
+  {
+    "width": 1366,
+    "state": "warm",
+    "run": 2,
+    "ttfb": 336,
+    "load": 405,
+    "fcp": 440,
+    "bytes": 600,
+    "network": 2,
+    "overflow": false
+  }
+]

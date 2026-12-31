@@ -5,7 +5,7 @@
 @section('main-class', 'container page-content profile-page')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/marketplace-reactions.css') }}?v=6">
+    <link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/marketplace-reactions.css', '?v=6') }}">
 @endpush
 
 @section('content')
@@ -18,6 +18,6 @@
     </header>
     @include('marketplace.profile.content')
 </div>
-<script src="{{ asset('js/profile.js') }}" defer></script>
-<script src="{{ asset('js/reactions.js') }}?v=story4" defer></script>
+<script src="{{ \App\Support\PageAsset::url('js/profile.js') }}" defer></script>
+<script src="{{ \App\Support\PageAsset::url('js/reactions.js', '?v=story4') }}" defer></script>
 @endsection

@@ -1,0 +1,247 @@
+{
+  "view.marketplace.account": [
+    150,
+    15.096,
+    24.964
+  ],
+  "view.marketplace.talent": [
+    150,
+    11.279,
+    18.303
+  ],
+  "view.layouts.app": [
+    300,
+    8.247,
+    14.254
+  ],
+  "ThrottleRequests:site-ip": [
+    300,
+    5.139,
+    9.85
+  ],
+  "StartSession": [
+    300,
+    5.359,
+    9.836
+  ],
+  "ThrottleRequests:30,1,talent.index": [
+    150,
+    2.373,
+    9.498
+  ],
+  "view.layouts.partials.landing-navigation": [
+    300,
+    5.253,
+    9.438
+  ],
+  "ThrottleRequests:member-traffic": [
+    300,
+    2.572,
+    5.092
+  ],
+  "view.layouts.partials.messages-button": [
+    300,
+    1.221,
+    2.567
+  ],
+  "view.marketplace.partials.account-cover": [
+    150,
+    1.138,
+    2.155
+  ],
+  "view.marketplace.partials.edit-image": [
+    150,
+    0.651,
+    1.43
+  ],
+  "Authenticate": [
+    150,
+    0.749,
+    1.124
+  ],
+  "view.layouts.partials.footer": [
+    300,
+    0.458,
+    1.044
+  ],
+  "view.layouts.partials.notifications": [
+    300,
+    0.439,
+    0.956
+  ],
+  "view.layouts.partials.theme-switch": [
+    300,
+    0.321,
+    0.838
+  ],
+  "view.marketplace.partials.avatar-picker": [
+    150,
+    0.405,
+    0.773
+  ],
+  "view.marketplace.partials.search": [
+    150,
+    0.404,
+    0.749
+  ],
+  "view.marketplace.partials.talent-card": [
+    150,
+    0.369,
+    0.743
+  ],
+  "view.layouts.partials.profile-link": [
+    300,
+    0.309,
+    0.72
+  ],
+  "view.marketplace.partials.user-avatar": [
+    300,
+    0.284,
+    0.607
+  ],
+  "view.marketplace.partials.terms-content": [
+    300,
+    0.209,
+    0.497
+  ],
+  "view.layouts.partials.seo": [
+    300,
+    0.248,
+    0.483
+  ],
+  "view.marketplace.partials.display-settings": [
+    150,
+    0.213,
+    0.474
+  ],
+  "view.layouts.partials.pagination": [
+    150,
+    0.205,
+    0.451
+  ],
+  "view.marketplace.partials.freelancer-page-stats": [
+    150,
+    0.196,
+    0.43
+  ],
+  "PreventRequestsDuringMaintenance": [
+    300,
+    0.182,
+    0.424
+  ],
+  "view.marketplace.partials.search-brief-review": [
+    150,
+    0.198,
+    0.422
+  ],
+  "view.marketplace.partials.notification-list": [
+    300,
+    0.165,
+    0.392
+  ],
+  "view.layouts.partials.feedback": [
+    300,
+    0.145,
+    0.379
+  ],
+  "view.layouts.partials.nav-link": [
+    300,
+    0.2,
+    0.358
+  ],
+  "EncryptCookies": [
+    300,
+    0.219,
+    0.276
+  ],
+  "view.layouts.partials.icon": [
+    300,
+    0.099,
+    0.246
+  ],
+  "view.layouts.partials.brand-logo": [
+    300,
+    0.076,
+    0.23
+  ],
+  "ValidateCsrfToken": [
+    300,
+    0.114,
+    0.157
+  ],
+  "HandleCors": [
+    300,
+    0.113,
+    0.157
+  ],
+  "RoleMiddleware": [
+    150,
+    0.083,
+    0.12
+  ],
+  "SubstituteBindings": [
+    300,
+    0.068,
+    0.11
+  ],
+  "ShareErrorsFromSession": [
+    300,
+    0.042,
+    0.061
+  ],
+  "StaffPages": [
+    300,
+    0.036,
+    0.057
+  ],
+  "TrimStrings": [
+    300,
+    0.027,
+    0.046
+  ],
+  "ValidatePostSize": [
+    300,
+    0.028,
+    0.042
+  ],
+  "AddQueuedCookiesToResponse": [
+    300,
+    0.028,
+    0.041
+  ],
+  "ConfirmFormDraft": [
+    300,
+    0.026,
+    0.036
+  ],
+  "TrustProxies": [
+    300,
+    0.028,
+    0.034
+  ],
+  "GuardUploads": [
+    300,
+    0.018,
+    0.029
+  ],
+  "ConvertEmptyStringsToNull": [
+    300,
+    0.02,
+    0.027
+  ],
+  "ValidatePathEncoding": [
+    300,
+    0.017,
+    0.02
+  ],
+  "InvokeDeferredCallbacks": [
+    300,
+    0.015,
+    0.018
+  ],
+  "sql": [
+    300,
+    10.28,
+    17.19
+  ]
+}

@@ -19,6 +19,9 @@ return [
 
     'limiter' => env('CACHE_LIMITER_STORE', 'file'),
 
+    // Only public directory labels. Never change the application or limiter store here.
+    'directory_labels' => env('DIRECTORY_LABEL_CACHE', false),
+
     /*
     |--------------------------------------------------------------------------
     | Cache Stores
@@ -34,6 +37,12 @@ return [
     */
 
     'stores' => [
+
+        'directory_redis' => [
+            'driver' => 'redis',
+            'connection' => 'directory',
+            'lock_connection' => 'directory',
+        ],
 
         'array' => [
             'driver' => 'array',

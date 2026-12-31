@@ -1,8 +1,8 @@
 @extends('layouts.app')
 @section('title','CV Lab')
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/cv-lab.css') }}?v=steps3">
-<script src="{{ asset('js/cv-lab.js') }}?v=suggestions5" defer></script>
+<link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/cv-lab.css', '?v=steps3') }}">
+<script src="{{ \App\Support\PageAsset::url('js/cv-lab.js', '?v=suggestions5') }}" defer></script>
 @endpush
 @section('content')
 <header class="panel workspace-banner">

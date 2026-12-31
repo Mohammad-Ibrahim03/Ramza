@@ -18,7 +18,7 @@
             @if(!$plan || $role === $plan->audience)<option value="{{ $role }}" @selected($value('audience', $plan?->audience) === $role)>{{ ucfirst($role) }}</option>@endif
         @endforeach
     </select></label>
-    <label>Monthly price (USD cents)<input class="form-control" type="number" min="0" max="1000000" name="price_cents" value="{{ $value('price_cents', $plan?->price_cents ?? 0) }}" required></label>
+    <label>Monthly price (USD cents)<input class="form-control" type="number" min="0" max="1000000" name="price_cents" value="{{ $value('price_cents', $plan?->price_cents ?? 0) }}" required><output class="money-input-preview" data-money-placeholder></output></label>
     <label>Headline<input class="form-control" name="headline" maxlength="150" value="{{ $value('headline', $features['headline'] ?? '') }}"></label>
     </div>
     <div class="form-grid" data-stage="1">

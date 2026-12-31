@@ -22,3 +22,8 @@
 .project-pulse-question input { min-width: 0; flex: 1; border: 1px solid #9a74b8; border-radius: .7rem; background: #201729; color: inherit; padding: .35rem .55rem; }
 .project-pulse .project-pulse-launch { display: grid; place-items: center; width: var(--scroll-top-size); height: var(--scroll-top-size); background: #3a284f; box-shadow: 0 4px 24px #7d4cc861; padding: 0; }
 .project-pulse-launch svg { width: 24px; height: 24px; }
+
+[data-pulse-items][aria-busy="true"]:empty::before {
+    content: ""; display: block; min-height: 6rem; border-radius: 1rem;
+    background: linear-gradient(110deg, #ad7cdc20, #ad7cdc0d, #ad7cdc20);
+}

@@ -1,4 +1,4 @@
-<script src="{{ asset('js/project-final.js') }}" defer></script>
+<script src="{{ \App\Support\PageAsset::url('js/project-final.js') }}" defer></script>
 @php
     $settled = $project->status === 'completed';
     $deposit = intdiv($invoice->client_total_cents + 1, 2);

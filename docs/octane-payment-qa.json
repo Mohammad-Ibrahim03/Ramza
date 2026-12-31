@@ -1,0 +1,22 @@
+{
+  "mode": "Chrome on Octane 8431, testing ledger only, synthetic invoice and delivery",
+  "before": [
+    "awaiting_deposit",
+    []
+  ],
+  "deposit": [
+    "in_progress",
+    [
+      16500
+    ]
+  ],
+  "depositReplayUnchanged": true,
+  "final": [
+    "released",
+    [
+      16500,
+      16500
+    ]
+  ],
+  "finalReplayUnchanged": true
+}

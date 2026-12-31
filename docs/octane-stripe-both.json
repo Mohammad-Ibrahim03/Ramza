@@ -1,0 +1,20 @@
+{
+  "mode": "Chrome on Octane 8431, Stripe sandbox, synthetic invoice and delivery",
+  "before": [
+    "awaiting_deposit",
+    []
+  ],
+  "deposit": [
+    "in_progress",
+    [
+      16500
+    ]
+  ],
+  "final": [
+    "released",
+    [
+      16500,
+      16500
+    ]
+  ]
+}

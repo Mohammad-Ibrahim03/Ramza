@@ -17,7 +17,7 @@
         <div class="matches">
             @foreach($talent as $person)
                 <a href="{{ App\Support\ProfileUrl::to($person->user_id) }}">
-                    @if($person->avatar)<img loading="lazy" decoding="async" fetchpriority="low" src="{{ $person->avatar }}" alt="">@endif
+                    @if($person->avatar)<img loading="lazy" decoding="async" fetchpriority="low" @if($variants = \App\Support\ResponsiveImage::srcset($person->avatar, [96,192,360])) srcset="{{ $variants }}" sizes="144px" @endif src="{{ $person->avatar }}" alt="">@endif
                     <strong>{{ $person->full_name }}</strong>
                     <b>{{ $person->matchPercent }}% match</b>
                 </a>

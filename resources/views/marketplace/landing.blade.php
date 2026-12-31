@@ -5,11 +5,11 @@
 @section('main-class', 'landing-main')
 
 @push('styles')
-    @if($rankedGroups !== null)<link rel="stylesheet" href="/css/talent-directory.css">@endif
-    <link rel="stylesheet" href="{{ asset('css/marketplace-reactions.css') }}">
+    @if($rankedGroups !== null)<link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/talent-directory.css', '?v=original-colours') }}">@endif
+    <link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/marketplace-reactions.css') }}">
     @if($showcase)
-        <link rel="stylesheet" href="/css/ramza-preview.css?v=studio21">
-        <script type="module" src="/studio/ramza.js?v=studio22"></script>
+        <link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/ramza-preview.css', '?v=studio21') }}">
+        <script type="module" src="{{ \App\Support\PageAsset::url('studio/ramza.js', '?v=studio22') }}"></script>
     @endif
 @endpush
 
@@ -132,7 +132,7 @@
                 <a class="client-review" href="{{ auth()->user()?->is_active ? route('account.member', $quote->reviewer_id) : (($quote->member_slug ?? null) && ($quote->member_public ?? false) ? route('members.named',$quote->member_slug) : route('landing', ['company'=>$quote->reviewer_id])) }}">
                     <div class="client-identity">
                         @if($quote->picture)
-                            <img src="{{ $quote->picture }}" width="54" height="54" alt="" loading="lazy">
+                            <img src="{{ $quote->picture }}" width="54" height="54" alt="" loading="lazy" decoding="async" fetchpriority="low">
                         @else
                             <span aria-hidden="true" class="client-monogram" style="--hue:{{ crc32($quote->reviewer) % 360 }}">{{ str($quote->reviewer)->explode(' ')->filter()->take(2)->map(fn($word)=>mb_substr($word,0,1))->implode('') }}</span>
                         @endif
@@ -147,7 +147,7 @@
     </section>
 @elseif($popularWork->isNotEmpty())
     @include('marketplace.partials.popular-work')
-    <script src="{{ asset('js/popular-work.js') }}" defer></script>
+    <script src="{{ \App\Support\PageAsset::url('js/popular-work.js') }}" defer></script>
 @endif
 
 @if($showcase && !$rankedGroups)
@@ -180,6 +180,6 @@
 @unless($rankedGroups)</section>@endunless
 @include('marketplace.partials.sponsored-slider')
 @include('marketplace.partials.faq')
-<script src="{{ asset('js/landing.js') }}?v=studio14" defer></script>
-<script src="{{ asset('js/hero-pointer-trail.js') }}?v=dark-only" defer></script>
+<script src="{{ \App\Support\PageAsset::url('js/landing.js', '?v=studio15') }}" defer></script>
+<script src="{{ \App\Support\PageAsset::url('js/hero-pointer-trail.js', '?v=dark-only') }}" defer></script>
 @endsection

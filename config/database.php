@@ -8,6 +8,11 @@ $maintenance = PHP_SAPI === 'cli' && (env('APP_ENV') === 'testing'
     || in_array($_SERVER['argv'][1] ?? '', ['db:seed', 'schema:dump'], true));
 $runtime = !$maintenance && env('DB_RUNTIME_USERNAME');
 
+// Opt in only for short Redis operations. Blocking queues need their own connection.
+$redisDeadlines = env('REDIS_FAST_FAIL', false) && env('REDIS_CLIENT', 'phpredis') === 'phpredis'
+    ? ['timeout' => 0.3, 'read_timeout' => 0.6, 'max_retries' => 0]
+    : [];
+
 return [
 
     /*
@@ -149,6 +154,16 @@ return [
 
     'redis' => [
 
+        'directory' => [
+            'host' => env('DIRECTORY_REDIS_HOST', '127.0.0.1'),
+            'port' => env('DIRECTORY_REDIS_PORT', 6379),
+            'password' => env('DIRECTORY_REDIS_PASSWORD'),
+            'database' => env('DIRECTORY_REDIS_DB', 2),
+            'timeout' => 0.1,
+            'read_timeout' => 0.1,
+            'max_retries' => 0,
+        ],
+
         'client' => env('REDIS_CLIENT', 'phpredis'),
 
         'options' => [
@@ -164,6 +179,7 @@ return [
             'password' => env('REDIS_PASSWORD'),
             'port' => env('REDIS_PORT', '6379'),
             'database' => env('REDIS_DB', '0'),
+            ...$redisDeadlines,
         ],
 
         'cache' => [
@@ -173,6 +189,7 @@ return [
             'password' => env('REDIS_PASSWORD'),
             'port' => env('REDIS_PORT', '6379'),
             'database' => env('REDIS_CACHE_DB', '1'),
+            ...$redisDeadlines,
         ],
 
     ],

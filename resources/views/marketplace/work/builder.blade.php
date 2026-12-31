@@ -2,7 +2,7 @@
 @section('title', 'Project sections')
 @include('marketplace.work.assets')
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/work-upload.css') }}?v=sections2">
+<link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/work-upload.css', '?v=sections2') }}">
 @endpush
 @section('content')
 <div class="work-create studio">

@@ -51,6 +51,10 @@ class User extends Authenticatable
 
     public function canBrowseJobs(): bool
     {
+        if ($this->role === 'client' && $this->relationLoaded('clientProfile') && $this->clientProfile === null) {
+            return false;
+        }
+
         return $this->role === 'freelancer' || once(fn () => $this->companyJobPlan() !== null);
     }
 

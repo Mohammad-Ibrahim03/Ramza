@@ -122,7 +122,7 @@ if (submitDelivery) {
         close.hidden = false;
         showPending(true);
         help.textContent = 'Estimated progress. You can hide this window and keep browsing. We’ll notify you when the check finishes.';
-        display(18, 'Waiting for a security check');
+        display(18, 'Upload received');
         poll();
     }
     async function poll() {
@@ -134,13 +134,21 @@ if (submitDelivery) {
             if (state.stage === 'done') return end(true, 'Your files passed the checks and the client has been notified.');
             if (state.stage === 'failed') return end(false, 'The delivery could not be verified. Check your files before trying again.');
             if (state.stage === 'idle') return end(false, 'Refresh the project to check its status before retrying.');
+            if (state.stage === 'queued') {
+                display(18, 'Waiting for a security check');
+                help.textContent = 'Your upload is in the queue. No need to send it again. You can hide this window and keep browsing.';
+            }
             if (state.stage === 'checking') {
+                help.textContent = 'Progress is estimated. You can keep browsing. We’ll notify you when the check finishes.';
                 started = state.started;
                 duration = state.estimate;
                 checking();
                 animation = setInterval(checking, 250);
             }
-            if (state.stage === 'saving') display(98, 'Saving delivery');
+            if (state.stage === 'saving') {
+                help.textContent = 'Security checks passed. We’re saving your delivery.';
+                display(98, 'Saving delivery');
+            }
         } catch {
             help.textContent = 'Waiting for a status update. You can hide this window and check your notifications.';
         }

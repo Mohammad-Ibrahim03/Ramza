@@ -82,5 +82,5 @@
 @if(auth()->id() === $conversation->freelancer_id)
     @include('marketplace.chat.brief')
 @endif
-<script src="{{ asset('js/chat.js') }}?v=timeline5" defer></script>
+<script src="{{ \App\Support\PageAsset::url('js/chat.js', '?v=timeline5') }}" defer></script>
 @endsection

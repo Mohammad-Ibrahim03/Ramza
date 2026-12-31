@@ -29,7 +29,7 @@
         <article class="panel portfolio-cover-card">
         <a class="portfolio-card-link" href="{{ \App\Support\ProfileUrl::to([$user->id, 'section' => 'portfolio', 'layout' => $display, 'work' => $item->id, 'page' => $items->currentPage()]) }}">
             <div class="portfolio-cover">
-                @if($cover)<img loading="{{ $loop->first ? 'eager' : 'lazy' }}" decoding="async" src="{{ $cover }}" alt="">@endif
+                @if($cover)<img loading="{{ $loop->first ? 'eager' : 'lazy' }}" decoding="async" @if($variants = \App\Support\ResponsiveImage::srcset($cover, [360,720,1440])) srcset="{{ $variants }}" sizes="(max-width: 768px) 95vw, 580px" @endif src="{{ $cover }}" alt="">@endif
                 @if($item->media_kind === 'video_embed')<span class="portfolio-play" aria-label="Video">&#9654;</span>
                 @elseif(!$cover)<span class="portfolio-play" aria-hidden="true">&nearr;</span>@endif
             </div>

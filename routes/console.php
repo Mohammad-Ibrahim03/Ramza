@@ -3,6 +3,12 @@
 use Illuminate\Support\Facades\Schedule;
 
 Schedule::command('marketplace:maintain')->everyMinute()->withoutOverlapping();
+
+// Keep signature downloads off the request, delivery and settlement workers.
+Schedule::command('ramza:clam-update')->environments(['local'])->everyFiveMinutes()
+    ->when(fn () => config('marketplace.clamscan') && !Illuminate\Support\Facades\Cache::has('clam:update:backoff'))
+    ->withoutOverlapping(30)->runInBackground();
+
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
 Schedule::call(fn () => app(\App\Services\LandingHighlights::class)->warm())
     ->name('landing-highlights')->everyMinute()->withoutOverlapping(10);

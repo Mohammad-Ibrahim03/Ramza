@@ -20,7 +20,8 @@ final class ScanDelivery implements ShouldQueue
     use Queueable;
 
     // Allow scanner startup (45s), scanning (300s) and finalization.
-    public int $timeout = 420;
+    public const TIMEOUT_SECONDS = 420;
+    public int $timeout = self::TIMEOUT_SECONDS;
     public int $tries = 1;
 
     public function __construct(

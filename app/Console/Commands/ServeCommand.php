@@ -34,12 +34,16 @@ class ServeCommand extends LaravelServeCommand
 
         $node = (new ExecutableFinder)->find('node');
         if (!$node) {
-            $this->error('Node.js is required for the local four-worker server.');
+            $this->error('Node.js is required for the local worker pool.');
             return self::FAILURE;
         }
+        $octane = getenv('RAMZA_LEGACY_POOL') !== '1' && is_file(base_path('storage/app/private/octane-local/rr.exe'));
+        $this->line($octane ? 'RAMZA | starting Octane and private Redis' : 'RAMZA | starting classic local pool');
         $command = [$node, base_path('scripts/serve-pool.cjs'), '8136', PHP_BINARY,
             extension_loaded('Zend OPcache') ? 'loaded' : 'load', (string) getmypid(),
-            (string) config('marketplace.clamscan'), (string) config('session.cookie')];
+            (string) config('marketplace.clamscan'), (string) config('session.cookie'),
+            (string) config('marketplace.delivery_workers'),
+            $octane ? 'octane' : 'legacy'];
         $pool = proc_open($command, [STDIN, STDOUT, STDERR], $pipes, base_path());
 
         return is_resource($pool) ? proc_close($pool) : self::FAILURE;

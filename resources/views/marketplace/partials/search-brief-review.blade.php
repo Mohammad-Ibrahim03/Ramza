@@ -28,4 +28,4 @@
         </div>
     </form>
 </aside>
-<script src="{{ asset('js/search-brief-review.js') }}?v=brief-reload" defer></script>
+<script src="{{ \App\Support\PageAsset::url('js/search-brief-review.js', '?v=brief-reload') }}" defer></script>

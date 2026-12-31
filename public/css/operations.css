@@ -81,6 +81,7 @@ body:has(.consent-panel:not([hidden])) { --floating-control-offset: 8rem; }
 .chat-thread-meta { display: grid; justify-items: end; gap: .2rem; }
 .chat-thread-count { min-width: 1.3rem; padding: .1rem .3rem; text-align: center; border-radius: 999px; color: #291b36; background: #d4acf4; font-size: .7rem; font-weight: 750; }
 .client-inbox-tools { display: flex; justify-content: flex-end; align-items: center; gap: .55rem; margin-bottom: .65rem; }
+.money-input-preview[data-money-placeholder] { display: block; min-height: 1.5em; }
 .money-input-preview { color: #d8b6ec; font-size: .78rem; font-variant-numeric: tabular-nums; }
 [data-unread-notifications][hidden], [data-unread-conversations][hidden], [data-thread-count][hidden] { display: none; }
 .person-avatar { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 auto; border-radius: 50%; overflow: hidden; color: #fff; background: #604580; font-weight: 700; }

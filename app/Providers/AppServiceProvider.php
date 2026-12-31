@@ -21,6 +21,17 @@ class AppServiceProvider extends ServiceProvider
         PaymentProvider::class => MockPaymentProvider::class,
     ];
 
+    public function register(): void
+    {
+        // Windows cannot atomically replace a compiled view while a sibling reads it.
+        // Resolve the path at worker boot, never in the shared config cache.
+        if (PHP_OS_FAMILY === 'Windows' && PHP_SAPI === 'cli' && !$this->app->runningInConsole()) {
+            $config = $this->app['config'];
+            $base = $config->get('view.compiled') ?: storage_path('framework/views');
+            $config->set('view.compiled', $base.'/http-worker-'.getmypid());
+        }
+    }
+
     public function boot(): void
     {
         \Illuminate\Support\Facades\Auth::provider('signed-users', static fn ($app, $config) =>
@@ -33,7 +44,28 @@ class AppServiceProvider extends ServiceProvider
                         && in_array('mfa:'.\App\Services\StaffMfa::proof($token->tokenable), $token->abilities, true))));
 
         if (!$this->app->runningInConsole()) {
-            \Illuminate\Support\Facades\DB::listen(static function (\Illuminate\Database\Events\QueryExecuted $query) {
+            $monitor = app()->environment('local', 'testing');
+            if ($monitor) {
+                $this->app->terminating(static function () {
+                    [$queries, $databaseMs] = request()->attributes->get('_ramza_sql_stats', [0, 0.0]);
+                    $duration = (microtime(true) - request()->server('REQUEST_TIME_FLOAT', microtime(true))) * 1000;
+                    $peak = memory_get_peak_usage(true);
+                    if ($duration >= 500 || $queries >= 50 || $databaseMs >= 150 || $peak >= 64 * 1024 * 1024) {
+                        logger()->info('Request performance', [
+                            'route' => request()->route()?->getName(),
+                            'queries' => $queries, 'database_ms' => round($databaseMs, 1),
+                            'duration_ms' => round($duration, 1), 'peak_bytes' => $peak,
+                        ]);
+                    }
+                });
+            }
+            \Illuminate\Support\Facades\DB::listen(static function (\Illuminate\Database\Events\QueryExecuted $query) use ($monitor) {
+                if ($monitor) {
+                    // Octane keeps listeners alive across requests. Scope counters to this request.
+                    $attributes = request()->attributes;
+                    [$count, $elapsed] = $attributes->get('_ramza_sql_stats', [0, 0.0]);
+                    $attributes->set('_ramza_sql_stats', [$count + 1, $elapsed + $query->time]);
+                }
                 if ($query->time >= 150) {
                     // Never log bindings, raw SQL, user identifiers or request URLs.
                     logger()->warning('Slow database query', [
@@ -78,16 +110,31 @@ class AppServiceProvider extends ServiceProvider
         });
         RateLimiter::for('api-token', fn (Request $request) => Limit::perMinutes(2, 5)->by($request->ip()));
         RateLimiter::for('api-read', fn (Request $request) => Limit::perMinute(45)->by($request->user()->getAuthIdentifier()));
-        View::composer('layouts.partials.messages-button', function ($view) {
+        // The two header menus share a single user-specific snapshot for this request.
+        $latest = static function (string $userId) {
+            $attributes = request()->attributes;
+            $key = 'inbox.preview.'.$userId;
+            if (!$attributes->has($key)) {
+                $attributes->set($key, MarketplaceNotification::where('user_id', $userId)
+                    ->latest('id')->limit(5)->get());
+            }
+
+            return $attributes->get($key);
+        };
+        View::composer('layouts.partials.messages-button', function ($view) use ($latest) {
+            $id = auth()->id();
             $view->with('unreadChats', isset($view->getData()['unreadByThread'])
                 ? $view->getData()['unreadByThread']->count()
-                : MarketplaceNotification::unreadConversationCount(auth()->id()));
+                : ($latest($id)->isEmpty() ? 0 : MarketplaceNotification::unreadConversationCount($id)));
         });
-        View::composer('layouts.partials.notifications', function ($view) {
-            $inbox = MarketplaceNotification::where('user_id', auth()->id());
+        View::composer('layouts.partials.notifications', function ($view) use ($latest) {
+            $id = auth()->id();
+            $notifications = $latest($id);
             $view->with([
-                'notifications' => (clone $inbox)->latest('id')->limit(5)->get(),
-                'unread' => $inbox->whereNull('read_at')->count(),
+                'notifications' => $notifications,
+                'unread' => $notifications->count() < 5
+                    ? $notifications->whereNull('read_at')->count()
+                    : MarketplaceNotification::where('user_id', $id)->whereNull('read_at')->count(),
             ]);
         });
     }

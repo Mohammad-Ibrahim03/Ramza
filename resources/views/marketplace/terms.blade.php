@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Terms and policies')
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/policies.css') }}?v=cards4">
+<link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/policies.css', '?v=cards4') }}">
 @endpush
 
 @section('content')
@@ -196,5 +196,5 @@
         </div>
     </div>
 </div>
-<script defer src="{{ asset('js/policies.js') }}?v=current2"></script>
+<script defer src="{{ \App\Support\PageAsset::url('js/policies.js', '?v=current2') }}"></script>
 @endsection

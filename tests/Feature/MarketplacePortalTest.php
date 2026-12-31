@@ -80,9 +80,16 @@ class MarketplacePortalTest extends TestCase
             'image' => UploadedFile::fake()->image('label.png', 320, 240),
         ])->assertSessionDoesntHaveErrors()->assertRedirect();
         $item = PortfolioItem::where('title', 'Coffee label')->firstOrFail();
+        $preview = route('portfolio.media', $item).'?w=96';
+        if (function_exists('imagewebp')) {
+            $response = $this->get($preview)->assertOk()->assertHeader('Content-Type', 'image/webp');
+            $this->assertSame(96, getimagesize($response->baseResponse->getFile()->getPathname())[0]);
+            $this->assertTrue($response->headers->hasCacheControlDirective('no-store'));
+        }
         $this->get(route('portfolio.media', $item))->assertOk();
         $this->actingAs($this->user('martin'));
         $this->get(route('portfolio.media', $item))->assertNotFound();
+        $this->get($preview)->assertNotFound();
         $this->actingAs($freelancer);
         $this->patch(route('portfolio.visibility', $item))->assertRedirect();
         $this->get(route('portfolio.media', $item))->assertOk();

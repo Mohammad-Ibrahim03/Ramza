@@ -14,8 +14,9 @@
                 const start = performance.now();
                 function frame(now) {
                     const progress = Math.min(1, (now - start) / 650);
-                    target.textContent = progress === 1 ? original
+                    const value = progress === 1 ? original
                         : (target.dataset.countPrefix || '') + formatter.format(end * (1 - (1 - progress) ** 3));
+                    if (target.textContent !== value) target.textContent = value;
                     if (progress < 1) requestAnimationFrame(frame);
                 }
                 requestAnimationFrame(frame);

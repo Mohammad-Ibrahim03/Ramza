@@ -53,6 +53,7 @@ class ProjectWorkflow
                 return;
             }
             $this->requireState($project->status === 'awaiting_final_payment', 'Final payment is unavailable at this stage.');
+            $this->requireDeposit($project, $invoice);
             $this->move($project, 'released', $actor, [
                 'final_paid_at' => now(), 'released_at' => now(), 'objection_ends_at' => now()->addHours(24),
             ]);
@@ -176,6 +177,33 @@ class ProjectWorkflow
         });
     }
 
+    // Caller holds the project lock. Status alone cannot prove that funds arrived.
+    private function matchesInvoice(Project $project, Invoice $invoice, bool $fullyPaid): bool
+    {
+        $deposit = intdiv($invoice->client_total_cents + 1, 2);
+        $expected = ['deposit' => $deposit];
+        if ($fullyPaid) {
+            $expected['final'] = $invoice->client_total_cents - $deposit;
+        }
+        $payments = \App\Models\Payment::where('project_id', $project->id)
+            ->where('status', 'settled')->get(['kind', 'amount_cents', 'currency']);
+        foreach ($payments as $payment) {
+            if (($expected[$payment->kind] ?? null) !== (int) $payment->amount_cents
+                || strcasecmp($payment->currency, $invoice->currency) !== 0) {
+                return false;
+            }
+            unset($expected[$payment->kind]);
+        }
+
+        return $expected === [];
+    }
+
+    public function requireDeposit(Project $project, Invoice $invoice): void
+    {
+        $this->requireState($this->matchesInvoice($project, $invoice, false),
+            'The deposit could not be verified. Contact support before paying the balance.');
+    }
+
     public function expireObjection(string $id): void
     {
         DB::transaction(function () use ($id) {
@@ -185,8 +213,19 @@ class ProjectWorkflow
             }
             $invoice = Invoice::where('proposal_id', $project->proposal_id)->firstOrFail();
             $payout = $invoice->subtotal_cents - (int) round($invoice->subtotal_cents * $invoice->freelancer_fee_bps / 10000);
-            $this->ledger->record($project, 'commission', $this->ledger->held($project) - $payout);
+            if ($payout < 0 || $payout > $invoice->client_total_cents || !$this->matchesInvoice($project, $invoice, true)) {
+                if (\Illuminate\Support\Facades\Cache::add('settlement-warning:'.$id, true, now()->addHours(6))) {
+                    logger()->warning('Settlement deferred for reconciliation', [
+                        'project_id' => $id, 'expected_cents' => $invoice->client_total_cents,
+                        'held_cents' => $this->ledger->held($project),
+                    ]);
+                }
+
+                return;
+            }
+            $this->ledger->record($project, 'commission', $invoice->client_total_cents - $payout);
             $this->ledger->record($project, 'payout', $payout);
+            $this->requireState($this->ledger->held($project) === 0, 'The settlement could not be reconciled.');
             $this->complete($project, null, $project->delivered_at->lte($project->deadline_at) ? 50 : -60);
             $this->syncRating($project);
         });

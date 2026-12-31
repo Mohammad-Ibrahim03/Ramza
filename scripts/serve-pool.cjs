@@ -9,11 +9,47 @@ const port = Number(process.argv[2] || 8136);
 const php = process.argv[3] || 'php';
 const extensions = process.argv[4] === 'loaded' ? [] : ['-d', 'zend_extension=php_opcache.dll'];
 const parentPid = Number(process.argv[5]);
+// Bound memory usage. Only opt into a third scan slot with a local daemon.
+const deliveryWorkers = process.argv[8] === '3' ? 3 : 2;
 if (!Number.isInteger(port) || port < 1024 || port > 55000) throw Error('Invalid port');
 if (fs.existsSync('bootstrap/cache/config.php')) throw Error('Requires uncached local configuration');
 const children = [];
+const octane=process.argv[9]==="octane";
+let runtime,assetWorker;
+const browsingCount = octane ? 8 : Math.max(4, Math.min(12, require('node:os').availableParallelism?.() || require('node:os').cpus().length));
 const workers = [];
+// A private route snapshot per launch. Never clear the application's global cache.
+let routeFile;
+function prepareRoutes() {
+    if (process.env.APP_ROUTES_CACHE || fs.existsSync('bootstrap/cache/routes-v7.php')) return;
+    const file = 'bootstrap/cache/pool-routes-' + require('node:crypto').randomUUID() + '.php';
+    const invalidate = () => {
+        try { fs.unlinkSync(file); } catch (err) {
+            if (err.code !== 'ENOENT') console.warn('RAMZA | restart pool to reload routes');
+        }
+    };
+    try {
+        require('node:child_process').execFileSync(php, ['artisan','route:cache'], {
+            env: {...process.env, APP_ROUTES_CACHE:file}, windowsHide:true, stdio:'ignore', timeout:30000
+        });
+        if (!fs.existsSync(file)) return;
+        for (const source of ['routes','bootstrap/app.php','app/Providers']) {
+            fs.watch(source,{persistent:false},invalidate).on('error',invalidate);
+        }
+        routeFile = file;
+        process.once('exit',invalidate);
+    } catch {
+        invalidate();
+        console.warn('RAMZA | using uncached routes');
+    }
+}
 let scannerConfig;
+function backgroundPriority(child) {
+    if (process.platform !== 'win32' || !child.pid) return;
+    const os = require('node:os');
+    try { os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); }
+    catch { console.warn('RAMZA | keeping default background priority'); }
+}
 const uploads = [];
 const waiting = [];
 const deliveries = new Set();
@@ -52,11 +88,12 @@ async function startScanner(binary) {
         'Foreground yes','TCPSocket '+scanPort,'TCPAddr '+host,
         'DatabaseDirectory "'+path.join(dir,'database')+'"','TemporaryDirectory "'+scratch+'"',
         'EnableShutdownCommand no','EnableReloadCommand no','EnableStatsCommand no','EnableVersionCommand no',
-        'MaxThreads 2','MaxFileSize 100M','MaxScanSize 150M','StreamMaxLength 80M',
+        'MaxThreads '+deliveryWorkers,'MaxFileSize 100M','MaxScanSize 150M','StreamMaxLength 80M',
         'AlertExceedsMax yes','ConcurrentDatabaseReload no'
     ].join('\n')+'\n');
     const child = spawn(daemon,['--config-file='+file],{cwd:dir,windowsHide:true,stdio:['ignore','ignore','pipe']});
     children.push(child);
+    backgroundPriority(child);
     child.stderr.on('data',data=>console.warn('ClamAV:',data.toString().trim()));
     const cleanup = () => {
         for (const suffix of ['.ready','']) fs.rmSync(file+suffix,{force:true});
@@ -94,11 +131,19 @@ async function startWorker(index) {
     await listen(reservation, 0);
     const target = reservation.address().port;
     await new Promise(resolve => reservation.close(resolve));
-    const child = spawn(php, [...extensions,'-d','opcache.enable=1',
-        '-d','opcache.enable_cli=1','-d','opcache.validate_timestamps=1','-d','opcache.revalidate_freq=0',
+    // On Windows a concurrent Blade rename can fail while another PHP worker
+    // is reading the same compiled view. Keep only compiled views worker-local.
+    const viewEnv = routeFile ? { APP_ROUTES_CACHE: routeFile } : {};
+    if (process.platform === 'win32') {
+        const base = process.env.VIEW_COMPILED_PATH || path.resolve(process.env.LARAVEL_STORAGE_PATH || 'storage', 'framework/views');
+        viewEnv.VIEW_COMPILED_PATH = path.resolve(base, 'pool-' + port + '-' + index);
+        fs.mkdirSync(viewEnv.VIEW_COMPILED_PATH, {recursive:true});
+    }
+    const child = spawn(php, [...extensions,'-d','display_errors=0','-d','opcache.cache_id=pool'+port+'w'+index,'-d','opcache.enable=1',
+        '-d','opcache.enable_cli=1','-d','opcache.validate_timestamps=1','-d','opcache.revalidate_freq=2',
         '-S',host+':'+target,path.resolve('server.php')], {
         cwd:'public', windowsHide:true, stdio:'ignore',
-        env:{...process.env,RAMZA_LOCAL_CLAMD:scannerConfig || '',RAMZA_SESSION_BLOCK:'true',APP_URL:'http://'+host+':'+port}
+        env:{...process.env,...viewEnv,RAMZA_LOCAL_CLAMD:scannerConfig || '',RAMZA_SESSION_BLOCK:'true',APP_URL:'http://'+host+':'+port}
     });
     children.push(child);
     child.once('exit',()=>process.exit(1));
@@ -113,17 +158,23 @@ async function startWorker(index) {
 }
 let stopping = false;
 function startDeliveryWorker() {
-    const child = spawn(php, ['artisan','queue:work','database','--queue=deliveries','--sleep=1','--timeout=420','--tries=1'], {
+    const child = spawn(php, [...extensions,'artisan','queue:work','database','--queue=deliveries','--sleep=1','--timeout=420','--tries=1'], {
         windowsHide:true, stdio:['ignore','ignore','inherit'],
         env:{...process.env, RAMZA_LOCAL_CLAMD:scannerConfig || '', DB_QUEUE_RETRY_AFTER:'480', APP_URL:'http://'+host+':'+port}
     });
     children.push(child);
+    backgroundPriority(child);
     child.once('exit', () => {
         children.splice(children.indexOf(child), 1);
         if (!stopping) setTimeout(startDeliveryWorker, 2000);
     });
 }
-function stop(){stopping=true; for(const child of children) child.kill()}
+function stop(){stopping=true; for(const child of children) {
+    if(octane && child.pid && child.exitCode===null && child.spawnfile.endsWith('rr.exe')){
+        try{require('node:child_process').execFileSync('taskkill',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'})}catch{}
+    }
+    child.kill()
+}}
 process.on('exit',stop);
 process.on('SIGINT',()=>process.exit());
 process.on('SIGTERM',()=>process.exit());
@@ -131,13 +182,28 @@ if(process.send) process.on('disconnect',()=>process.exit());
 if (parentPid) setInterval(() => {
     try { process.kill(parentPid, 0); } catch { process.exit(); }
 }, 1000).unref();
+// A shared FIFO avoids pinning a request to a busy PHP process.
+const browsing = [];
 let cursor=0;
+function dispatchBrowsing(){
+    while (browsing.length) {
+        let tries = workers.length;
+        while (workers[cursor].active) {
+            if (--tries === 0) return;
+            cursor = (cursor + 1) % workers.length;
+        }
+        const next = browsing.shift();
+        const worker = workers[cursor];
+        cursor = (cursor + 1) % workers.length;
+        next(worker);
+    }
+}
 const server=http.createServer((req,res)=>{
     if(![host+':'+port,'localhost:'+port].includes(req.headers.host)||!req.url.startsWith('/')){
         res.writeHead(400);return res.end();
     }
     if(!workers.length || !uploads.length){res.writeHead(503);return res.end()}
-    // Leave all four interactive workers free during a scan. Requests for the
+    // Leave all interactive workers free during a scan. Requests for the
     // same locked session queue behind its upload, outside the other workers.
     // Older tabs use multipart sendBeacon on pagehide. Queuing a beacon behind
     // another user's scan would also pin the next navigation to that worker.
@@ -150,10 +216,17 @@ const server=http.createServer((req,res)=>{
     const session = known ? lane : cookies.find(v=>sessionName && v.startsWith(sessionName+'='));
     const issueLane = !known && !upload;
 
-    const min=Math.min(...workers.map(w=>w.active));
-    while(workers[cursor].active!==min) cursor=(cursor+1)%workers.length;
     const asset = (req.method==='GET' || req.method==='HEAD')
         && /^\/(?:css|js|studio|images|fonts)\//.test(pathname);
+    if (assetWorker && /^(GET|HEAD)$/.test(req.method)) {
+        if (pathname === '/favicon.ico') {
+            req.url = '/images/ramza-icon.png';
+            return forward(assetWorker);
+        }
+        if (/^\/(css|js|studio|images|fonts|demo-media|build|saha)\//.test(pathname)) {
+            return forward(assetWorker);
+        }
+    }
     if (upload || (!asset && uploading.has(session))) {
         if (waiting.length >= 12) {
             res.writeHead(429, {'Retry-After':'15','Connection':'close'});
@@ -189,14 +262,23 @@ const server=http.createServer((req,res)=>{
         dispatchUploads();
         return;
     }
-    forward(workers[cursor]);
-    cursor=(cursor+1)%workers.length;
+    if (browsing.length >= 256) {
+        res.writeHead(429, {'Retry-After':'2','Connection':'close'});
+        return res.end('Server busy');
+    }
+    const start = worker => forward(worker, dispatchBrowsing);
+    browsing.push(start);
+    res.once('close', () => {
+        const index = browsing.indexOf(start);
+        if (index >= 0) browsing.splice(index, 1);
+    });
+    dispatchBrowsing();
 
     function forward(worker, done) {
         worker.active++;
         const headers={...req.headers,connection:'close'};
         for(const name of ['proxy-authorization','proxy-connection','upgrade','keep-alive','expect']) delete headers[name];
-        const upstream=http.request({host,port:worker.target,path:req.url,method:req.method,headers,agent:false},reply=>{
+        const upstream=http.request({host,localAddress:req.socket.remoteAddress,port:worker.target,path:req.url,method:req.method,headers,agent:false},reply=>{
             const out={...reply.headers};
             if (issueLane && reply.headers['set-cookie']?.some(v=>v.startsWith(sessionName+'='))) {
                 out['set-cookie'] = [...reply.headers['set-cookie'],
@@ -227,18 +309,32 @@ const server=http.createServer((req,res)=>{
 });
 (async()=>{
     await listen(server,port);
+    if(octane)runtime=await require('./local-octane.cjs')({port,php,extensions,children,testing});
+    if (!testing && port === 8136 && process.env.RAMZA_WARM_VIEWS === '1') {
+        try {
+            require('node:child_process').execFileSync(php, ['scripts/warm-pool-views.php', String(browsingCount+2)],
+                {windowsHide:true, stdio:'inherit'});
+        } catch {
+            console.warn('RAMZA | falling back to on-demand Blade compilation');
+        }
+    }
+    if (process.env.RAMZA_POOL_ROUTES === '1') prepareRoutes();
     try {
         await startScanner(process.argv[6]);
     } catch (error) {
         console.warn('RAMZA | using standalone upload scanner:',error.message);
     }
-    const pool=await Promise.all([1,2,3,4,5,6].map(startWorker));
-    uploads.push(...pool.splice(4));
-    workers.push(...pool);
-    if (!testing || process.env.RAMZA_TEST_DELIVERIES === '1') {
-        startDeliveryWorker();
-        startDeliveryWorker();
+    const pool=await Promise.all(Array.from({length:browsingCount+2}, (_, i) => runtime && i<browsingCount ? {index:i+1,target:runtime.target,active:0} : startWorker(i+1)));
+    uploads.push(...pool.splice(browsingCount));
+    if (runtime) {
+        assetWorker = await startWorker(20);
+        runtime.background();
     }
-    console.log('RAMZA | 4 PHP workers + 2 upload workers | http://'+host+':'+port+' | Ctrl+C to stop');
+    workers.push(...pool);
+    const count = !testing || process.env.RAMZA_TEST_DELIVERIES === '1' ? (scannerConfig ? deliveryWorkers : 2) : 0;
+    if (count) {
+        for (let i = 0; i < count; i++) startDeliveryWorker();
+    }
+    console.log('RAMZA | '+browsingCount+(runtime?' Octane':' PHP')+' workers + 2 upload workers + '+count+' delivery workers | http://'+host+':'+port+' | Ctrl+C to stop');
     if(process.send)process.send('ready');
 })().catch(e=>{console.error(e.message);process.exit(1)});

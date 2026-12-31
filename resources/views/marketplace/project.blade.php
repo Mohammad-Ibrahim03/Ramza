@@ -4,9 +4,9 @@
 
 @section('content')
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/project-proof.css') }}?v=6">
+<link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/project-proof.css', '?v=6') }}">
 @if($project->canReview() || $project->status === 'disputed' || !$invoice)
-    <link rel="stylesheet" href="{{ asset('css/project-final.css') }}">
+    <link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/project-final.css') }}">
 @endif
 @endpush
 <div class="project-desk">
@@ -46,8 +46,8 @@
         @if($project->status === 'in_progress' && auth()->id() === $project->freelancer_id)
             <form class="form-grid" method="POST" enctype="multipart/form-data" action="{{ route('projects.deliver', $project) }}">@csrf
                 <div data-pending-delivery @if(!$pendingDelivery) hidden @endif>
-                    <strong data-inline-stage>Checking your delivery</strong>
-                    <p class="mt-2">Your files are being checked. You can leave this page. We’ll notify you when the check finishes.</p>
+                    <strong data-inline-stage>{{ $deliveryStage === 'queued' ? 'Upload received · Waiting for a security check' : 'Checking your delivery' }}</strong>
+                    <p class="mt-2">Your files are private. You can leave this page. We’ll notify you when the check finishes.</p>
                     <button class="btn btn-primary" type="button" data-view-delivery>View progress</button>
                 </div>
                 <fieldset data-delivery-fields class="form-grid p-0 m-0 border-0" @if($pendingDelivery) hidden disabled @endif>
@@ -94,7 +94,7 @@
     </section>
 </div>
 @if($project->status === 'in_progress' && auth()->id() === $project->freelancer_id)
-    <script src="{{ asset('js/delivery-checklist.js') }}?v=6" defer></script>
+    <script src="{{ \App\Support\PageAsset::url('js/delivery-checklist.js', '?v=7') }}" defer></script>
 @endif
 @include('marketplace.partials.project-contract',['paymentsOnly'=>true])
 @include('marketplace.partials.project-support')

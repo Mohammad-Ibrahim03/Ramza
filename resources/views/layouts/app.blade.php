@@ -4,27 +4,33 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <script defer src="{{ asset('js/form-drafts.js') }}?v=reload3" data-session="{{ hash_hmac('sha256', session()->getId().'|'.auth()->id(), config('app.key')) }}" data-confirmed="{{ session('confirmed_draft') }}"></script>
+    <script defer src="{{ \App\Support\PageAsset::url('js/form-drafts.js', '?v=reload3') }}" data-session="{{ hash_hmac('sha256', session()->getId().'|'.auth()->id(), config('app.key')) }}" data-confirmed="{{ session('confirmed_draft') }}"></script>
+    @auth
+        @foreach(['/members/' => 'member', '/@' => 'profile', '/talent/' => 'profile', '/jobs/' => 'job-opening', '/workspace/calendar' => 'project-calendar', '/workspace/cv-lab' => 'cv-lab', '/projects/' => 'project-proof'] as $prefix => $style)
+            <meta data-route-style="{{ $prefix }}" content="{{ \App\Support\PageAsset::url('css/'.$style.'.css') }}">
+        @endforeach
+    @endauth
     <meta name="theme-color" content="#11101b">
-    <script src="{{ asset('js/theme.js') }}?v=site-wave-2"></script>
+    <script src="{{ \App\Support\PageAsset::url('js/theme.js', '?v=site-wave-2') }}"></script>
     @include('layouts.partials.seo')
     <link rel="icon" type="image/png" sizes="96x96" href="{{ asset('images/ramza-icon.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/ramza-icon.png') }}">
     @if(file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
         @vite(['resources/sass/app.scss', 'resources/js/app.js'])
     @else
-        <link rel="stylesheet" href="{{ asset('css/bootstrap-5.3.3.min.css') }}" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+        <link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/bootstrap-5.3.3.min.css') }}" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
     @endif
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Bricolage+Grotesque:wght@500;600;700;800&amp;display=swap">
-    <link rel="stylesheet" href="{{ asset('css/sanaa.css') }}?v=cookies2">
-    <link rel="stylesheet" href="{{ asset('css/marketplace.css') }}?v=transparent-wordmark">
-    <link rel="stylesheet" href="{{ asset('css/experience.css') }}?v=membership-icons">
-    <link rel="stylesheet" href="{{ asset('css/operations.css') }}?v=chat-company5">
-    <link rel="stylesheet" href="{{ asset('css/scroll-reveal.css') }}">
+    <link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/sanaa.css', '?v=cookies2') }}">
+    <link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/marketplace.css', '?v=transparent-wordmark') }}">
+    <link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/experience.css', '?v=membership-icons') }}">
+    <link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/operations.css', '?v=chat-company5') }}">
+    <link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/scroll-reveal.css') }}">
     @hasSection('admin-glass')
-        <link rel="stylesheet" href="{{ asset('css/admin-glass.css') }}?v=job-title2">
+        <link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/admin-glass.css', '?v=job-title2') }}">
     @endif
-    @if(request()->routeIs('talent.show','talent.short'))<link rel="stylesheet" href="{{ asset('css/profile.css') }}?v=portfolio-picker-colors">@endif
+    @if(request()->routeIs('talent.show','talent.short'))<link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/profile.css', '?v=portfolio-picker-colors') }}">@endif
     @php
         $freelancerShell = auth()->user()?->role === 'freelancer' && request()->routeIs(
             'home', 'workspace.projects', 'cv-lab.*', 'calendar.*', 'portfolio.edit', 'portfolio.create', 'blocks.edit', 'conversations.*', 'jobs.*',
@@ -32,38 +38,42 @@
         );
     @endphp
     @if($freelancerShell)
-        <link rel="stylesheet" href="{{ asset('css/freelancer-workspace.css') }}?v=add-work5">
-        <link rel="stylesheet" href="{{ asset('css/project-pulse.css') }}?v=assistant-icon">
-        <script src="{{ asset('js/project-pulse.js') }}?v=pulse-draft" defer></script>
+        <link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/freelancer-workspace.css', '?v=add-work5') }}">
+        <link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/project-pulse.css', '?v=assistant-icon') }}">
+        <script src="{{ \App\Support\PageAsset::url('js/project-pulse.js', '?v=pulse-draft') }}" defer></script>
     @endif
     @if(auth()->check())
-        <link rel="stylesheet" href="{{ asset('css/workspace-loading.css') }}">
-        <script src="{{ asset('js/workspace-loading.js') }}" defer></script>
-        <script src="{{ asset('js/record-layout.js') }}" defer></script>
+        <link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/workspace-loading.css') }}">
+        <script src="{{ \App\Support\PageAsset::url('js/workspace-loading.js') }}" defer></script>
+        @if(request()->routeIs('home','workspace.projects','admin.*','support.*'))
+            <script src="{{ \App\Support\PageAsset::url('js/record-layout.js') }}" defer></script>
+        @endif
     @endif
     @stack('styles')
-    <link rel="stylesheet" href="{{ asset('css/theme.css') }}?v=site-wave-2">
-    <script src="{{ asset('js/local-time.js') }}?v=account-timezone" defer></script>
+    <link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/theme.css', '?v=site-wave-2') }}">
+    <script src="{{ \App\Support\PageAsset::url('js/local-time.js', '?v=account-timezone') }}" defer></script>
     @auth
-        <script defer src="{{ asset('js/workspace-display.js') }}?v=menu-dialog-1" data-owner="{{ hash('sha256', auth()->id()) }}"></script>
+        <script defer src="{{ \App\Support\PageAsset::url('js/workspace-display.js', '?v=menu-dialog-1') }}" data-owner="{{ hash('sha256', auth()->id()) }}"></script>
     @endauth
-    <script src="{{ asset('js/interface.js') }}?v=dialogs5" defer></script>
-    <script src="{{ asset('js/return-position.js') }}" defer></script>
-    <script src="{{ asset('js/money-inputs.js') }}" defer></script>
+    <script src="{{ \App\Support\PageAsset::url('js/interface.js', '?v=dialogs5') }}" defer></script>
+    <script src="{{ \App\Support\PageAsset::url('js/return-position.js') }}" defer></script>
     @auth
-        <script src="{{ asset('js/inbox-updates.js') }}?v=inbox-timeline2" defer data-inbox-url="{{ route('notifications.summary') }}"></script>
+        <script src="{{ \App\Support\PageAsset::url('js/money-inputs.js') }}" defer></script>
+    @endauth
+    @auth
+        <script src="{{ \App\Support\PageAsset::url('js/inbox-updates.js', '?v=inbox-timeline3') }}" defer data-inbox-url="{{ route('notifications.summary') }}"></script>
     @endauth
     @if(request()->routeIs('conversations.index', 'conversations.show'))
-        <script src="{{ asset('js/chat-threads.js') }}?v=restore1group" defer></script>
+        <script src="{{ \App\Support\PageAsset::url('js/chat-threads.js', '?v=restore1group') }}" defer></script>
     @endif
-    <script src="{{ asset('js/scroll-reveal.js') }}" defer></script>
-    <link rel="stylesheet" href="{{ asset('css/request-feedback.css') }}?v=birds6">
-    <script src="{{ asset('js/request-feedback.js') }}" defer></script>
+    <script src="{{ \App\Support\PageAsset::url('js/scroll-reveal.js') }}" defer></script>
+    <link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/request-feedback.css', '?v=birds6') }}">
+    <script src="{{ \App\Support\PageAsset::url('js/request-feedback.js') }}" defer></script>
     @if(auth()->user()?->role === 'client' && request()->routeIs('talent.index','talent.show','talent.short','conversations.show'))
-        <script defer src="{{ asset('js/talent-draft.js') }}"></script>
+        <script defer src="{{ \App\Support\PageAsset::url('js/talent-draft.js') }}"></script>
     @endif
-    <link rel="stylesheet" href="{{ asset('css/responsive-records.css') }}">
-    <script src="{{ asset('js/responsive-records.js') }}" defer></script>
+    <link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/responsive-records.css') }}">
+    <script src="{{ \App\Support\PageAsset::url('js/responsive-records.js') }}" defer></script>
 </head>
 @php
     $viewer = auth()->user();
@@ -147,7 +157,7 @@
             <button type="button" class="btn btn-primary" data-choice="yes">Allow analytics</button>
         </div>
     </aside>
-    <script src="{{ asset('js/analytics.js') }}?v=events7" defer data-endpoint="{{ route('analytics.store') }}"></script>
+    <script src="{{ \App\Support\PageAsset::url('js/analytics.js', '?v=events7') }}" defer data-endpoint="{{ route('analytics.store') }}"></script>
 @endif
 </body>
 </html>

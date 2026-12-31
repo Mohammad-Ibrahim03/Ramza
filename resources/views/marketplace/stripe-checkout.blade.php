@@ -3,9 +3,9 @@
 @section('title', 'Checkout')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/stripe-checkout.css') }}?v=payment-summary">
+    <link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/stripe-checkout.css', '?v=payment-summary') }}">
     <script src="https://js.stripe.com/clover/stripe.js" defer></script>
-    <script src="{{ asset('js/stripe-checkout.js') }}?v=progress2" defer></script>
+    <script src="{{ \App\Support\PageAsset::url('js/stripe-checkout.js', '?v=progress2') }}" defer></script>
 @endpush
 
 @section('content')

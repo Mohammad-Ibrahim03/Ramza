@@ -2,7 +2,7 @@
 
 @section('title', 'Project calendar')
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/project-calendar.css') }}?v=calendar-contrast">
+    <link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/project-calendar.css', '?v=calendar-contrast') }}">
 @endpush
 
 @section('content')

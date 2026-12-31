@@ -61,6 +61,8 @@
         return String(row[key]).replaceAll('_', ' ');
     }
 
+    let rendered = new Map();
+    let renderedModule;
     async function load(page = 1, message) {
         activeLoad?.abort();
         const pending = new AbortController();
@@ -69,7 +71,8 @@
         const schema = schemas[selected];
         find('status').textContent = 'Loading records…';
         resultTable.hidden = true;
-        find('cards').replaceChildren();
+        const cards = find('cards');
+        cards.replaceChildren();
         find('skeleton').hidden = false;
         find('pagination').hidden = true;
         const create = find('create');
@@ -85,6 +88,8 @@
             currentPage = data.current_page;
             const head = resultTable.tHead;
             const body = resultTable.tBodies[0];
+            const nextRows = new Map();
+            if (selected !== renderedModule) rendered.clear();
             head.replaceChildren();
             body.replaceChildren();
             const header = head.insertRow();
@@ -95,6 +100,14 @@
                 header.append(th);
             });
             data.data.forEach((row) => {
+                const signature = JSON.stringify(row);
+                const existing = rendered.get(signature);
+                if (existing) {
+                    body.append(existing.tr);
+                    cards.append(existing.card);
+                    nextRows.set(signature, existing);
+                    return;
+                }
                 const tr = body.insertRow();
                 Object.keys(schema.columns).forEach((key) => { tr.insertCell().textContent = valueFor(row, key); });
                 function actions() {
@@ -119,8 +132,11 @@
                     fields.append(term, value);
                 }
                 card.append(fields, actions());
-                find('cards').append(card);
+                cards.append(card);
+                nextRows.set(signature, {tr, card});
             });
+            rendered = nextRows;
+            renderedModule = selected;
             resultTable.hidden = !data.data.length;
             find('pagination').hidden = data.last_page <= 1;
             find('page').textContent = `Page ${data.current_page} of ${data.last_page}`;

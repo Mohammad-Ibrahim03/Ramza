@@ -8,8 +8,8 @@
     </div>
     <div class="agreement-copy">
     <h3>Agreed scope</h3>
-    <ul>@foreach(data_get($invoice?->terms_snapshot, 'requirements', $proposal->requirements) as $requirement)
-        <li class="message">{{ $requirement['task'] ?? '' }}</li>
+    <ul>@foreach(\Illuminate\Support\Arr::wrap(data_get($invoice?->terms_snapshot, 'requirements', $proposal->requirements)) as $requirement)
+        <li class="message">{{ is_string($requirement) ? $requirement : ($requirement['task'] ?? '') }}</li>
     @endforeach</ul>
     @if(data_get($invoice?->terms_snapshot, 'agreement'))
     <h3>Accepted terms</h3>

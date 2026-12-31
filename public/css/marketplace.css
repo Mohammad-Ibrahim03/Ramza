@@ -257,3 +257,10 @@ button.round-arrow:hover { background: #4a3564; }
     .landing-brand { font-size: 1.45rem; }
     .landing-nav-cta { gap: .35rem; padding-inline-start: .55rem; }
 }
+
+[data-member-gallery] [data-loading] { min-height: 1.6em; }
+[data-review-list-status][aria-busy="true"]::after,
+[data-member-gallery] [data-loading][aria-busy="true"]::after {
+    content: ""; display: block; height: 3.5rem; margin-top: .5rem; border-radius: .85rem;
+    background: linear-gradient(90deg, #a472d526, #a472d510, #a472d526);
+}

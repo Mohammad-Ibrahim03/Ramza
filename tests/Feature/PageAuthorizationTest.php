@@ -177,7 +177,7 @@ class PageAuthorizationTest extends TestCase
         $client = User::factory()->create();
         $admin = User::factory()->admin()->create();
         Storage::disk('local')->put('account-avatars/'.$client->id, 'avatar');
-        Storage::disk('local')->put('ads/scheduled.jpg', 'ad image');
+        Storage::disk('local')->put('ads/scheduled.jpg', file_get_contents(database_path('seeders/fixtures/ads/architecture.webp')));
         $ad = LandingAd::create([
             'title' => 'Scheduled workshop',
             'sponsor_name' => 'Training Studio',
@@ -193,7 +193,15 @@ class PageAuthorizationTest extends TestCase
         $this->get($image)->assertNotFound();
         $this->actingAs($client)->get($avatar)->assertOk();
         $this->get($image)->assertNotFound();
+        $this->get($image.'?w=360')->assertNotFound();
         $this->actingAs($admin)->get($image)->assertOk();
+        if (function_exists('imagewebp')) {
+            $preview = $this->get($image.'?w=360')->assertOk()->assertHeader('Content-Type', 'image/webp');
+            $this->assertTrue($preview->headers->hasCacheControlDirective('no-store'));
+            $this->assertSame(360, getimagesize($preview->baseResponse->getFile()->getPathname())[0]);
+            $this->actingAs($client)->get($image.'?w=360')->assertNotFound();
+            $this->actingAs($admin);
+        }
         $admin->forceFill(['is_active' => false])->save();
         $this->get($avatar)->assertNotFound();
         $this->get($image)->assertNotFound();

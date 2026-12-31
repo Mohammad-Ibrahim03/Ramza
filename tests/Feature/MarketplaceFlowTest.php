@@ -1192,6 +1192,44 @@ class MarketplaceFlowTest extends TestCase
         $this->assertSame($old, $snapshot());
     }
 
+    public function test_maintenance_skips_unfunded_release_and_settles_valid_project_once(): void
+    {
+        $copy = $this->proposal()->replicate();
+        $copy->save();
+        $first = $this->approve();
+        $this->post(route('proposals.approve', $copy), [
+            'agreement' => '1', 'agreement_text' => 'I agree',
+        ])->assertSessionDoesntHaveErrors();
+        $second = Project::where('proposal_id', $copy->id)->firstOrFail();
+        $flow = app(\App\Services\ProjectWorkflow::class);
+        [$bad, $good] = strcmp($first->id, $second->id) < 0 ? [$first, $second] : [$second, $first];
+        $flow->pay($good->id, $good->client_id, 'deposit');
+        $flow->deliver($good->id, $good->freelancer_id, ['file_url' => 'demo.pdf', 'sha256' => str_repeat('a', 64)]);
+        $flow->pay($good->id, $good->client_id, 'final');
+        Project::whereKey($bad->id)->update(['status' => 'released', 'delivered_at' => now(),
+            'released_at' => now(), 'final_paid_at' => now(), 'objection_ends_at' => now()->addDay()]);
+        $payments = \App\Models\Payment::where('project_id', $bad->id);
+        $total = \App\Models\Invoice::where('proposal_id', $bad->proposal_id)->value('client_total_cents');
+        app(\App\Services\PaymentLedger::class)->record($bad, 'final', intdiv($total, 2));
+        $this->travel(25)->hours();
+        $this->artisan('marketplace:maintain')->assertSuccessful();
+        $this->artisan('marketplace:maintain')->assertSuccessful();
+        $this->assertSame('released', $bad->fresh()->status);
+        $this->assertSame(1, $payments->count());
+        $this->assertSame('completed', $good->fresh()->status);
+        $this->assertSame(4, \App\Models\Payment::where('project_id', $good->id)->count());
+        $this->assertSame(0, app(\App\Services\PaymentLedger::class)->held($good));
+    }
+
+    public function test_final_payment_requires_settled_deposit(): void
+    {
+        $project = $this->approve();
+        $flow = app(\App\Services\ProjectWorkflow::class);
+        Project::whereKey($project->id)->update(['status' => 'awaiting_final_payment', 'delivered_at' => now()]);
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $flow->pay($project->id, $project->client_id, 'final');
+    }
+
     private function approve(): Project
     {
         $proposal = $this->proposal();

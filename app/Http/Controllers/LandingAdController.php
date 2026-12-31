@@ -101,6 +101,11 @@ class LandingAdController extends Controller
         $disk = Storage::disk('local');
         abort_unless($ad->image_path && $disk->exists($ad->image_path), 404);
 
+        if (in_array($request->query('w'), ['360', '720'], true)
+            && ($thumb = \App\Support\ResponsiveImage::file($disk->path($ad->image_path), (int) $request->query('w')))) {
+            return response()->file($thumb, ['Content-Type' => 'image/webp', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        }
+
         return $disk->response($ad->image_path, headers: ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 

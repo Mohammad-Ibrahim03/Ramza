@@ -82,6 +82,10 @@ document.querySelectorAll('[data-sponsored-slider]').forEach((slider) => {
             image.className = slot.className;
             image.alt = '';
             image.decoding = 'async';
+            image.loading = 'lazy';
+            image.fetchPriority = 'low';
+            image.sizes = '(max-width: 600px) 85vw, 360px';
+            image.srcset = [360, 720].map(width => slot.dataset.sponsorSrc + '?w=' + width + ' ' + width + 'w').join(', ');
             image.src = slot.dataset.sponsorSrc;
             slot.replaceWith(image);
         });

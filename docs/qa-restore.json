@@ -1,0 +1,18 @@
+{
+  "scope": "QA schema and private delivery files",
+  "algorithm": "AES-256-GCM temporary encrypted snapshot, SHA-256 file audit",
+  "sqlBytes": 575373,
+  "backupMs": 15890,
+  "identicalStableTables": 35,
+  "sourceStableTables": 35,
+  "differentTables": [],
+  "baseTables": 40,
+  "triggers": 11,
+  "views": 1,
+  "foreignKeyOrphans": 0,
+  "restoredFiles": 107,
+  "missingOnSource": 2,
+  "mismatchingDigests": 0,
+  "restoreMs": 38867,
+  "payments": 5
+}

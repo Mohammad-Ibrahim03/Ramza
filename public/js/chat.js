@@ -228,7 +228,7 @@ if (composer && chatTranscript && feedback) {
         chatTranscript.insertBefore(bubble, anchor);
         if (nearBottom) chatTranscript.scrollTop = chatTranscript.scrollHeight;
         if (historical) return;
-        if (message.sent) document.querySelector('.chat-thread[aria-current="page"]')?.classList.remove('awaiting-reply');
+
         chatTranscript.dispatchEvent(new Event('chat:message-added'));
         document.dispatchEvent(new CustomEvent('ramza:thread-message', { detail: message }));
     }

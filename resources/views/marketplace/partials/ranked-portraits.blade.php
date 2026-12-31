@@ -31,7 +31,7 @@
         @forelse($rankedGroups->get($key, []) as $person)
             <a class="portrait-link" data-skills="{{ $person->serviceIds->join(' ') }}" href="{{ \App\Support\ProfileUrl::to($person->user_id) }}" data-profile-impression="{{ $person->user_id }}">
                 @if($person->avatar)
-                    <img loading="lazy" src="{{ $person->avatar }}" alt="" width="480" height="640">
+                    <img loading="lazy" @if($variants = \App\Support\ResponsiveImage::srcset($person->avatar, [360,720])) srcset="{{ $variants }}" sizes="(max-width: 600px) 70vw, 480px" @endif decoding="async" src="{{ $person->avatar }}" alt="" width="480" height="640">
                 @else
                     <span aria-hidden="true" class="portrait-letters" style="{{ $person->gradient ?? '' }}">{{ str($person->full_name)->explode(' ')->filter()->take(2)->map(fn ($part) => mb_substr($part,0,1))->implode('') }}</span>
                 @endif

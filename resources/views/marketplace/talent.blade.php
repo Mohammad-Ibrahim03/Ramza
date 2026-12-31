@@ -4,7 +4,7 @@
 @section('main-class', 'container page-content talent-directory')
 
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/talent-directory.css') }}?v=original-colours">
+<link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/talent-directory.css', '?v=original-colours') }}">
 @endpush
 @php \App\Support\ProfileUrl::preload($talent->getCollection()->pluck('user_id')); @endphp
 @section('content')

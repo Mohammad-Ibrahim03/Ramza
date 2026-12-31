@@ -1,8 +1,8 @@
 @extends('layouts.app')
 @section('title', $company?->company_name ?? $account->full_name)
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/member.css') }}?v=gallery7">
-<script defer src="{{ asset('js/member-gallery.js') }}?v=6"></script>
+<link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/member.css', '?v=gallery7') }}">
+<script defer src="{{ \App\Support\PageAsset::url('js/member-gallery.js', '?v=7') }}"></script>
 @endpush
 @section('content')
 @php
@@ -17,11 +17,11 @@
 <div class="buyer-page">
 <header class="panel member-card">
     <div class="member-cover" data-brand="{{ $paid ? ($details['brand'] ?? 'classic') : 'classic' }}">
-        @if($cover)<img src="{{ $cover }}" alt="">@endif
+        @if($cover)<img @if($variants = \App\Support\ResponsiveImage::srcset($cover, [360,720,1440])) srcset="{{ $variants }}" sizes="100vw" @endif decoding="async" src="{{ $cover }}" alt="">@endif
     </div>
     <div class="member-identity">
         <div class="member-portrait"><span class="person-avatar" style="{{ \App\Support\DisplayPreferences::gradient($account) }}">
-            @if($portrait)<img src="{{ $portrait }}" alt="">@else{{ str($name)->explode(' ')->filter()->take(2)->map(fn($word)=>mb_substr($word,0,1))->implode('') }}@endif
+            @if($portrait)<img @if($variants = \App\Support\ResponsiveImage::srcset($portrait, [192,360])) srcset="{{ $variants }}" sizes="150px" @endif decoding="async" src="{{ $portrait }}" alt="">@else{{ str($name)->explode(' ')->filter()->take(2)->map(fn($word)=>mb_substr($word,0,1))->implode('') }}@endif
         </span></div>
         <div class="buyer-name"><p class="eyebrow">{{ $company ? 'Company' : 'Individual client' }}</p>
             <h1>{{ $name }}</h1>

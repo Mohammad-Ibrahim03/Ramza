@@ -4,6 +4,7 @@ use Illuminate\Support\Str;
 
 return [
     // Opt in for concurrent local workers sharing a session and lock store.
+    'block_store' => env('SESSION_BLOCK_STORE') === 'redis' ? 'redis' : null,
     'block' => env('RAMZA_SESSION_BLOCK', false),
     'block_lock_seconds' => 180,
     'block_wait_seconds' => 30,

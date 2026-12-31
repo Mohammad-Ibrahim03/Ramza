@@ -60,7 +60,7 @@ if (allReviews) {
     let trigger = sentinel;
     const observer = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
         if (allReviews.open && entries.some((entry) => entry.target === trigger && entry.isIntersecting)) loadReviews();
-    }, { root: allReviews, rootMargin: '0px 0px 80px 0px' }) : null;
+    }, { root: allReviews, rootMargin: navigator.connection?.saveData ? '0px' : '0px 0px 320px 0px' }) : null;
     let next = endpoint;
     let loaded = 0;
     let pending;
@@ -71,6 +71,7 @@ if (allReviews) {
         pending = request;
         observer?.disconnect();
         more.disabled = true;
+        status.setAttribute('aria-busy', 'true');
         status.textContent = 'Loading reviews…';
         try {
             const response = await fetch(next, { headers: { Accept: 'application/json' }, signal: request.signal });
@@ -96,6 +97,7 @@ if (allReviews) {
             more.hidden = false;
         } finally {
             if (pending === request) {
+                status.removeAttribute('aria-busy');
                 pending = undefined;
                 more.disabled = false;
             }
@@ -120,7 +122,15 @@ if (allReviews) {
         if (!loaded) loadReviews();
         else if (next && more.hidden) observer?.observe(trigger);
     });
-    allReviews.addEventListener('close', () => observer?.disconnect());
+    allReviews.addEventListener('close', () => {
+        observer?.disconnect();
+        if (!pending) return;
+        pending.abort();
+        pending = undefined;
+        more.disabled = false;
+        status.removeAttribute('aria-busy');
+        status.textContent = '';
+    });
     more.addEventListener('click', loadReviews);
 }
 

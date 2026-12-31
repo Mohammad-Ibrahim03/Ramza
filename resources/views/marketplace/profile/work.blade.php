@@ -1,6 +1,6 @@
 @include('marketplace.work.assets')
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/project-story.css') }}?v=layout2">
+<link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/project-story.css', '?v=layout2') }}">
 @endpush
 @php
     $portfolioUrl = \App\Support\ProfileUrl::to([$user->id, 'section'=>'portfolio', 'layout'=>$display, 'page'=>max(1,request()->integer('page',1))]);

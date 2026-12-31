@@ -10,6 +10,12 @@
 .stripe-order-total { border-top: 1px solid #e4c7ff35; }
 .stripe-checkout-card { background: #21182b; }
 .stripe-checkout-card h2 { margin-bottom: 1rem; }
+.stripe-checkout-card [data-stripe-form] {
+    box-sizing: border-box;
+    min-width: 0;
+    padding: clamp(.75rem, 2vw, 1.5rem);
+}
+.stripe-checkout-card [data-stripe-status] { margin: 0; }
 .stripe-checkout-card [data-stripe-status]:empty { display: none; }
 @media (max-width: 760px) {
     .stripe-checkout { grid-template-columns: minmax(0, 1fr); }

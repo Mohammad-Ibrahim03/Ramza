@@ -2,7 +2,7 @@
 
 @section('title', 'Job opening')
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/job-opening.css') }}?v=6">
+<link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/job-opening.css', '?v=6') }}">
 @endpush
 
 @section('content')

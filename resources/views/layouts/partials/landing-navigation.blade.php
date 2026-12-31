@@ -18,7 +18,7 @@
                     @include('layouts.partials.nav-link', ['destination' => 'admin.index', 'activeOn' => ['admin.*'], 'label' => 'Workspace', 'icon' => ''])
                 @else
                     @include('layouts.partials.nav-link', ['destination' => 'home', 'activeOn' => ['home', 'projects.*', 'proposals.*', 'support.*', 'tickets.*', 'calendar.*'], 'label' => 'Workspace', 'icon' => ''])
-                    @if(auth()->user()?->canBrowseJobs())
+                    @if($viewer?->canBrowseJobs())
                         @include('layouts.partials.nav-link', ['destination' => 'jobs.index', 'activeOn' => ['jobs.*'], 'label' => 'Jobs', 'icon' => ''])
                     @endif
                     @include('layouts.partials.nav-link', ['destination' => 'subscriptions.index', 'activeOn' => ['subscriptions.*'], 'label' => 'Plans', 'icon' => ''])
@@ -43,7 +43,7 @@
                 </summary>
                 <div class="nav-account-menu">
                     @include('layouts.partials.theme-switch', ['inMenu' => true])
-                    @include('layouts.partials.profile-link', ['viewer' => auth()->user()])
+                    @include('layouts.partials.profile-link', ['viewer' => $viewer])
                     @if($viewer->role === 'freelancer')
                         <a href="{{ route('portfolio.edit') }}" @if(request()->routeIs('portfolio.edit')) aria-current="page" @endif>@include('layouts.partials.icon', ['icon' => 'workspace']) My work</a>
                     @endif

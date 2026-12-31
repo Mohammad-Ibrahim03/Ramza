@@ -108,8 +108,20 @@ final class TalentDirectory
                     'matches' => $matches->map(fn ($person, $index) => ['freelancer_id' => $person->user_id, 'score' => $person->score, 'position' => $index + 1])->all()]);
             }
         } else {
-            $talent = $query->orderByDesc(($data['sort'] ?? 'rank') === 'rating' ? 'rating_avg' : 'rank_score')
-                ->orderBy('user_id')->paginate(self::RESULTS_PER_PAGE)->withQueryString();
+            $query->orderByDesc(($data['sort'] ?? 'rank') === 'rating' ? 'rating_avg' : 'rank_score')
+                ->orderBy('user_id');
+            if ($page === 1) {
+                // One look-ahead row tells us when the first page is the entire result.
+                $rows = (clone $query)->limit(self::RESULTS_PER_PAGE + 1)->get();
+                $total = $rows->count() > self::RESULTS_PER_PAGE
+                    ? $query->getCountForPagination()
+                    : $rows->count();
+                $talent = new LengthAwarePaginator($rows->take(self::RESULTS_PER_PAGE), $total,
+                    self::RESULTS_PER_PAGE, $page, ['path' => $path]);
+            } else {
+                $talent = $query->paginate(self::RESULTS_PER_PAGE, ['*'], 'page', $page);
+            }
+            $talent->withQueryString();
         }
 
         abort_if($page > $talent->lastPage(), 404);

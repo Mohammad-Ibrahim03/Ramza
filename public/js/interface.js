@@ -316,6 +316,7 @@ function bindResultSearch(form, output, search) {
         return url;
     };
     let applied = address().href;
+
     function cancel() {
         clearTimeout(timer);
         active?.abort();
@@ -444,3 +445,38 @@ function bindWorkspaceFilters(root) {
 }
 bindWorkspaceFilters(document);
 document.addEventListener('ramza:workspace-loaded', (event) => bindWorkspaceFilters(event.detail));
+
+// Prefetch public CSS only. Never request the linked HTML, API or account data.
+(() => {
+    if (navigator.connection?.saveData || /2g/.test(navigator.connection?.effectiveType || '')) return;
+    const requested = new Set(Array.from(document.querySelectorAll('link[rel="stylesheet"]'), link => link.href));
+    const styles = Array.from(document.querySelectorAll('meta[data-route-style]'));
+    let timer;
+    function schedule(event) {
+        const anchor = event.target.closest?.('a[href]');
+        if (!anchor || anchor.contains(event.relatedTarget) || anchor.origin !== location.origin) return;
+        clearTimeout(timer);
+        const target = styles.find(item => anchor.pathname.startsWith(item.dataset.routeStyle));
+        const resource = anchor.dataset.directoryStyle || target?.content;
+        if (!resource) return;
+        const url = new URL(resource, location.href);
+        if (url.origin !== location.origin || !/^\/css\/(talent-directory|member|profile|job-opening|project-calendar|cv-lab|project-proof)\.css$/.test(url.pathname)) return;
+        timer = setTimeout(() => {
+            if (requested.has(url.href)) return;
+            requested.add(url.href);
+            const link = document.createElement('link');
+            link.rel = 'prefetch';
+            link.as = 'style';
+            link.href = url.href;
+            document.head.append(link);
+        }, 180);
+    }
+    function cancel(event) {
+        const anchor = event.target.closest?.('a[href]');
+        if (anchor && !anchor.contains(event.relatedTarget)) clearTimeout(timer);
+    }
+    document.addEventListener('pointerover', schedule);
+    document.addEventListener('pointerout', cancel);
+    document.addEventListener('focusin', schedule);
+    document.addEventListener('focusout', cancel);
+})();

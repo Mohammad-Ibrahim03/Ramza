@@ -131,5 +131,5 @@
             <button type="button" hidden data-more class="btn btn-outline-primary">View all</button>
         </div>
     </section>
-    <script type="module" src="{{ asset('js/project-proof.js') }}?v=gallery4"></script>
+    <script type="module" src="{{ \App\Support\PageAsset::url('js/project-proof.js', '?v=gallery4') }}"></script>
     @endif

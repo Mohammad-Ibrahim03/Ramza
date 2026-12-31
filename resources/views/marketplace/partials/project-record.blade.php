@@ -1,7 +1,7 @@
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/project-case.css') }}">
+<link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/project-case.css') }}">
 @endpush
-<script src="{{ asset('js/project-final.js') }}" defer></script>
+<script src="{{ \App\Support\PageAsset::url('js/project-final.js') }}" defer></script>
 <div class="final-layout record-layout">
     @include('marketplace.partials.project-delivered', ['settled' => false])
     @if($ticket)

@@ -1,6 +1,6 @@
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/work-upload.css') }}?v=sections2">
-<script type="module" src="{{ asset('js/work-upload.js') }}"></script>
+<link rel="stylesheet" href="{{ \App\Support\PageAsset::url('css/work-upload.css', '?v=sections2') }}">
+<script type="module" src="{{ \App\Support\PageAsset::url('js/work-upload.js') }}"></script>
 @endpush
 <div class="work-steps">
     <strong aria-current="step"><b>1</b> Basics</strong>

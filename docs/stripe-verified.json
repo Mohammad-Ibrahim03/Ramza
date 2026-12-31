@@ -1,0 +1,61 @@
+{
+  "testOnly": true,
+  "https": {
+    "tls": "TLSv1.3",
+    "verified": true,
+    "login": 200
+  },
+  "login": {
+    "status": 200,
+    "mine": true,
+    "leak": false,
+    "ms": 671
+  },
+  "cookie": {
+    "secure": true,
+    "httpOnly": true,
+    "sameSite": "Lax"
+  },
+  "events": [
+    {
+      "type": "checkout.session.completed",
+      "amount": 16500,
+      "altered": 400,
+      "before": [
+        "awaiting_deposit",
+        []
+      ],
+      "signed": 204,
+      "after": [
+        "in_progress",
+        [
+          16500
+        ]
+      ],
+      "replay": 204,
+      "unchanged": true
+    },
+    {
+      "type": "checkout.session.completed",
+      "amount": 16500,
+      "altered": 400,
+      "before": [
+        "awaiting_final_payment",
+        [
+          16500
+        ]
+      ],
+      "signed": 204,
+      "after": [
+        "released",
+        [
+          16500,
+          16500
+        ]
+      ],
+      "replay": 204,
+      "unchanged": true
+    }
+  ],
+  "returnBlocked": 2
+}
