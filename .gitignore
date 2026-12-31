@@ -39,3 +39,17 @@ yarn-error.log
 /docs/RAMZA-PDF/
 /.postman/
 /postman/globals/
+
+# Keep local working documents outside the published report set.
+/docs/capstone/*
+!/docs/capstone/RAMZA-Capstone-Report.docx
+!/docs/capstone/RAMZA-Capstone-Report.pdf
+/docs/*.txt
+/docs/*.pdf
+/docs/*-guide.md
+/docs/*-defense-*.md
+/docs/delivery-queue.md
+**/*[Ss]tudy*.pdf
+**/*[Ss]tudy*.docx
+**/*[Dd]efense*.pdf
+**/*[Dd]efense*.docx
